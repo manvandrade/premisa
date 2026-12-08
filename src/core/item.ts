@@ -1,0 +1,99 @@
+import { z } from 'zod'
+
+const ID_PATTERN = /^(BR|AR|DT|HR)-\d{3}$/
+const DT_ID_PATTERN = /^DT-\d{3}$/
+const SOURCE_PATTERN = /^.+#L[1-9]\d*$/
+
+const idSchema = z.string().regex(ID_PATTERN, 'Invalid id')
+const sourceSchema = z.string().regex(SOURCE_PATTERN, 'Invalid source')
+
+const commonShape = {
+  id: idSchema,
+  title: z.string('Title is required'),
+  status: z.enum(['propuesto', 'confirmado'], 'Invalid status'),
+  source: sourceSchema,
+  related: z.array(idSchema).optional(),
+}
+
+const businessRuleSchema = z
+  .object({
+    type: z.literal('BR'),
+    ...commonShape,
+    when: z.string('When is required'),
+    then: z.string('Then is required'),
+    applies_to: z.array(z.string()).optional(),
+    flow: z.string().optional(),
+    order: z.number().int().optional(),
+  })
+  .strict()
+
+const architectureSchema = z
+  .object({
+    type: z.literal('AR'),
+    ...commonShape,
+    layer: z.string().min(1).optional(),
+    kind: z.enum(['capa', 'patron']).optional(),
+    stance: z.enum(['usar', 'evitar']).optional(),
+  })
+  .strict()
+
+const fieldSchema = z
+  .object({
+    name: z.string('Field name is required'),
+    type: z.string('Field type is required'),
+    rule: z.string().optional(),
+  })
+  .strict()
+
+const relationSchema = z
+  .object({
+    target: z.string('Target is required').regex(DT_ID_PATTERN, 'Invalid target'),
+    cardinality: z.enum(['1-1', '1-N', 'N-N'], 'Invalid cardinality'),
+  })
+  .strict()
+
+const dataSchema = z
+  .object({
+    type: z.literal('DT'),
+    ...commonShape,
+    fields: z.array(fieldSchema).min(1),
+    relations: z.array(relationSchema).optional(),
+  })
+  .strict()
+
+const qualitySchema = z
+  .object({
+    type: z.literal('HR'),
+    ...commonShape,
+    command: z.string('Command is required'),
+    when: z.enum(['commit', 'tarea', 'merge'], 'Invalid when'),
+  })
+  .strict()
+
+const itemObjectSchema = z.discriminatedUnion('type', [
+  businessRuleSchema,
+  architectureSchema,
+  dataSchema,
+  qualitySchema,
+])
+
+export const itemSchema = itemObjectSchema.superRefine((value, context) => {
+  const prefix = value.id.slice(0, value.id.indexOf('-'))
+  if (prefix !== value.type) {
+    context.addIssue({
+      code: 'custom',
+      path: ['id'],
+      message: `Prefix ${prefix} does not match type ${value.type}`,
+    })
+  }
+
+  if (value.type === 'AR' && value.layer === undefined && value.kind === undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['layer'],
+      message: 'At least one of layer or kind is required',
+    })
+  }
+})
+
+export type Item = z.infer<typeof itemSchema>
