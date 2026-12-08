@@ -11,8 +11,10 @@ export type ItemError = {
   message: string
 }
 
+export type FieldLines = Readonly<Record<string, number>>
+
 export type ValidateItemResult =
-  | { ok: true; item: Item; body: string }
+  | { ok: true; item: Item; body: string; lines: FieldLines }
   | { ok: false; errors: ItemError[] }
 
 export function formatItemError(error: ItemError): string {
@@ -93,7 +95,12 @@ export function validateItemFile(filePath: string): ValidateItemResult {
     return { ok: false, errors }
   }
 
-  return { ok: true, item: schema.data, body: parsed.content }
+  return {
+    ok: true,
+    item: schema.data,
+    body: parsed.content,
+    lines: collectLines(doc.contents, lineCounter, offset),
+  }
 }
 
 function lineOffset(fileText: string, yamlText: string): number {
@@ -156,6 +163,41 @@ function locate(
   }
 
   return lastLine
+}
+
+function collectLines(contents: Node | null, lineCounter: LineCounter, offset: number): FieldLines {
+  const lines: Record<string, number> = {}
+  walkLines(contents, [], lines, lineCounter, offset)
+  return lines
+}
+
+function walkLines(
+  node: Node | null,
+  issuePath: PropertyKey[],
+  lines: Record<string, number>,
+  lineCounter: LineCounter,
+  offset: number,
+): void {
+  if (isMap(node)) {
+    for (const pair of node.items) {
+      if (!isScalar(pair.key) || typeof pair.key.value !== 'string') continue
+      const nextPath = [...issuePath, pair.key.value]
+      const keyStart = pair.key.range?.[0]
+      if (keyStart !== undefined) lines[formatField(nextPath)] = toFileLine(lineCounter.linePos(keyStart).line, offset)
+      if (isNode(pair.value)) walkLines(pair.value, nextPath, lines, lineCounter, offset)
+    }
+    return
+  }
+
+  if (!isSeq(node)) return
+
+  node.items.forEach((item, index) => {
+    if (!isNode(item)) return
+    const nextPath = [...issuePath, index]
+    const itemStart = item.range?.[0]
+    if (itemStart !== undefined) lines[formatField(nextPath)] = toFileLine(lineCounter.linePos(itemStart).line, offset)
+    walkLines(item, nextPath, lines, lineCounter, offset)
+  })
 }
 
 function startLine(node: Node | null, lineCounter: LineCounter, offset: number): number {
