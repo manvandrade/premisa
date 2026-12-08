@@ -1,0 +1,169 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import matter from 'gray-matter'
+import { isMap, isNode, isScalar, isSeq, LineCounter, parseDocument, type Node } from 'yaml'
+import { itemSchema, type Item } from './item'
+
+export type ItemError = {
+  file: string
+  line: number
+  field: string
+  message: string
+}
+
+export type ValidateItemResult =
+  | { ok: true; item: Item; body: string }
+  | { ok: false; errors: ItemError[] }
+
+export function formatItemError(error: ItemError): string {
+  return `${error.file}:${error.line}: ${error.field}: ${error.message}`
+}
+
+export function validateItemFile(filePath: string): ValidateItemResult {
+  let raw: string
+  try {
+    raw = readFileSync(filePath, 'utf8')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'File could not be read'
+    return { ok: false, errors: [{ file: filePath, line: 1, field: 'file', message }] }
+  }
+
+  let yamlText = ''
+  const parsed = matter(raw, {
+    engines: {
+      yaml: {
+        parse(input: string) {
+          yamlText = input
+          return {}
+        },
+      },
+    },
+  })
+
+  if (yamlText.trim() === '') {
+    return {
+      ok: false,
+      errors: [{ file: filePath, line: 1, field: 'yaml', message: 'Frontmatter is missing' }],
+    }
+  }
+
+  const lineCounter = new LineCounter()
+  const doc = parseDocument(yamlText, { lineCounter })
+  const offset = lineOffset(raw, yamlText)
+
+  if (doc.errors.length > 0) {
+    return {
+      ok: false,
+      errors: doc.errors.map((error) => ({
+        file: filePath,
+        line: toFileLine(error.linePos?.[0]?.line ?? 1, offset),
+        field: 'yaml',
+        message: error.message,
+      })),
+    }
+  }
+
+  const data = doc.toJS()
+  const schema = itemSchema.safeParse(data)
+  const errors: ItemError[] = []
+
+  if (!schema.success) {
+    for (const issue of schema.error.issues) {
+      errors.push({
+        file: filePath,
+        line: locate(doc.contents, issue.path, lineCounter, offset),
+        field: formatField(issue.path),
+        message: issue.message,
+      })
+    }
+  }
+
+  const id = isRecord(data) && typeof data.id === 'string' ? data.id : undefined
+  const filename = path.basename(filePath, '.md')
+  if (id !== undefined && id !== filename) {
+    errors.push({
+      file: filePath,
+      line: locate(doc.contents, ['id'], lineCounter, offset),
+      field: 'id',
+      message: 'Filename does not match id',
+    })
+  }
+
+  if (!schema.success || errors.length > 0) {
+    return { ok: false, errors }
+  }
+
+  return { ok: true, item: schema.data, body: parsed.content }
+}
+
+function lineOffset(fileText: string, yamlText: string): number {
+  const index = fileText.indexOf(yamlText)
+  if (index < 0) return 1
+  return fileText.slice(0, index).split('\n').length
+}
+
+function toFileLine(yamlLine: number, offset: number): number {
+  const line = yamlLine + offset - 1
+  return line > 0 ? line : 1
+}
+
+function formatField(issuePath: readonly PropertyKey[]): string {
+  if (issuePath.length === 0) return 'item'
+  return issuePath
+    .map((part, index) => (typeof part === 'number' ? `.${part}` : index === 0 ? String(part) : `.${String(part)}`))
+    .join('')
+}
+
+function locate(
+  contents: Node | null,
+  issuePath: readonly PropertyKey[],
+  lineCounter: LineCounter,
+  offset: number,
+): number {
+  let lastLine = startLine(contents, lineCounter, offset)
+  let current: Node | null = contents
+
+  for (let index = 0; index < issuePath.length; index += 1) {
+    const part = issuePath[index]
+    const isLast = index === issuePath.length - 1
+
+    if (isMap(current) && typeof part === 'string') {
+      const pair = current.items.find((item) => isScalar(item.key) && item.key.value === part)
+      if (!pair) return lastLine
+
+      const keyStart = isNode(pair.key) ? pair.key.range?.[0] : undefined
+      if (isLast && keyStart !== undefined) return toFileLine(lineCounter.linePos(keyStart).line, offset)
+
+      const valueNode = isNode(pair.value) ? pair.value : null
+      const valueStart = valueNode?.range?.[0]
+      if (valueStart !== undefined) lastLine = toFileLine(lineCounter.linePos(valueStart).line, offset)
+      else if (keyStart !== undefined) lastLine = toFileLine(lineCounter.linePos(keyStart).line, offset)
+      current = valueNode
+      continue
+    }
+
+    if (isSeq(current) && typeof part === 'number') {
+      const item = current.items[part]
+      if (!isNode(item)) return lastLine
+      const itemStart = item.range?.[0]
+      if (itemStart !== undefined) lastLine = toFileLine(lineCounter.linePos(itemStart).line, offset)
+      if (isLast) return lastLine
+      current = item
+      continue
+    }
+
+    return lastLine
+  }
+
+  return lastLine
+}
+
+function startLine(node: Node | null, lineCounter: LineCounter, offset: number): number {
+  const start = node?.range?.[0]
+  if (start === undefined) return 1
+  return toFileLine(lineCounter.linePos(start).line, offset)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
