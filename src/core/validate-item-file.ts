@@ -50,7 +50,8 @@ export function validateItemFile(filePath: string): ValidateItemResult {
   }
 
   const lineCounter = new LineCounter()
-  const doc = parseDocument(yamlText, { lineCounter })
+  // gray-matter splits the closing fence on `\n---`, so the last CRLF leaves a CR on the final scalar.
+  const doc = parseDocument(yamlText.replace(/\r/g, ''), { lineCounter })
   const offset = lineOffset(raw, yamlText)
 
   if (doc.errors.length > 0) {
