@@ -1,0 +1,1 @@
+Reserva sin socio.
