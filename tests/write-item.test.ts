@@ -93,7 +93,12 @@ describe('confirmItem', () => {
     expect(diffLines(before, after)).toEqual([{ before: 'status: propuesto', after: 'status: confirmado' }])
 
     const again = confirmItem(dir, 'DT-003')
-    expect(again).toMatchObject({ ok: true, changed: false, message: 'DT-003 is already confirmado' })
+    expect(again).toMatchObject({
+      ok: true,
+      changed: false,
+      code: 'already-confirmed',
+      message: 'DT-003 is already confirmado',
+    })
     expect(readFileSync(file, 'utf8')).toBe(after)
   })
 
@@ -104,7 +109,12 @@ describe('confirmItem', () => {
 
     const result = confirmItem(dir, 'BR-003')
 
-    expect(result).toMatchObject({ ok: true, changed: false, message: 'BR-003 is already confirmado' })
+    expect(result).toMatchObject({
+      ok: true,
+      changed: false,
+      code: 'already-confirmed',
+      message: 'BR-003 is already confirmado',
+    })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 
@@ -121,6 +131,18 @@ describe('confirmItem', () => {
     expect(after.includes('\r\n')).toBe(true)
     expect(after.replace(/\r\n/g, '').includes('\n')).toBe(false)
     expect(diffLines(crlf, after)).toEqual([{ before: 'status: propuesto\r', after: 'status: confirmado\r' }])
+  })
+
+  it('returns not-found, invalid-id and invalid-file without writing', () => {
+    const dir = copyProject()
+    const missing = confirmItem(dir, 'BR-099')
+    const invalidId = confirmItem(dir, '../BR-003')
+    writeFileSync(itemFile(dir, 'BR-008'), 'not an item\n')
+    const invalidFile = confirmItem(dir, 'BR-008')
+
+    expect(missing).toMatchObject({ ok: false, code: 'not-found' })
+    expect(invalidId).toMatchObject({ ok: false, code: 'invalid-id' })
+    expect(invalidFile).toMatchObject({ ok: false, code: 'invalid-file' })
   })
 
   it('keeps quotes, spaces and the comment on the status line', () => {

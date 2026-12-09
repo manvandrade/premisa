@@ -19,10 +19,12 @@ type ValidItem = Extract<ValidateItemResult, { ok: true }>
 
 export type RewriteItemResult = { ok: true; file: string } | { ok: false; file: string; message: string }
 
+export type ConfirmItemCode = 'not-found' | 'invalid-id' | 'already-confirmed' | 'invalid-file'
+
 export type ConfirmItemResult =
   | { ok: true; changed: true; file: string }
-  | { ok: true; changed: false; file: string; message: string }
-  | { ok: false; file: string; message: string }
+  | { ok: true; changed: false; file: string; code: 'already-confirmed'; message: string }
+  | { ok: false; file: string; code: Exclude<ConfirmItemCode, 'already-confirmed'>; message: string }
 
 export type WriteItemResult = { ok: true; file: string } | { ok: false; message: string }
 
@@ -41,7 +43,7 @@ export function fieldFileLine(lines: FieldLines, field: string): number | undefi
 
 export function rewriteItem(dir: string, id: string): RewriteItemResult {
   const located = locateItem(dir, id)
-  if (!located.ok) return located
+  if (!located.ok) return { ok: false, file: located.file, message: located.message }
 
   writeFileAtomic(located.file, readFileSync(located.file))
   return { ok: true, file: located.file }
@@ -53,17 +55,17 @@ export function confirmItem(dir: string, id: string): ConfirmItemResult {
   const { file, item } = located
 
   if (item.item.status === 'confirmado') {
-    return { ok: true, changed: false, file, message: `${id} is already confirmado` }
+    return { ok: true, changed: false, file, code: 'already-confirmed', message: `${id} is already confirmado` }
   }
 
   const fileLine = fieldFileLine(item.lines, 'status')
   if (fileLine === undefined) {
-    return { ok: false, file, message: `Status line was not found for ${id}` }
+    return { ok: false, file, code: 'invalid-file', message: `Status line was not found for ${id}` }
   }
 
   const next = replaceStatusLine(readFileSync(file, 'utf8'), fileLine)
   if (next === undefined) {
-    return { ok: false, file, message: `Status line ${fileLine} does not contain propuesto` }
+    return { ok: false, file, code: 'invalid-file', message: `Status line ${fileLine} does not contain propuesto` }
   }
 
   writeFileAtomic(file, next)
@@ -104,13 +106,15 @@ export function writeItem(dir: string, item: unknown, body = ''): WriteItemResul
 function locateItem(
   dir: string,
   id: string,
-): { ok: true; file: string; item: ValidItem } | { ok: false; file: string; message: string } {
+):
+  | { ok: true; file: string; item: ValidItem }
+  | { ok: false; file: string; code: 'invalid-id' | 'not-found' | 'invalid-file'; message: string } {
   const file = itemPath(dir, id)
-  if (file === undefined) return { ok: false, file: id, message: `Invalid id ${id}` }
-  if (!existsSync(file)) return { ok: false, file, message: `Item ${id} not found` }
+  if (file === undefined) return { ok: false, file: id, code: 'invalid-id', message: `Invalid id ${id}` }
+  if (!existsSync(file)) return { ok: false, file, code: 'not-found', message: `Item ${id} not found` }
 
   const item = validateItemFile(file)
-  if (!item.ok) return { ok: false, file, message: item.errors[0]?.message ?? 'Invalid item' }
+  if (!item.ok) return { ok: false, file, code: 'invalid-file', message: item.errors[0]?.message ?? 'Invalid item' }
   return { ok: true, file, item }
 }
 
