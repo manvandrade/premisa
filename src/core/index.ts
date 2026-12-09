@@ -16,6 +16,7 @@ export {
   fieldFileLine,
   rewriteItem,
   writeItem,
+  type ConfirmItemCode,
   type ConfirmItemResult,
   type RewriteItemResult,
   type WriteItemResult,
