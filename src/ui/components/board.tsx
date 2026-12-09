@@ -10,7 +10,21 @@ const typeLabels: Record<ItemRow['type'], string> = {
   HR: 'Reglas de calidad',
 }
 
-export function Board({ data, error, loading }: { data: BoardData | null; error: string | null; loading: boolean }) {
+export function Board({
+  data,
+  error,
+  loading,
+  confirmError,
+  pendingId,
+  onConfirm,
+}: {
+  data: BoardData | null
+  error: string | null
+  loading: boolean
+  confirmError: string | null
+  pendingId: string | null
+  onConfirm: (id: string) => void
+}) {
   return (
     <main className="min-w-0 flex-1 px-8 py-6">
       <h1 className="text-2xl font-semibold tracking-tight">Tablero del proyecto</h1>
@@ -18,13 +32,33 @@ export function Board({ data, error, loading }: { data: BoardData | null; error:
       <div className="mt-6">
         {error ? <ErrorNotice message={error} /> : null}
         {!error && loading ? <p className="text-sm text-muted">Cargando contexto…</p> : null}
-        {!error && data ? <BoardContent data={data} /> : null}
+        {!error && data ? (
+          <BoardContent data={data} confirmError={confirmError} pendingId={pendingId} onConfirm={onConfirm} />
+        ) : null}
       </div>
     </main>
   )
 }
 
-function BoardContent({ data }: { data: BoardData }) {
+function BoardContent({
+  data,
+  confirmError,
+  pendingId,
+  onConfirm,
+}: {
+  data: BoardData
+  confirmError: string | null
+  pendingId: string | null
+  onConfirm: (id: string) => void
+}) {
+  if (data.issues.some((issue) => issue.code === 'missing-context')) {
+    return (
+      <section role="alert" className="rounded-xl border border-warning/40 bg-card px-4 py-6">
+        <p className="font-medium">Este proyecto aún no tiene .context/. Corre premisa init para crearlo.</p>
+      </section>
+    )
+  }
+
   const total = data.summary.byStatus.propuesto + data.summary.byStatus.confirmado
   return (
     <div className="flex flex-col gap-6">
@@ -39,6 +73,11 @@ function BoardContent({ data }: { data: BoardData }) {
         ))}
       </section>
       {data.issues.length > 0 ? <IssueNotice issues={data.issues} /> : null}
+      {confirmError ? (
+        <p role="alert" className="text-sm text-warning">
+          {confirmError}
+        </p>
+      ) : null}
       <Card className="p-0">
         <Table>
           <TableHeader>
@@ -48,12 +87,13 @@ function BoardContent({ data }: { data: BoardData }) {
               <TableHead>Tipo</TableHead>
               <TableHead>Fuente</TableHead>
               <TableHead>Estado</TableHead>
+              <TableHead>Acción</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-muted">
+                <TableCell colSpan={6} className="text-muted">
                   No hay ítems en .context/items.
                 </TableCell>
               </TableRow>
@@ -68,6 +108,18 @@ function BoardContent({ data }: { data: BoardData }) {
                     <Badge variant={item.status === 'propuesto' ? 'review' : 'confirmed'}>
                       {item.status === 'propuesto' ? 'Por revisar' : 'Confirmado'}
                     </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {item.status === 'propuesto' ? (
+                      <button
+                        type="button"
+                        className="rounded-lg bg-foreground px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                        disabled={pendingId === item.id}
+                        onClick={() => onConfirm(item.id)}
+                      >
+                        Confirmar
+                      </button>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))

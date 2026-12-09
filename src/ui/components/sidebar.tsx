@@ -9,7 +9,15 @@ const contextNav = [
   { type: 'HR', label: 'Reglas de calidad', icon: ShieldCheck },
 ] as const
 
-export function Sidebar({ summary }: { summary: Summary | null }) {
+export function Sidebar({
+  summary,
+  screen,
+  onNavigate,
+}: {
+  summary: Summary | null
+  screen: 'board' | 'add'
+  onNavigate: (screen: 'board' | 'add') => void
+}) {
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-border bg-sidebar md:w-64 md:border-r md:border-b-0">
       <div className="px-4 py-5">
@@ -17,10 +25,12 @@ export function Sidebar({ summary }: { summary: Summary | null }) {
         <p className="text-xs text-muted">Menú principal</p>
       </div>
       <nav className="flex flex-1 flex-col gap-1 px-3 pb-6" aria-label="Secciones">
-        <NavItem icon={<LayoutDashboard size={16} />} active>
+        <NavItem icon={<LayoutDashboard size={16} />} active={screen === 'board'} onSelect={() => onNavigate('board')}>
           Tablero
         </NavItem>
-        <NavItem icon={<Plus size={16} />}>Agregar contexto</NavItem>
+        <NavItem icon={<Plus size={16} />} active={screen === 'add'} onSelect={() => onNavigate('add')}>
+          Agregar contexto
+        </NavItem>
         <p className="mt-4 px-2 text-[11px] font-medium tracking-wide text-muted uppercase">Contexto</p>
         {contextNav.map((item) => (
           <NavItem key={item.type} icon={<item.icon size={16} />} count={summary?.byType[item.type]}>
@@ -41,18 +51,29 @@ function NavItem({
   children,
   count,
   active = false,
+  onSelect,
 }: {
   icon: ReactNode
   children: string
   count?: number
   active?: boolean
+  onSelect?: () => void
 }) {
-  if (active) {
+  if (onSelect) {
     return (
-      <div className="flex items-center gap-2 rounded-lg bg-white px-2 py-2 text-sm text-foreground shadow-sm" aria-current="page">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={active ? 'page' : undefined}
+        className={
+          active
+            ? 'flex w-full items-center gap-2 rounded-lg bg-white px-2 py-2 text-left text-sm text-foreground shadow-sm'
+            : 'flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-foreground hover:bg-white/70'
+        }
+      >
         {icon}
         <span className="flex-1">{children}</span>
-      </div>
+      </button>
     )
   }
 
