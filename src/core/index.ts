@@ -11,6 +11,17 @@ export {
 } from './check'
 export { configSchema, loadConfig, type ContextConfig, type LoadConfigResult } from './config'
 export { buildExtractPrompt } from './extract-prompt'
+export {
+  AGENTS_MD_TYPES,
+  END_MARKER,
+  START_MARKER,
+  exportAgents,
+  mergeAgentsMd,
+  renderAgentsBlock,
+  type AgentsEntry,
+  type ExportAgentsResult,
+  type MergeAgentsResult,
+} from './export-agents'
 export { initContext, type InitContextResult } from './init-context'
 export { itemSchema, type Item } from './item'
 export { loadContext, type LoadContextResult, type LoadedItem } from './load-context'
@@ -27,7 +38,9 @@ export {
   confirmItem,
   fieldFileLine,
   rewriteItem,
+  writeFileAtomic,
   writeItem,
+  KEY_ORDER,
   type ConfirmItemCode,
   type ConfirmItemResult,
   type RewriteItemResult,
