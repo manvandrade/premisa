@@ -26,7 +26,9 @@ export type ConfirmItemResult =
   | { ok: true; changed: false; file: string; code: 'already-confirmed'; message: string }
   | { ok: false; file: string; code: Exclude<ConfirmItemCode, 'already-confirmed'>; message: string }
 
-export type WriteItemResult = { ok: true; file: string } | { ok: false; message: string }
+export type WriteItemCode = 'invalid' | 'already-exists' | 'not-proposed'
+
+export type WriteItemResult = { ok: true; file: string } | { ok: false; code: WriteItemCode; message: string }
 
 /**
  * 1-based line in the item file for a field recorded by `validateItemFile`.
@@ -77,27 +79,27 @@ export function writeItem(dir: string, item: unknown, body = ''): WriteItemResul
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     const field = issue === undefined || issue.path.length === 0 ? 'item' : issue.path.map(String).join('.')
-    return { ok: false, message: `${field}: ${issue?.message ?? 'Invalid item'}` }
+    return { ok: false, code: 'invalid', message: `${field}: ${issue?.message ?? 'Invalid item'}` }
   }
 
   const value = parsed.data
   const file = itemPath(dir, value.id)
-  if (file === undefined) return { ok: false, message: `Invalid id ${value.id}` }
+  if (file === undefined) return { ok: false, code: 'invalid', message: `Invalid id ${value.id}` }
 
   if (existsSync(file)) {
     const current = validateItemFile(file)
     if (current.ok && current.item.status === 'confirmado') {
-      return { ok: false, message: `Confirmed item ${value.id} cannot be overwritten` }
+      return { ok: false, code: 'already-exists', message: `Confirmed item ${value.id} cannot be overwritten` }
     }
-    return { ok: false, message: `Item ${value.id} already exists` }
+    return { ok: false, code: 'already-exists', message: `Item ${value.id} already exists` }
   }
 
   if (value.status === 'confirmado') {
-    return { ok: false, message: `New item ${value.id} must start as propuesto` }
+    return { ok: false, code: 'not-proposed', message: `New item ${value.id} must start as propuesto` }
   }
 
   const itemsDir = path.dirname(file)
-  if (!existsSync(itemsDir)) return { ok: false, message: `Items directory not found: ${itemsDir}` }
+  if (!existsSync(itemsDir)) return { ok: false, code: 'invalid', message: `Items directory not found: ${itemsDir}` }
 
   writeFileAtomic(file, renderItem(value, body))
   return { ok: true, file }

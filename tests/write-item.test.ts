@@ -179,7 +179,11 @@ describe('writeItem', () => {
 
     const result = writeItem(dir, { ...proposed, id: 'BR-003' })
 
-    expect(result).toEqual({ ok: false, message: 'Confirmed item BR-003 cannot be overwritten' })
+    expect(result).toEqual({
+      ok: false,
+      code: 'already-exists',
+      message: 'Confirmed item BR-003 cannot be overwritten',
+    })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 
@@ -197,7 +201,7 @@ describe('writeItem', () => {
       source: 'sources/modelo-datos.md#L12',
     })
 
-    expect(result).toEqual({ ok: false, message: 'Item DT-003 already exists' })
+    expect(result).toEqual({ ok: false, code: 'already-exists', message: 'Item DT-003 already exists' })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 
@@ -219,7 +223,11 @@ describe('writeItem', () => {
 
     const result = writeItem(dir, { ...proposed, status: 'confirmado' })
 
-    expect(result).toEqual({ ok: false, message: 'New item BR-004 must start as propuesto' })
+    expect(result).toEqual({
+      ok: false,
+      code: 'not-proposed',
+      message: 'New item BR-004 must start as propuesto',
+    })
     expect(existsSync(file)).toBe(false)
   })
 

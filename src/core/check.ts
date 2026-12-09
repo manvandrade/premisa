@@ -97,32 +97,41 @@ function brokenRef(entry: LoadedItem, field: string, fallback: string, message: 
   }
 }
 
-function checkSource(root: string, entry: LoadedItem): Issue | undefined {
-  const line = entry.lines.source ?? 1
-  const match = /^(.+)#L([1-9]\d*)$/.exec(entry.item.source)
+export type SourceRefCode = 'missing-source' | 'source-line'
+
+export type SourceRefResult = { ok: true } | { ok: false; code: SourceRefCode; message: string }
+
+export function inspectSourceRef(root: string, source: string): SourceRefResult {
+  const match = /^(.+)#L([1-9]\d*)$/.exec(source)
   const resolved = match ? resolveSource(root, match[1] ?? '') : undefined
   if (!match || !resolved) {
-    return { file: entry.file, line, code: 'missing-source', message: 'Source file does not exist' }
+    return { ok: false, code: 'missing-source', message: 'Source file does not exist' }
   }
 
   let text: string
   try {
     text = readFileSync(resolved, 'utf8')
   } catch {
-    return { file: entry.file, line, code: 'missing-source', message: 'Source file does not exist' }
+    return { ok: false, code: 'missing-source', message: 'Source file does not exist' }
   }
 
   const sourceLine = Number(match[2])
   if (sourceLine > countLines(text)) {
     return {
-      file: entry.file,
-      line,
+      ok: false,
       code: 'source-line',
       message: `Source line ${sourceLine} is past the end of the file`,
     }
   }
 
-  return undefined
+  return { ok: true }
+}
+
+function checkSource(root: string, entry: LoadedItem): Issue | undefined {
+  const line = entry.lines.source ?? 1
+  const result = inspectSourceRef(root, entry.item.source)
+  if (result.ok) return undefined
+  return { file: entry.file, line, code: result.code, message: result.message }
 }
 
 function resolveSource(root: string, relative: string): string | undefined {

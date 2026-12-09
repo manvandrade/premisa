@@ -1,9 +1,21 @@
 export { buildIndex, type ContextIndex } from './build-index'
-export { formatIssue, runCheck, type CheckResult, type Issue, type IssueCode } from './check'
-export { configSchema, type ContextConfig } from './config'
+export {
+  formatIssue,
+  inspectSourceRef,
+  runCheck,
+  type CheckResult,
+  type Issue,
+  type IssueCode,
+  type SourceRefCode,
+  type SourceRefResult,
+} from './check'
+export { configSchema, loadConfig, type ContextConfig, type LoadConfigResult } from './config'
+export { buildExtractPrompt } from './extract-prompt'
 export { initContext, type InitContextResult } from './init-context'
 export { itemSchema, type Item } from './item'
 export { loadContext, type LoadContextResult, type LoadedItem } from './load-context'
+export { nextFreeId, type ItemType, type NextFreeIdCode, type NextFreeIdResult } from './next-id'
+export { listSources, saveSource, MAX_SOURCE_BYTES, type SaveSourceCode, type SaveSourceResult } from './save-source'
 export {
   formatItemError,
   validateItemFile,
@@ -19,5 +31,6 @@ export {
   type ConfirmItemCode,
   type ConfirmItemResult,
   type RewriteItemResult,
+  type WriteItemCode,
   type WriteItemResult,
 } from './write-item'
