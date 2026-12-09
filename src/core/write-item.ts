@@ -8,7 +8,7 @@ import { validateItemFile, type FieldLines, type ValidateItemResult } from './va
 const ID_PATTERN = /^(BR|AR|DT|HR)-\d{3}$/
 const PROPOSED_STATUS = /^(\s*status\s*:\s*)(["']?)propuesto\2(.*)$/
 
-const KEY_ORDER: Record<Item['type'], readonly string[]> = {
+export const KEY_ORDER: Record<Item['type'], readonly string[]> = {
   BR: ['id', 'type', 'title', 'status', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
   AR: ['id', 'type', 'title', 'status', 'layer', 'kind', 'stance', 'related', 'source'],
   DT: ['id', 'type', 'title', 'status', 'fields', 'relations', 'related', 'source'],
@@ -165,7 +165,7 @@ function renderItem(item: Item, body: string): string {
   return `---\n${yamlText}---\n${tail}`
 }
 
-function writeFileAtomic(filePath: string, contents: string | Buffer): void {
+export function writeFileAtomic(filePath: string, contents: string | Buffer): void {
   const tmp = path.join(
     path.dirname(filePath),
     `.${path.basename(filePath)}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`,
