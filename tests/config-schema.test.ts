@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
-import { configSchema } from '../src/core/index'
+import { configSchema, loadConfig } from '../src/core/index'
 
 describe('config schema', () => {
   it('keeps layers in the order declared in config.yml', () => {
@@ -11,5 +12,18 @@ describe('config schema', () => {
     const parsed = configSchema.parse(parse(readFileSync(filePath, 'utf8')))
 
     expect(parsed.layers).toEqual(['Frontend', 'API', 'MongoDB'])
+  })
+
+  it('reports a missing file and invalid yaml', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'premisa-config-'))
+    const missing = loadConfig(root)
+    expect(missing.ok).toBe(false)
+    if (missing.ok) return
+    expect(missing.message).toContain('Config not found')
+
+    mkdirSync(path.join(root, '.context'))
+    writeFileSync(path.join(root, '.context', 'config.yml'), 'layers: [\n')
+    const invalid = loadConfig(root)
+    expect(invalid.ok).toBe(false)
   })
 })

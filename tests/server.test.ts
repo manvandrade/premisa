@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { runCheck } from '../src/core/index'
+import { MAX_SOURCE_BYTES, runCheck } from '../src/core/index'
 import { createApp } from '../src/server/app'
 import { listenConfig } from '../src/server/listen'
 
@@ -22,12 +22,14 @@ describe('listenConfig', () => {
       port: 4319,
     })
     expect(listenConfig({ PREMISA_PORT: '4400' })).toEqual({ hostname: '127.0.0.1', port: 4400 })
+    expect(() => listenConfig({ PREMISA_PORT: '0' })).toThrow('Invalid PREMISA_PORT: 0')
+    expect(() => listenConfig({ PREMISA_PORT: 'no' })).toThrow('Invalid PREMISA_PORT: no')
   })
 })
 
 describe('premisa api', () => {
-  it('lists Box Hyrox items and keeps issues beside them', async () => {
-    const app = createApp(copyProject('box-hyrox'))
+  it('lists test-project items and keeps issues beside them', async () => {
+    const app = createApp(copyProject('test-project'))
     const response = await app.request('/api/items')
     const body = (await response.json()) as {
       items: Array<Record<string, string>>
@@ -36,25 +38,98 @@ describe('premisa api', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('access-control-allow-origin')).toBeNull()
-    expect(body.items.map((item) => item.id)).toEqual(['AR-005', 'BR-003', 'DT-001', 'DT-003', 'HR-007'])
+    expect(body.items.map((item) => item.id)).toEqual([
+      'AR-001',
+      'AR-002',
+      'AR-003',
+      'AR-004',
+      'AR-005',
+      'BR-001',
+      'BR-002',
+      'BR-003',
+      'BR-004',
+      'DT-001',
+      'DT-002',
+      'DT-003',
+      'HR-001',
+      'HR-002',
+      'HR-003',
+    ])
     expect(Object.keys(body.items[0] ?? {}).sort()).toEqual(['id', 'source', 'status', 'title', 'type'])
     expect(body.items.find((item) => item.id === 'DT-003')?.status).toBe('propuesto')
-    expect(body.issues).toEqual([])
+    expect(body.issues).toEqual([
+      expect.objectContaining({ line: 4, code: 'invalid', message: 'when: Invalid when' }),
+    ])
+  })
+
+  it('returns the board view for the project shell', async () => {
+    const app = createApp(copyProject('test-project'))
+    const response = await app.request('/api/board')
+    const body = (await response.json()) as {
+      project: string
+      layers: string[]
+      items: Array<{ id: string; traced: boolean; when?: string; layer?: string; fields?: unknown[] }>
+      summary: { byStatus: { propuesto: number; confirmado: number } }
+    }
+
+    expect(response.status).toBe(200)
+    expect(body.project).toBe('Project')
+    expect(body.layers).toEqual(['Frontend', 'API', 'MongoDB'])
+    expect(body.items.map((item) => item.id)).toEqual([
+      'AR-001',
+      'AR-002',
+      'AR-003',
+      'AR-004',
+      'AR-005',
+      'BR-001',
+      'BR-002',
+      'BR-003',
+      'BR-004',
+      'DT-001',
+      'DT-002',
+      'DT-003',
+      'HR-001',
+      'HR-002',
+      'HR-003',
+    ])
+    expect(body.items.find((item) => item.id === 'BR-003')?.when).toContain('membresía')
+    expect(body.items.find((item) => item.id === 'AR-002')?.layer).toBe('API')
+    expect(body.items.find((item) => item.id === 'DT-001')?.fields).toHaveLength(4)
+    expect(body.items.every((item) => item.traced)).toBe(true)
+    expect(body.summary.byStatus).toEqual({ propuesto: 2, confirmado: 13 })
+  })
+
+  it('discards a proposed item and refuses a confirmed one', async () => {
+    const dir = copyProject('test-project')
+    const app = createApp(dir)
+    const proposed = path.join(dir, '.context', 'items', 'DT-003.md')
+    const confirmed = path.join(dir, '.context', 'items', 'BR-003.md')
+    const before = readFileSync(confirmed)
+
+    const removed = await app.request('/api/items/DT-003', { method: 'DELETE' })
+    expect(removed.status).toBe(200)
+    expect(await removed.json()).toEqual({ id: 'DT-003', discarded: true })
+    expect(existsSync(proposed)).toBe(false)
+
+    const kept = await app.request('/api/items/BR-003', { method: 'DELETE' })
+    expect(kept.status).toBe(409)
+    expect(await kept.json()).toMatchObject({ code: 'confirmed' })
+    expect(readFileSync(confirmed).equals(before)).toBe(true)
   })
 
   it('returns index counts by type and status', async () => {
-    const app = createApp(copyProject('box-hyrox'))
+    const app = createApp(copyProject('test-project'))
     const response = await app.request('/api/summary')
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
-      byType: { BR: 1, AR: 1, DT: 2, HR: 1 },
-      byStatus: { propuesto: 1, confirmado: 4 },
+      byType: { BR: 4, AR: 5, DT: 3, HR: 3 },
+      byStatus: { propuesto: 2, confirmado: 13 },
     })
   })
 
   it('confirms a proposed item and rejects a second confirm', async () => {
-    const dir = copyProject('box-hyrox')
+    const dir = copyProject('test-project')
     const app = createApp(dir)
     const file = path.join(dir, '.context', 'items', 'DT-003.md')
 
@@ -71,7 +146,7 @@ describe('premisa api', () => {
   })
 
   it('returns 404 when the id does not exist or is invalid', async () => {
-    const app = createApp(copyProject('box-hyrox'))
+    const app = createApp(copyProject('test-project'))
 
     const missing = await app.request('/api/items/BR-999/confirm', { method: 'POST' })
     expect(missing.status).toBe(404)
@@ -83,7 +158,7 @@ describe('premisa api', () => {
   })
 
   it('returns 400 when the item file is invalid', async () => {
-    const dir = copyProject('box-hyrox')
+    const dir = copyProject('test-project')
     writeFileSync(path.join(dir, '.context', 'items', 'BR-008.md'), 'not an item\n')
     const response = await createApp(dir).request('/api/items/BR-008/confirm', { method: 'POST' })
 
@@ -103,7 +178,7 @@ describe('premisa api', () => {
   })
 
   it('saves a source, rejects a duplicate and an invalid name', async () => {
-    const dir = copyProject('box-hyrox')
+    const dir = copyProject('test-project')
     const app = createApp(dir)
 
     const created = await app.request('/api/sources', {
@@ -135,32 +210,32 @@ describe('premisa api', () => {
   })
 
   it('creates a proposed item even when the body asks for confirmado', async () => {
-    const dir = copyProject('box-hyrox')
+    const dir = copyProject('test-project')
     const app = createApp(dir)
-    const file = path.join(dir, '.context', 'items', 'BR-004.md')
+    const file = path.join(dir, '.context', 'items', 'BR-009.md')
 
     const response = await app.request('/api/items', {
       method: 'POST',
       body: JSON.stringify({
-        id: 'BR-004',
+        id: 'BR-009',
         type: 'BR',
         title: 'La clase de prueba no exige membresía',
         status: 'confirmado',
         when: 'El socio no tiene membresía',
         then: 'Permitir la clase de prueba',
-        source: 'sources/notas-coaches.md#L2',
+        source: 'sources/reglas-box.md#L2',
       }),
       headers: { 'content-type': 'application/json' },
     })
 
     expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({ id: 'BR-004', status: 'propuesto' })
+    expect(await response.json()).toEqual({ id: 'BR-009', status: 'propuesto' })
     expect(readFileSync(file, 'utf8')).toContain('status: propuesto')
     expect(readFileSync(file, 'utf8')).not.toContain('confirmado')
   })
 
   it('returns 409 when the item id already exists', async () => {
-    const dir = copyProject('box-hyrox')
+    const dir = copyProject('test-project')
     const file = path.join(dir, '.context', 'items', 'BR-003.md')
     const before = readFileSync(file)
 
@@ -173,7 +248,7 @@ describe('premisa api', () => {
         status: 'propuesto',
         when: 'cuando',
         then: 'entonces',
-        source: 'sources/notas-coaches.md#L2',
+        source: 'sources/reglas-box.md#L2',
       }),
       headers: { 'content-type': 'application/json' },
     })
@@ -184,18 +259,18 @@ describe('premisa api', () => {
   })
 
   it('returns 400 for an invalid item and does not create a file', async () => {
-    const dir = copyProject('box-hyrox')
-    const file = path.join(dir, '.context', 'items', 'BR-004.md')
+    const dir = copyProject('test-project')
+    const file = path.join(dir, '.context', 'items', 'BR-009.md')
 
     const response = await createApp(dir).request('/api/items', {
       method: 'POST',
       body: JSON.stringify({
-        id: 'BR-004',
+        id: 'BR-009',
         type: 'BR',
         title: 'Incompleta',
         status: 'propuesto',
         when: 'cuando',
-        source: 'sources/notas-coaches.md#L2',
+        source: 'sources/reglas-box.md#L2',
       }),
       headers: { 'content-type': 'application/json' },
     })
@@ -206,7 +281,7 @@ describe('premisa api', () => {
   })
 
   it('returns 400 when the source is missing or the line is past the end', async () => {
-    const dir = copyProject('box-hyrox')
+    const dir = copyProject('test-project')
     const app = createApp(dir)
     const missingFile = path.join(dir, '.context', 'items', 'BR-005.md')
     const longFile = path.join(dir, '.context', 'items', 'BR-006.md')
@@ -229,7 +304,7 @@ describe('premisa api', () => {
 
     const tooLong = await app.request('/api/items', {
       method: 'POST',
-      body: JSON.stringify({ ...item, id: 'BR-006', source: 'sources/notas-coaches.md#L9999' }),
+      body: JSON.stringify({ ...item, id: 'BR-006', source: 'sources/reglas-box.md#L9999' }),
       headers: { 'content-type': 'application/json' },
     })
     expect(tooLong.status).toBe(400)
@@ -238,7 +313,7 @@ describe('premisa api', () => {
   })
 
   it('saves a source, creates an item by hand and confirms it', async () => {
-    const dir = copyProject('box-hyrox')
+    const dir = copyProject('test-project')
     const app = createApp(dir)
 
     const saved = await app.request('/api/sources', {
@@ -252,7 +327,7 @@ describe('premisa api', () => {
     const created = await app.request('/api/items', {
       method: 'POST',
       body: JSON.stringify({
-        id: 'BR-004',
+        id: 'BR-009',
         type: 'BR',
         title: 'La clase de prueba no exige membresía',
         status: 'confirmado',
@@ -264,11 +339,95 @@ describe('premisa api', () => {
     })
     expect(created.status).toBe(201)
 
-    const confirmed = await app.request('/api/items/BR-004/confirm', { method: 'POST' })
+    const confirmed = await app.request('/api/items/BR-009/confirm', { method: 'POST' })
     expect(confirmed.status).toBe(200)
 
-    const file = path.join(dir, '.context', 'items', 'BR-004.md')
+    const file = path.join(dir, '.context', 'items', 'BR-009.md')
     expect(readFileSync(file, 'utf8')).toContain('status: confirmado')
-    expect(runCheck(dir).exitCode).toBe(0)
+    const check = runCheck(dir)
+    expect(check.issues.map((issue) => path.basename(issue.file))).toEqual(['HR-004.md'])
+  })
+
+  it('lists markdown sources and the configured layers', async () => {
+    const app = createApp(copyProject('test-project'))
+
+    const sources = await app.request('/api/sources')
+    expect(sources.status).toBe(200)
+    expect(await sources.json()).toEqual({
+      sources: ['harness.md', 'modelo-datos.md', 'notas-arquitectura.md', 'notas-reservas.md', 'reglas-box.md'],
+    })
+
+    const config = await app.request('/api/config')
+    expect(config.status).toBe(200)
+    expect(await config.json()).toEqual({ layers: ['Frontend', 'API', 'MongoDB'] })
+  })
+
+  it('rejects an unreadable config', async () => {
+    const dir = copyProject('test-project')
+    writeFileSync(path.join(dir, '.context', 'config.yml'), 'layers: [\n')
+
+    const response = await createApp(dir).request('/api/config')
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'invalid' })
+  })
+
+  it('builds a prompt for a saved source and rejects a bad path or a missing file', async () => {
+    const app = createApp(copyProject('test-project'))
+
+    const created = await app.request('/api/prompt', {
+      method: 'POST',
+      body: JSON.stringify({ sourcePath: 'sources/reglas-box.md' }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(created.status).toBe(200)
+    const body = (await created.json()) as { prompt: string }
+    expect(body.prompt).toContain('sources/reglas-box.md')
+    expect(body.prompt).toContain('- BR-001')
+    expect(body.prompt).toContain('- Frontend')
+
+    const invalid = await app.request('/api/prompt', {
+      method: 'POST',
+      body: JSON.stringify({ sourcePath: '../reglas-box.md' }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({ code: 'invalid-name' })
+
+    const missing = await app.request('/api/prompt', {
+      method: 'POST',
+      body: JSON.stringify({ sourcePath: 'sources/no-esta.md' }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(missing.status).toBe(400)
+    expect(await missing.json()).toMatchObject({ code: 'missing-source' })
+
+    const broken = await app.request('/api/prompt', {
+      method: 'POST',
+      body: 'no-json',
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(broken.status).toBe(400)
+    expect(await broken.json()).toMatchObject({ code: 'invalid' })
+  })
+
+  it('rejects a source that is not text or is larger than 512 KiB', async () => {
+    const app = createApp(copyProject('test-project'))
+
+    const text = await app.request('/api/sources', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'notas.md', content: 1 }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(text.status).toBe(400)
+    expect(await text.json()).toMatchObject({ code: 'invalid-content' })
+
+    const large = await app.request('/api/sources', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'grande.md', content: 'a'.repeat(MAX_SOURCE_BYTES + 1) }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(large.status).toBe(413)
+    expect(await large.json()).toMatchObject({ code: 'too-large' })
   })
 })

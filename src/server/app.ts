@@ -5,8 +5,9 @@ import { inspectSourceRef, runCheck } from '../core/check'
 import { loadConfig } from '../core/config'
 import { buildExtractPrompt } from '../core/extract-prompt'
 import { loadContext } from '../core/load-context'
+import { presentBoard } from '../core/present-board'
 import { listSources, saveSource } from '../core/save-source'
-import { confirmItem, writeItem } from '../core/write-item'
+import { confirmItem, discardItem, writeItem } from '../core/write-item'
 
 const SOURCE_PATH = /^sources\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 
@@ -26,6 +27,10 @@ export function createApp(root: string): Hono {
       })),
       issues: check.issues,
     })
+  })
+
+  app.get('/api/board', (c) => {
+    return c.json(presentBoard(root))
   })
 
   app.get('/api/summary', (c) => {
@@ -91,6 +96,14 @@ export function createApp(root: string): Hono {
     const result = writeItem(root, item)
     if (result.ok) return c.json({ id: path.basename(result.file, '.md'), status: 'propuesto' as const }, 201)
     const status = result.code === 'already-exists' ? 409 : 400
+    return c.json({ code: result.code, message: result.message }, status)
+  })
+
+  app.delete('/api/items/:id', (c) => {
+    const id = c.req.param('id')
+    const result = discardItem(root, id)
+    if (result.ok) return c.json({ id, discarded: true as const })
+    const status = result.code === 'not-found' || result.code === 'invalid-id' ? 404 : result.code === 'confirmed' ? 409 : 400
     return c.json({ code: result.code, message: result.message }, status)
   })
 

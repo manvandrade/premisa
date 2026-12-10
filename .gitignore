@@ -4,5 +4,7 @@ dist/
 .env.*
 .DS_Store
 
+tests/fixtures/test-project
+
 docs/inventory/
 AGENTS.md

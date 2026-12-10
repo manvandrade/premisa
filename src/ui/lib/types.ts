@@ -1,9 +1,52 @@
-export type ItemRow = {
+export type ItemType = 'BR' | 'AR' | 'DT' | 'HR'
+export type ItemStatus = 'propuesto' | 'confirmado'
+
+export type BoardItem = {
   id: string
-  type: 'BR' | 'AR' | 'DT' | 'HR'
+  type: ItemType
   title: string
-  status: 'propuesto' | 'confirmado'
+  status: ItemStatus
   source: string
+  modifiedAt: string
+  traced: boolean
+  when?: string
+  then?: string
+  appliesTo?: string[]
+  flow?: string
+  order?: number
+  related?: string[]
+  layer?: string
+  kind?: 'capa' | 'patron'
+  stance?: 'usar' | 'evitar'
+  command?: string
+  body?: string
+  document?: string
+  fields?: { name: string; type: string; rule?: string }[]
+  relations?: { target: string; cardinality: string }[]
+  sourcePreview?: SourcePreview
+}
+
+export type SourcePreview = {
+  file: string
+  focus: number
+  lines: { number: number; text: string }[]
+}
+
+export type RejectedItem = {
+  id: string
+  type: ItemType | null
+  title: string
+  field: string
+  value?: string
+  line: number
+  message: string
+  command?: string
+}
+
+export type ActivityEntry = {
+  author: string
+  at: string
+  summary: string
 }
 
 export type ItemIssue = {
@@ -14,12 +57,17 @@ export type ItemIssue = {
 }
 
 export type Summary = {
-  byType: Record<ItemRow['type'], number>
-  byStatus: Record<ItemRow['status'], number>
+  byType: Record<ItemType, number>
+  byStatus: Record<ItemStatus, number>
 }
 
 export type BoardData = {
-  items: ItemRow[]
+  project: string
+  layers: string[]
+  language?: string
+  items: BoardItem[]
   issues: ItemIssue[]
+  rejected?: RejectedItem[]
+  activity?: ActivityEntry[]
   summary: Summary
 }

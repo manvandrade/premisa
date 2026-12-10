@@ -30,6 +30,12 @@ export type WriteItemCode = 'invalid' | 'already-exists' | 'not-proposed'
 
 export type WriteItemResult = { ok: true; file: string } | { ok: false; code: WriteItemCode; message: string }
 
+export type DiscardItemCode = 'not-found' | 'invalid-id' | 'invalid-file' | 'confirmed'
+
+export type DiscardItemResult =
+  | { ok: true; file: string }
+  | { ok: false; file: string; code: DiscardItemCode; message: string }
+
 /**
  * 1-based line in the item file for a field recorded by `validateItemFile`.
  *
@@ -72,6 +78,22 @@ export function confirmItem(dir: string, id: string): ConfirmItemResult {
 
   writeFileAtomic(file, next)
   return { ok: true, changed: true, file }
+}
+
+export function discardItem(dir: string, id: string): DiscardItemResult {
+  const located = locateItem(dir, id)
+  if (!located.ok) return located
+  if (located.item.item.status !== 'propuesto') {
+    return {
+      ok: false,
+      file: located.file,
+      code: 'confirmed',
+      message: `${id} is confirmado and cannot be discarded`,
+    }
+  }
+
+  unlinkSync(located.file)
+  return { ok: true, file: located.file }
 }
 
 export function writeItem(dir: string, item: unknown, body = ''): WriteItemResult {

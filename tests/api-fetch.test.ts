@@ -50,4 +50,16 @@ describe('apiFetch', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 400, code: 'invalid-name', message: 'Invalid source name' })
   })
+
+  it('uses the status text when the body is not JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('nope', { status: 502, statusText: 'Bad Gateway' })),
+    )
+
+    const error = await apiFetch('/api/board').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 502, message: 'Bad Gateway', code: undefined })
+  })
 })

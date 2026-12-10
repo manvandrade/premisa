@@ -9,13 +9,15 @@ const tsx = path.join(projectRoot, 'node_modules', '.bin', 'tsx')
 const cli = path.join(projectRoot, 'src', 'cli', 'index.ts')
 
 describe('premisa check', () => {
-  it('exits 0 for the Box Hyrox project', () => {
-    const result = spawnSync(tsx, [cli, 'check', path.join(fixtures, 'box-hyrox')], {
+  it('exits 1 for the invalid when in test-project', () => {
+    const root = path.join(fixtures, 'test-project')
+    const result = spawnSync(tsx, [cli, 'check', root], {
       encoding: 'utf8',
     })
 
-    expect(result.status).toBe(0)
-    expect(result.stdout).toBe('')
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(`${path.join(root, '.context', 'items', 'HR-004.md')}:4:`)
+    expect(result.stdout).toContain('Invalid when')
   })
 
   it('exits 1 and prints the file and line for a broken project', () => {

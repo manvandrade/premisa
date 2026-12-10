@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { MAX_SOURCE_BYTES, saveSource } from '../src/core/index'
+import { MAX_SOURCE_BYTES, listSources, saveSource } from '../src/core/index'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-source-')), 'project')
-  cpSync(path.join(fixtures, 'box-hyrox'), dir, { recursive: true })
+  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
   return dir
 }
 
@@ -34,16 +34,16 @@ describe('saveSource', () => {
 
   it('does not overwrite an existing source', () => {
     const dir = copyProject()
-    const file = sourceFile(dir, 'notas-coaches.md')
+    const file = sourceFile(dir, 'reglas-box.md')
     const before = readFileSync(file)
 
-    const result = saveSource(dir, 'notas-coaches.md', 'reemplazo\n')
+    const result = saveSource(dir, 'reglas-box.md', 'reemplazo\n')
 
     expect(result).toEqual({
       ok: false,
       code: 'already-exists',
-      message: 'Source notas-coaches.md already exists',
-      path: 'sources/notas-coaches.md',
+      message: 'Source reglas-box.md already exists',
+      path: 'sources/reglas-box.md',
     })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
@@ -75,5 +75,18 @@ describe('saveSource', () => {
     })
     expect(readdirSync(sources)).toEqual(before)
     expect(readdirSync(sources).some((name) => name.endsWith('.tmp') || name.startsWith('.'))).toBe(false)
+  })
+
+  it('lists markdown sources and returns nothing when the directory is missing', () => {
+    const dir = copyProject()
+
+    expect(listSources(dir)).toEqual([
+      'harness.md',
+      'modelo-datos.md',
+      'notas-arquitectura.md',
+      'notas-reservas.md',
+      'reglas-box.md',
+    ])
+    expect(listSources(path.join(dir, 'no-esta'))).toEqual([])
   })
 })
