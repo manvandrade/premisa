@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { confirmItem, fieldFileLine, rewriteItem, validateItemFile, writeItem } from '../src/core/index'
+import { confirmItem, discardItem, fieldFileLine, rewriteItem, validateItemFile, writeItem } from '../src/core/index'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
-const boxHyrox = path.join(fixtures, 'box-hyrox')
+const testProject = path.join(fixtures, 'test-project')
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-write-')), 'project')
-  cpSync(boxHyrox, dir, { recursive: true })
+  cpSync(testProject, dir, { recursive: true })
   return dir
 }
 
@@ -31,7 +31,7 @@ function diffLines(before: string, after: string): Array<{ before: string; after
 
 describe('fieldFileLine', () => {
   it('points at the status line in the file and counts the opening fence once', () => {
-    const filePath = path.join(boxHyrox, '.context', 'items', 'DT-003.md')
+    const filePath = path.join(testProject, '.context', 'items', 'DT-003.md')
     const fileLines = readFileSync(filePath, 'utf8').split('\n')
     const parsed = validateItemFile(filePath)
 
@@ -50,12 +50,12 @@ describe('fieldFileLine', () => {
 })
 
 describe('rewriteItem', () => {
-  it('rewrites Box Hyrox items byte for byte, including quotes and a comment', () => {
+  it('rewrites test-project items byte for byte, including quotes and a comment', () => {
     const dir = copyProject()
-    const coverage = itemFile(dir, 'HR-007')
+    const coverage = itemFile(dir, 'AR-001')
     const commented = readFileSync(coverage, 'utf8').replace(
-      'title: "Cobertura mínima de tests: 80%"',
-      'title: "Cobertura mínima de tests: 80%" # comillas',
+      'title: "Solo presentación: no aplica reglas de negocio"',
+      'title: "Solo presentación: no aplica reglas de negocio" # comillas',
     )
     writeFileSync(coverage, commented)
 
@@ -65,6 +65,11 @@ describe('rewriteItem', () => {
       const before = readFileSync(file)
       const result = rewriteItem(dir, name.slice(0, -'.md'.length))
 
+      if (name === 'HR-004.md') {
+        expect(result.ok).toBe(false)
+        expect(readFileSync(file).equals(before)).toBe(true)
+        continue
+      }
       expect(result.ok).toBe(true)
       expect(readFileSync(file).equals(before)).toBe(true)
     }
@@ -163,7 +168,7 @@ describe('confirmItem', () => {
 
 describe('writeItem', () => {
   const proposed = {
-    id: 'BR-004',
+    id: 'BR-009',
     type: 'BR',
     title: 'La clase de prueba no exige membresía',
     status: 'propuesto',
@@ -219,16 +224,31 @@ describe('writeItem', () => {
 
   it('does not create a new item that is already confirmed', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'BR-004')
+    const file = itemFile(dir, 'BR-009')
 
     const result = writeItem(dir, { ...proposed, status: 'confirmado' })
 
     expect(result).toEqual({
       ok: false,
       code: 'not-proposed',
-      message: 'New item BR-004 must start as propuesto',
+      message: 'New item BR-009 must start as propuesto',
     })
     expect(existsSync(file)).toBe(false)
+  })
+
+  it('discards a proposed item and keeps a confirmed one', () => {
+    const dir = copyProject()
+    const proposedFile = itemFile(dir, 'DT-003')
+    const confirmedFile = itemFile(dir, 'BR-003')
+    const confirmedBefore = readFileSync(confirmedFile)
+
+    expect(discardItem(dir, 'DT-003')).toMatchObject({ ok: true, file: proposedFile })
+    expect(existsSync(proposedFile)).toBe(false)
+
+    const refused = discardItem(dir, 'BR-003')
+    expect(refused).toMatchObject({ ok: false, code: 'confirmed' })
+    expect(readFileSync(confirmedFile).equals(confirmedBefore)).toBe(true)
+    expect(discardItem(dir, 'BR-999')).toMatchObject({ ok: false, code: 'not-found' })
   })
 
   it('writes a new proposed item that validates', () => {
@@ -238,10 +258,10 @@ describe('writeItem', () => {
     const result = writeItem(dir, proposed)
 
     expect(result).toMatchObject({ ok: true })
-    const parsed = validateItemFile(itemFile(dir, 'BR-004'))
+    const parsed = validateItemFile(itemFile(dir, 'BR-009'))
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
-    expect(parsed.item).toMatchObject({ id: 'BR-004', status: 'propuesto', then: proposed.then })
+    expect(parsed.item).toMatchObject({ id: 'BR-009', status: 'propuesto', then: proposed.then })
     expect(readdirSync(itemsDir).some((name) => name.endsWith('.tmp') || name.startsWith('.'))).toBe(false)
   })
 })

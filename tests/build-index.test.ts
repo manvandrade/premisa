@@ -6,17 +6,17 @@ import { buildIndex, loadContext, type Item } from '../src/core/index'
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
 describe('buildIndex', () => {
-  it('counts Box Hyrox items and records incoming references to a data item', () => {
-    const loaded = loadContext(path.join(fixtures, 'box-hyrox'))
+  it('counts test-project items and records incoming references to a data item', () => {
+    const loaded = loadContext(path.join(fixtures, 'test-project'))
     const index = buildIndex(loaded.items.map((entry) => entry.item))
 
     expect(index.counts).toEqual({
-      byType: { BR: 1, AR: 1, DT: 2, HR: 1 },
-      byStatus: { propuesto: 1, confirmado: 4 },
+      byType: { BR: 4, AR: 5, DT: 3, HR: 3 },
+      byStatus: { propuesto: 2, confirmado: 13 },
     })
     expect(index.duplicates).toEqual([])
-    expect(index.outgoing.get('BR-003')).toEqual(['DT-001'])
-    expect(index.outgoing.get('DT-003')).toEqual(['DT-001'])
+    expect(index.outgoing.get('BR-003')).toEqual(['BR-001', 'DT-001', 'DT-003'])
+    expect(index.outgoing.get('DT-003')).toEqual(['DT-001', 'DT-002'])
     expect(index.incoming.get('DT-001')).toEqual(['BR-003', 'DT-003'])
   })
 

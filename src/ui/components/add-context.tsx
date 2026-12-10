@@ -1,43 +1,60 @@
-import { Check, Copy, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, Copy } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { nextFreeId, type ItemType } from '../../core/next-id'
 import { ApiError, apiFetch } from '@/lib/api'
-import { Card } from '@/components/ui/card'
+import type { BoardItem } from '@/lib/types'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
-// Bloque 19: cuando exista el skill, el paso 2 vuelve a ofrecer la frase corta «ordena mis notas con premisa».
+const phrase = 'ordena mis notas con premisa'
+const sampleNotes = `## Reservas
+Cada socio reserva clases desde la app.
+Una reserva guarda el socio, la clase y su estado:
+confirmada, en espera o cancelada.
+
+Si la clase está llena, el socio queda en lista de espera.
+Si cancela con menos de 2 horas, se le descuenta la clase.`
+
+const outcomes: { type: ItemType; title: string; detail: string }[] = [
+  { type: 'BR', title: 'Reglas de negocio', detail: 'Si pasa algo, entonces qué hacer' },
+  { type: 'AR', title: 'Arquitectura', detail: 'Capas y patrones a usar o evitar' },
+  { type: 'DT', title: 'Estructuras de datos', detail: 'Entidades, campos y relaciones' },
+  { type: 'HR', title: 'Reglas de calidad', detail: 'Comandos que deben pasar y cuándo' },
+]
 const hrWhenOptions = ['commit', 'tarea', 'merge'] as const
 const kindOptions = ['capa', 'patron'] as const
 
-const labelClass = 'text-[11px] font-medium tracking-wide text-muted uppercase'
-const inputClass = 'mt-1 w-full rounded-lg border border-border bg-white px-3 py-2 text-sm outline-none focus:border-foreground'
-const primaryClass = 'rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-white disabled:opacity-50'
-const secondaryClass = 'inline-flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm'
+const labelClass = 'text-[11px] font-medium tracking-[0.12em] text-muted uppercase'
+const inputClass = 'mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-foreground'
+const primaryClass = 'cursor-pointer rounded-lg bg-neutral-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-50'
+const secondaryClass = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm hover:bg-stone-50'
 
 type FieldRow = { name: string; type: string }
+type Copied = 'phrase' | 'prompt' | null
 
 export function AddContext({
-  ids,
-  onCancel,
+  items,
   onCreated,
+  onReview,
+  onSettings,
 }: {
-  ids: string[]
-  onCancel: () => void
+  items: BoardItem[]
   onCreated: () => void
+  onReview: () => void
+  onSettings: () => void
 }) {
-  const [content, setContent] = useState('')
-  const [name, setName] = useState('')
+  const ids = items.map((item) => item.id)
+  const [mode, setMode] = useState<'agent' | 'manual'>('agent')
+  const [content, setContent] = useState(sampleNotes)
+  const [name, setName] = useState('notas-reservas')
   const [savedPath, setSavedPath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<Copied>(null)
   const [promptText, setPromptText] = useState<string | null>(null)
-  const previewRef = useRef<HTMLDetailsElement>(null)
-  const [manual, setManual] = useState(false)
 
   useEffect(() => {
     if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 2000)
+    const timer = window.setTimeout(() => setCopied(null), 2000)
     return () => window.clearTimeout(timer)
   }, [copied])
 
@@ -82,11 +99,21 @@ export function AddContext({
   function clearSavedSource() {
     setSavedPath(null)
     setPromptText(null)
-    setCopied(false)
+    setCopied(null)
+  }
+
+  async function copyPhrase() {
+    setNotice(null)
+    const wrote = await writeClipboard(phrase)
+    if (wrote) setCopied('phrase')
+    else setNotice('No se pudo usar el portapapeles.')
   }
 
   async function copyPrompt() {
-    if (!savedPath) return
+    if (!savedPath) {
+      setNotice('Guarda las notas antes de copiar las instrucciones.')
+      return
+    }
     setNotice(null)
     try {
       const text = promptText ?? (await fetchPrompt(savedPath))
@@ -96,100 +123,213 @@ export function AddContext({
       }
       setPromptText(text)
       const wrote = await writeClipboard(text)
-      if (wrote) setCopied(true)
-      else {
-        if (previewRef.current) previewRef.current.open = true
-        setNotice('No se pudo usar el portapapeles. Copia el prompt desde la vista previa.')
-      }
+      if (wrote) setCopied('prompt')
+      else setNotice('No se pudo usar el portapapeles.')
     } catch {
       setNotice('No se pudo armar el prompt.')
     }
   }
 
   return (
-    <main className="min-w-0 flex-1 px-8 py-6">
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Agregar contexto</h1>
-        <button type="button" className={secondaryClass} onClick={onCancel}>
-          Cancelar
-        </button>
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="max-w-xl">
+          <h1 className="text-[28px] font-semibold tracking-tight text-[#1a1a1a]">Agregar contexto</h1>
+          <p className="mt-2 text-sm leading-5 text-[#6f6f6d]">
+            Pega notas en texto o Markdown. Tu agente las convierte en ítems propuestos y tú decides cuáles confirmar.
+          </p>
+        </div>
+        <div className="inline-flex rounded-lg bg-[#eceae6] p-1 text-sm">
+          <button
+            type="button"
+            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'agent' ? 'bg-white font-medium text-[#1a1a1a] shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-[#6f6f6d]'}`}
+            onClick={() => setMode('agent')}
+          >
+            Con tu agente
+          </button>
+          <button
+            type="button"
+            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'manual' ? 'bg-white font-medium text-[#1a1a1a] shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-[#6f6f6d]'}`}
+            onClick={() => setMode('manual')}
+          >
+            A mano
+          </button>
+        </div>
       </div>
-      <div className="mt-6 max-w-xl">
-        <Card className="flex flex-col gap-5">
-          <p className={labelClass}>Fuente · texto o Markdown</p>
-          <label className="block">
-            <span className={labelClass}>Pega tus notas, reglas o documentación</span>
-            <textarea
-              className={`${inputClass} min-h-40 font-mono`}
-              value={content}
-              placeholder="Pega tus notas…"
-              onChange={(event) => {
-                setContent(event.target.value)
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex flex-col gap-4">
+          {mode === 'agent' ? (
+            <AgentFlow
+              name={name}
+              content={content}
+              saving={saving}
+              copied={copied}
+              notice={notice}
+              onName={(value) => {
+                setName(value)
                 clearSavedSource()
               }}
+              onContent={(value) => {
+                setContent(value)
+                clearSavedSource()
+              }}
+              onSave={() => void saveSource()}
+              onCopyPhrase={() => void copyPhrase()}
+              onCopyPrompt={() => void copyPrompt()}
+              onReview={onReview}
+              onSettings={onSettings}
             />
-          </label>
-          <label className="block">
-            <span className={labelClass}>Nombre de la fuente</span>
+          ) : (
+            <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+              <h2 className="text-base font-semibold text-[#1a1a1a]">Nuevo ítem</h2>
+              <ManualItem ids={ids} onCreated={onCreated} />
+            </section>
+          )}
+        </div>
+        <Outcomes />
+      </div>
+    </div>
+  )
+}
+
+function AgentFlow({
+  name,
+  content,
+  saving,
+  copied,
+  notice,
+  onName,
+  onContent,
+  onSave,
+  onCopyPhrase,
+  onCopyPrompt,
+  onReview,
+  onSettings,
+}: {
+  name: string
+  content: string
+  saving: boolean
+  copied: Copied
+  notice: string | null
+  onName: (value: string) => void
+  onContent: (value: string) => void
+  onSave: () => void
+  onCopyPhrase: () => void
+  onCopyPrompt: () => void
+  onReview: () => void
+  onSettings: () => void
+}) {
+  return (
+    <>
+      <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+        <StepTitle number="1" title="Pega tus notas" />
+        <label className="mt-4 block">
+          <span className="text-sm text-[#3f3f3d]">Nombre de la fuente</span>
+          <span className="mt-1.5 flex items-center rounded-lg border border-[#e4e4e1] bg-white px-3 focus-within:border-[#1a1a1a]">
+            <span className="shrink-0 text-sm text-[#8a8a88]">.context/sources/</span>
             <input
-              className={inputClass}
+              className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-[#1a1a1a] outline-none"
               value={name}
-              placeholder="notas-coaches.md"
-              onChange={(event) => {
-                setName(event.target.value)
-                clearSavedSource()
-              }}
+              spellCheck={false}
+              onChange={(event) => onName(event.target.value.replace(/\.md$/i, ''))}
             />
-          </label>
-          <div>
-            <p className="font-medium">Convierte tus notas en ítems</p>
-            <p className="mt-1 text-sm text-muted">
-              Premisa no trae IA propia: le pide a tu asistente de código (Claude Code, Copilot, Cursor…) que ordene
-              tus notas por ti.
-            </p>
-            <ol className="mt-4 flex flex-col gap-4 text-sm">
-              <li>
-                <p>1. Guarda tus notas.</p>
-                <button type="button" className={`${primaryClass} mt-2`} disabled={saving} onClick={() => void saveSource()}>
-                  Guardar notas
-                </button>
-              </li>
-              <li>
-                <p>2. Copia este prompt y pégalo en tu asistente de código, abierto en este proyecto.</p>
-                <button
-                  type="button"
-                  className={`${secondaryClass} mt-2 disabled:cursor-not-allowed disabled:opacity-50`}
-                  disabled={!savedPath}
-                  onClick={() => void copyPrompt()}
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  {copied ? 'Copiado' : 'Copiar prompt'}
-                </button>
-                {promptText ? (
-                  <details ref={previewRef} className="mt-3">
-                    <summary className="cursor-pointer text-sm text-muted">Ver el prompt</summary>
-                    <textarea className={`${inputClass} min-h-40 font-mono`} readOnly value={promptText} />
-                  </details>
-                ) : null}
-              </li>
-              <li>3. Vuelve al tablero. Lo que encuentre aparece en Por revisar, para que lo apruebes.</li>
-            </ol>
-          </div>
-          {notice ? (
-            <p role="status" className="text-sm">
-              {notice}
-            </p>
-          ) : null}
-          <div className="border-t border-border pt-4">
-            <button type="button" className={secondaryClass} onClick={() => setManual((open) => !open)}>
-              <Plus size={14} />
-              Agregar ítem a mano
-            </button>
-          </div>
-          {manual ? <ManualItem ids={ids} onCreated={onCreated} /> : null}
-        </Card>
-      </div>
-    </main>
+            <span className="shrink-0 text-sm text-[#8a8a88]">.md</span>
+          </span>
+        </label>
+        <label className="mt-4 block">
+          <span className="text-sm text-[#3f3f3d]">Notas</span>
+          <textarea
+            className="mt-1.5 min-h-52 w-full rounded-lg border border-[#e4e4e1] px-3 py-2.5 text-sm leading-6 text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+            value={content}
+            onChange={(event) => onContent(event.target.value)}
+          />
+        </label>
+      </section>
+
+      <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+        <StepTitle number="2" title="Pásalas a tu agente" />
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#e7e7e4] px-3 py-2.5">
+          <p className="flex items-center gap-2 text-sm text-[#1a1a1a]">
+            <Check size={15} className="text-[#3f7a32]" />
+            Skill de premisa instalado en Claude Code y Copilot
+          </p>
+          <button type="button" className="shrink-0 cursor-pointer text-sm font-medium text-[#1a1a1a] underline underline-offset-2" onClick={onSettings}>
+            Ver en Ajustes
+          </button>
+        </div>
+        <p className="mt-4 text-sm text-[#3f3f3d]">Guarda la fuente y pídele a tu agente:</p>
+        <button
+          type="button"
+          className="mt-2 w-full cursor-pointer rounded-lg bg-[#1a1a1a] px-4 py-3 text-left text-sm font-medium text-white"
+          onClick={onCopyPhrase}
+        >
+          {phrase}
+        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" className={primaryClass} disabled={saving} onClick={onSave}>
+            Guardar fuente
+          </button>
+          <button type="button" className={secondaryClass} onClick={onCopyPrompt}>
+            {copied === 'prompt' ? <Check size={14} /> : <Copy size={14} />}
+            {copied === 'prompt' ? 'Copiado' : 'Copiar prompt'}
+          </button>
+          <p className="text-sm text-[#8a8a88]">Si tu agente no tiene el skill, pega el prompt a mano.</p>
+        </div>
+        {notice ? (
+          <p role="status" className="mt-3 text-sm text-[#3f3f3d]">
+            {notice}
+          </p>
+        ) : null}
+      </section>
+
+      <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+        <StepTitle number="3" title="Revisa lo que proponga" />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="flex items-start gap-2 text-sm text-[#3f3f3d]">
+            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#e8b031]" />
+            <span>
+              Esperando archivos nuevos en .context/items/. Aparecerán en Revisión como propuestos.
+            </span>
+          </p>
+          <button type="button" className={secondaryClass} onClick={onReview}>
+            Ir a Revisión
+          </button>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function StepTitle({ number, title }: { number: string; title: string }) {
+  return (
+    <h2 className="flex items-center gap-2 text-base font-semibold text-[#1a1a1a]">
+      <span className="grid size-6 place-items-center rounded-full bg-[#1a1a1a] text-xs font-medium text-white">{number}</span>
+      {title}
+    </h2>
+  )
+}
+
+function Outcomes() {
+  return (
+    <aside className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+      <h2 className="text-base font-semibold text-[#1a1a1a]">Qué puede salir de tus notas</h2>
+      <ul className="mt-3 divide-y divide-[#f0f0ec]">
+        {outcomes.map((outcome) => (
+          <li key={outcome.type} className="flex items-start gap-3 py-3">
+            <span className="mt-0.5 grid h-5 min-w-7 place-items-center rounded-md bg-[#f3f3f1] px-1 text-[10px] font-semibold text-[#5c5c5a]">
+              {outcome.type}
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-[#1a1a1a]">{outcome.title}</span>
+              <span className="block text-sm text-[#8a8a88]">{outcome.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs leading-5 text-[#8a8a88]">
+        Premisa no usa IA por su cuenta: valida, cuenta y dibuja. Nada sale de tu computador.
+      </p>
+    </aside>
   )
 }
 
@@ -288,8 +428,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
   }
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4">
-      <p className="font-medium">Nuevo ítem</p>
+    <div className="mt-4 flex flex-col gap-3">
       <p className="text-sm text-muted">Queda por revisar. Los campos opcionales se completan en el archivo.</p>
       {loadError ? <p className="text-sm text-warning">{loadError}</p> : null}
       <label className="block">
@@ -390,11 +529,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           ))
         : null}
       {type === 'DT' ? (
-        <button
-          type="button"
-          className={secondaryClass}
-          onClick={() => setFields([...fields, { name: '', type: '' }])}
-        >
+        <button type="button" className={secondaryClass} onClick={() => setFields([...fields, { name: '', type: '' }])}>
           Agregar campo
         </button>
       ) : null}
@@ -476,8 +611,8 @@ function itemPayload(input: {
 
   if (input.type === 'BR') {
     if (input.when.length === 0 || input.thenValue.length === 0) return 'When y then son obligatorios.'
-    item.when = input.when
-    item.then = input.thenValue
+    if (input.when.length > 0) item.when = input.when
+    if (input.thenValue.length > 0) item.then = input.thenValue
   }
   if (input.type === 'AR') {
     if (input.layer.length === 0 && input.kind.length === 0) return 'Indica una capa o un kind.'

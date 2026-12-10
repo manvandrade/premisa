@@ -36,6 +36,7 @@ export {
 } from './validate-item-file'
 export {
   confirmItem,
+  discardItem,
   fieldFileLine,
   rewriteItem,
   writeFileAtomic,
@@ -43,7 +44,11 @@ export {
   KEY_ORDER,
   type ConfirmItemCode,
   type ConfirmItemResult,
+  type DiscardItemCode,
+  type DiscardItemResult,
   type RewriteItemResult,
   type WriteItemCode,
   type WriteItemResult,
 } from './write-item'
+export { presentBoard, type BoardView, type BoardViewItem, type RejectedItem, type SourcePreview } from './present-board'
+export { parseActivity, readActivity, type ActivityEntry } from './read-activity'

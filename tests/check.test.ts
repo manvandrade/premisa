@@ -1,16 +1,19 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { formatIssue, runCheck } from '../src/core/index'
+import { formatIssue, inspectSourceRef, runCheck } from '../src/core/index'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
 describe('runCheck', () => {
-  it('exits cleanly for the Box Hyrox project', () => {
-    const result = runCheck(path.join(fixtures, 'box-hyrox'))
+  it('reports the invalid when in HR-004', () => {
+    const root = path.join(fixtures, 'test-project')
+    const result = runCheck(root)
 
-    expect(result.exitCode).toBe(0)
-    expect(result.issues).toEqual([])
+    expect(result.exitCode).toBe(1)
+    expect(result.issues.map(formatIssue)).toEqual([
+      `${path.join(root, '.context', 'items', 'HR-004.md')}:4: invalid: when: Invalid when`,
+    ])
   })
 
   it('exits with 1 when an item file is empty', () => {
@@ -71,6 +74,18 @@ describe('runCheck', () => {
     expect(result.issues.map(formatIssue)).toContain(
       `${path.join(root, '.context', 'items', 'BR-013.md')}:8: source-line: Source line 9 is past the end of the file`,
     )
+  })
+
+  it('accepts a source line that exists and rejects a missing file, a late line and a path outside sources', () => {
+    const root = path.join(fixtures, 'broken', 'source-line')
+
+    expect(inspectSourceRef(root, 'sources/corta.md#L1')).toEqual({ ok: true })
+    expect(inspectSourceRef(root, 'sources/corta.md#L9')).toMatchObject({ ok: false, code: 'source-line' })
+    expect(inspectSourceRef(path.join(fixtures, 'broken', 'missing-source'), 'sources/no-existe.md#L1')).toMatchObject({
+      ok: false,
+      code: 'missing-source',
+    })
+    expect(inspectSourceRef(root, 'sources/../corta.md#L1')).toMatchObject({ ok: false, code: 'missing-source' })
   })
 
   it('exits with 1 when .context does not exist', () => {

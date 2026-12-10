@@ -6,17 +6,29 @@ import { formatItemError, loadContext } from '../src/core/index'
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
 describe('loadContext', () => {
-  it('loads Box Hyrox items in filename order and keeps field lines', () => {
-    const root = path.join(fixtures, 'box-hyrox')
+  it('loads test-project items in filename order and keeps field lines', () => {
+    const root = path.join(fixtures, 'test-project')
     const result = loadContext(root)
 
-    expect(result.errors).toEqual([])
+    expect(result.errors.map(formatItemError)).toEqual([
+      `${path.join(root, '.context', 'items', 'HR-004.md')}:4: when: Invalid when`,
+    ])
     expect(result.items.map((entry) => entry.item.id)).toEqual([
+      'AR-001',
+      'AR-002',
+      'AR-003',
+      'AR-004',
       'AR-005',
+      'BR-001',
+      'BR-002',
       'BR-003',
+      'BR-004',
       'DT-001',
+      'DT-002',
       'DT-003',
-      'HR-007',
+      'HR-001',
+      'HR-002',
+      'HR-003',
     ])
     expect(result.items.some((entry) => entry.file.endsWith('README.txt'))).toBe(false)
 

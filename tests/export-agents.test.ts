@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,46 +22,100 @@ const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtur
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cli = 'src/cli/index.ts'
 
-const BOX_HYROX_BLOCK = `<!-- premisa:start -->
+const TEST_PROJECT_BLOCK = `<!-- premisa:start -->
 ## AR
 
-### AR-005 El frontend nunca habla directo con MongoDB
+### AR-001 Solo presentación: no aplica reglas de negocio
+- type: AR
+- status: confirmado
+- layer: Frontend
+- kind: capa
+- origen: sources/notas-arquitectura.md#L3
+
+El frontend no decide si una reserva es válida.
+
+### AR-002 Aplica las reglas BR-* y valida cada entrada con esquemas
 - type: AR
 - status: confirmado
 - layer: API
 - kind: capa
-- stance: evitar
-- origen: sources/notas-coaches.md#L4
+- origen: sources/notas-arquitectura.md#L4
 
-Toda lectura y escritura pasa por la API.
+Toda reserva pasa por la API antes de llegar a MongoDB.
+
+### AR-003 Una colección por entidad DT-*
+- type: AR
+- status: confirmado
+- layer: MongoDB
+- kind: capa
+- origen: sources/notas-arquitectura.md#L5
+
+Socio, Clase y Reserva viven en colecciones distintas.
+
+### AR-004 Repositorio por colección
+- type: AR
+- status: confirmado
+- kind: patron
+- stance: usar
+- origen: sources/notas-arquitectura.md#L6
+
+Aísla el acceso a MongoDB del resto de la API.
+
+### AR-005 Consultar la base desde el frontend
+- type: AR
+- status: confirmado
+- kind: patron
+- stance: evitar
+- origen: sources/notas-arquitectura.md#L7
+
+Saltarse la API deja fuera las reglas BR-*.
 
 ## HR
 
-### HR-007 Cobertura mínima de tests: 80%
+### HR-001 Lint sin errores
 - type: HR
 - status: confirmado
-- command: npm test -- --coverage
-- when: tarea
-- origen: sources/notas-coaches.md#L5
+- command: pnpm lint
+- when: commit
+- origen: sources/harness.md#L3
 
-Los tests deben pasar con al menos 80% de cobertura.
+Antes de cada commit el lint tiene que pasar sin errores.
+
+### HR-002 Cobertura de tests ≥ 80%
+- type: HR
+- status: confirmado
+- command: pnpm test --coverage
+- when: tarea
+- origen: sources/harness.md#L4
+
+Antes de dar una tarea por terminada, la cobertura de tests queda en al menos 80%.
+
+### HR-003 Contexto válido
+- type: HR
+- status: confirmado
+- command: npx premisa check
+- when: merge
+- origen: sources/harness.md#L5
+
+Antes de cada merge, el contexto del repo tiene que ser válido.
 <!-- premisa:end -->
 `
 
 function fixtureEntries(): AgentsEntry[] {
-  const dir = path.join(fixtures, 'box-hyrox', '.context', 'items')
+  const dir = path.join(fixtures, 'test-project', '.context', 'items')
   return readdirSync(dir)
     .filter((name) => name.endsWith('.md'))
-    .map((name) => {
+    .flatMap((name) => {
       const parsed = validateItemFile(path.join(dir, name))
-      if (!parsed.ok) throw new Error(name)
-      return { item: parsed.item, body: parsed.body }
+      return parsed.ok ? [{ item: parsed.item, body: parsed.body }] : []
     })
 }
 
-function copyProject(name = 'box-hyrox'): string {
+function copyProject(name = 'test-project'): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-export-')), 'project')
   cpSync(path.join(fixtures, name), dir, { recursive: true })
+  const invalidItem = path.join(dir, '.context', 'items', 'HR-004.md')
+  if (existsSync(invalidItem)) rmSync(invalidItem)
   return dir
 }
 
@@ -78,8 +132,8 @@ function premisa(args: string[]) {
 }
 
 describe('renderAgentsBlock', () => {
-  it('arma el bloque de Box Hyrox con AR-005 y HR-007', () => {
-    expect(renderAgentsBlock(fixtureEntries())).toBe(BOX_HYROX_BLOCK)
+  it('arma el bloque de test-project con los AR y HR confirmados', () => {
+    expect(renderAgentsBlock(fixtureEntries())).toBe(TEST_PROJECT_BLOCK)
   })
 
   it('deja fuera BR y DT confirmados, y el DT propuesto', () => {
@@ -153,9 +207,9 @@ describe('exportAgents', () => {
     const dir = copyProject()
     const file = agentsFile(dir)
     const first = exportAgents(dir)
-    expect(first).toEqual({ ok: true, changed: true, file, count: 2 })
+    expect(first).toEqual({ ok: true, changed: true, file, count: 8 })
     const written = readFileSync(file, 'utf8')
-    expect(written).toBe(BOX_HYROX_BLOCK)
+    expect(written).toBe(TEST_PROJECT_BLOCK)
     const stamp = statSync(file).mtimeMs
     expect(exportAgents(dir)).toEqual({ ok: true, changed: false })
     expect(readFileSync(file, 'utf8')).toBe(written)
@@ -168,7 +222,7 @@ describe('exportAgents', () => {
     const exterior = 'Antes del bloque\r\nSigue\r\n'
     writeFileSync(file, exterior)
     const result = exportAgents(dir)
-    expect(result).toMatchObject({ ok: true, changed: true, count: 2 })
+    expect(result).toMatchObject({ ok: true, changed: true, count: 8 })
     const written = readFileSync(file, 'utf8')
     expect(written.startsWith(`${exterior}\r\n`)).toBe(true)
     expect(written.replace(/\r\n/g, '')).not.toContain('\n')
@@ -217,7 +271,7 @@ describe('exportAgents', () => {
     const proposed = path.join(dir, '.context', 'items', 'DT-003.md')
     writeFileSync(proposed, `${readFileSync(proposed, 'utf8')}<!-- premisa:start -->\n`)
     const result = exportAgents(dir)
-    expect(result).toMatchObject({ ok: true, changed: true, count: 2 })
+    expect(result).toMatchObject({ ok: true, changed: true, count: 8 })
     expect(readFileSync(agentsFile(dir), 'utf8')).not.toContain('DT-003')
   })
 
