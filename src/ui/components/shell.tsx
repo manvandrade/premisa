@@ -73,8 +73,8 @@ export function Shell({
                 className="h-9 w-44 rounded-lg border border-border bg-white pr-12 pl-9 text-sm outline-none placeholder:text-stone-400 focus:border-foreground sm:w-64"
                 onChange={(event) => onQuery(event.target.value)}
               />
-              <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border bg-stone-50 px-1.5 py-0.5 text-[10px] text-muted">
-                ⌘K
+              <kbd className="pointer-events-none flex items-center gap-1 absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border bg-stone-50 px-1.5 py-0.5 text-[10px] text-muted">
+                <span className="font-mono text-[12px]">⌘</span> K
               </kbd>
             </label>
             <ChromeIcon label="Cuenta">

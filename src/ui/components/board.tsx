@@ -346,7 +346,6 @@ function LayerPreview({ items, layers }: { items: BoardItem[]; layers: string[] 
 
 function EntityPreview({ items }: { items: BoardItem[] }) {
   const nodes = entityNodes(items)
-  console.log(nodes)
   const pending = items.some((item) => item.status === 'propuesto')
   return (
     <div>
