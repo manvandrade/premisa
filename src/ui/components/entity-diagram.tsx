@@ -2,6 +2,7 @@ import { BaseEdge, Handle, MarkerType, Position, ReactFlow, type Edge, type Edge
 import { useMemo } from 'react'
 import { ENTITY_WIDTH, layoutEntities, type Point } from '@/lib/entity-layout'
 import type { BoardItem } from '@/lib/types'
+import { IdPill } from '@/components/item-badges'
 import '@xyflow/react/dist/style.css'
 
 const edgeStyle = { stroke: '#d1d5dc', strokeWidth: 1.25 }
@@ -85,7 +86,7 @@ function EntityNode({ data }: NodeProps) {
     >
       <Handle type="target" position={Position.Left} className={hiddenHandle} />
       <span className="flex items-center gap-2">
-        <span className="inline-block rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-gray-600">{item.id}</span>
+        <IdPill id={item.id} />
         <span className="truncate font-semibold text-gray-900">{item.title}</span>
         {proposed ? <span className="ml-auto rounded bg-[#fbf3dc] px-1.5 py-0.5 text-xs font-medium text-[#9a6b12]">Propuesto</span> : null}
       </span>

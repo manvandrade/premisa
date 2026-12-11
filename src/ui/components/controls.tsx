@@ -1,14 +1,9 @@
 import type { ReactNode } from 'react'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
-/** 44 px buttons, same palette as the rest of the screens. */
-export const button44 =
-  'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50'
-export const primary44 =
-  'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50'
-export const iconButton44 =
-  'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40'
 export const checkboxClass = 'size-4 shrink-0 cursor-pointer accent-gray-900 disabled:cursor-not-allowed disabled:opacity-40'
 
+/** Single-choice filter on shadcn's ToggleGroup. Clicking the active option keeps it selected. */
 export function Segmented<T extends string>({
   label,
   value,
@@ -21,23 +16,27 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-0.5 rounded-lg bg-gray-100 p-1">
+    <ToggleGroup
+      type="single"
+      aria-label={label}
+      value={value}
+      onValueChange={(next) => {
+        if (next) onChange(next as T)
+      }}
+      spacing={0.5}
+      className="flex-wrap rounded-lg bg-gray-100 p-1"
+    >
       {options.map((option) => (
-        <button
+        <ToggleGroupItem
           key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={value === option.value}
-          className={`h-9 cursor-pointer rounded-md px-3 text-sm ${
-            value === option.value ? 'bg-white font-medium text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-          }`}
-          onClick={() => onChange(option.value)}
+          value={option.value}
+          className="h-9 cursor-pointer rounded-md px-3 font-normal text-gray-600 hover:bg-transparent hover:text-gray-900 data-[state=on]:bg-white data-[state=on]:font-medium data-[state=on]:text-gray-900 data-[state=on]:shadow-sm"
         >
           {option.label}
-          {option.count !== undefined ? <span className="ml-1 text-xs text-gray-400">{option.count}</span> : null}
-        </button>
+          {option.count !== undefined ? <span className="text-xs text-gray-400">{option.count}</span> : null}
+        </ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   )
 }
 

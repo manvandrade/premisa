@@ -1,4 +1,6 @@
-import { ChevronRight, Menu, Search, X } from 'lucide-react'
+import { ChevronRight, Menu, Search } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountMenu } from '@/components/account-menu'
 import { Sidebar, type ProjectSnapshot, type ScreenName, type TypeProgress } from '@/components/sidebar'
@@ -36,23 +38,15 @@ export function Shell({
   const searchRef = useRef<HTMLInputElement>(null)
   const [navOpen, setNavOpen] = useState(false)
 
+  // The sheet is only for narrow screens: close it if the window grows to desktop width.
   useEffect(() => {
     if (!navOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setNavOpen(false)
-    }
     const desktop = window.matchMedia('(min-width: 1024px)')
     const onResize = () => {
       if (desktop.matches) setNavOpen(false)
     }
-    window.addEventListener('keydown', onKey)
     desktop.addEventListener('change', onResize)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      desktop.removeEventListener('change', onResize)
-      document.body.style.overflow = ''
-    }
+    return () => desktop.removeEventListener('change', onResize)
   }, [navOpen])
 
   const sidebar = (
@@ -88,42 +82,26 @@ export function Shell({
   return (
     <div className="min-h-screen bg-background text-foreground lg:flex">
       <div className="hidden w-[264px] shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar}</div>
-      {navOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navegación">
-          <button type="button" className="absolute inset-0 cursor-default bg-black/30" aria-label="Cerrar navegación" onClick={() => setNavOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[min(288px,85vw)] shadow-xl">
-            {sidebar}
-            <button
-              type="button"
-              className="absolute top-3 -right-12 grid size-10 cursor-pointer place-items-center rounded-full bg-white text-gray-900 shadow-md"
-              aria-label="Cerrar navegación"
-              onClick={() => setNavOpen(false)}
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <Sheet open={navOpen} onOpenChange={setNavOpen}>
+        <SheetContent side="left" showCloseButton={false} aria-describedby={undefined} className="w-[min(288px,85vw)] gap-0 border-r-0 p-0 lg:hidden">
+          <SheetTitle className="sr-only">Navegación</SheetTitle>
+          {sidebar}
+        </SheetContent>
+      </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-white px-4 py-3 md:px-6">
-          <button
-            type="button"
-            className="-ml-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-gray-900 hover:bg-gray-100 lg:hidden"
-            aria-label="Abrir navegación"
-            aria-expanded={navOpen}
-            onClick={() => setNavOpen(true)}
-          >
-            <Menu size={20} />
-          </button>
+          <Button variant="ghost" size="icon" className="-ml-1.5 lg:hidden" aria-label="Abrir navegación" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
+            <Menu className="size-5" />
+          </Button>
           <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm sm:flex-none">
-            <span className="hidden truncate text-muted sm:inline">{project}</span>
+            <span className="hidden truncate text-muted-foreground sm:inline">{project}</span>
             <ChevronRight size={14} className="hidden shrink-0 text-gray-300 sm:inline" />
             <span className="truncate font-medium">{crumb}</span>
           </div>
           <div className="order-last flex basis-full items-center gap-2 sm:order-none sm:ml-auto sm:basis-auto">
             <label className="relative block min-w-0 flex-1 sm:flex-none">
               <span className="sr-only">Buscar reglas, IDs</span>
-              <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+              <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={searchRef}
                 value={query}
@@ -131,7 +109,7 @@ export function Shell({
                 className="h-9 w-full rounded-lg border border-border bg-white pr-3 pl-9 text-sm outline-none placeholder:text-gray-400 focus:border-foreground sm:w-64 sm:pr-12"
                 onChange={(event) => onQuery(event.target.value)}
               />
-              <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 items-center gap-1 pointer-fine:sm:flex rounded border border-border bg-gray-50 px-1.5 py-0.5 text-[10px] text-muted">
+              <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 items-center gap-1 pointer-fine:sm:flex rounded border border-border bg-gray-50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
                 <span className="font-mono text-[12px]">⌘</span> K
               </kbd>
             </label>

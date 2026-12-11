@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { IdPill, TypeBadge } from '@/components/item-badges'
 import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, History, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { matchesQuery, missingContext, relativeTime } from '@/lib/format'
@@ -24,8 +26,6 @@ const momentLabel: Record<string, string> = {
   merge: 'Merge',
 }
 
-const outlineButton =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50'
 const card = 'rounded-xl border border-gray-200 bg-white'
 
 export function Board({
@@ -73,13 +73,13 @@ export function Board({
           ) : null}
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <button type="button" className={outlineButton} onClick={onAdd}>
+          <Button variant="outline" onClick={onAdd}>
             <Plus size={16} />
             Agregar contexto
-          </button>
-          <button type="button" className={outlineButton} onClick={onGenerate}>
+          </Button>
+          <Button variant="outline" onClick={onGenerate}>
             Generar archivos
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -424,13 +424,7 @@ function Activity({ entries }: { entries: ActivityEntry[] }) {
   )
 }
 
-function IdPill({ id }: { id: string }) {
-  return <span className="inline-block rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-gray-600">{id}</span>
-}
 
-function TypeBadge({ type }: { type: ItemType }) {
-  return <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600">{type}</span>
-}
 
 function Legend({ swatch, label }: { swatch: string; label: string }) {
   return (
@@ -521,14 +515,10 @@ function PendingReview({
             </p>
           ) : null}
         </div>
-        <button
-          type="button"
-          className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 sm:w-auto text-sm font-medium text-white hover:bg-gray-800"
-          onClick={() => onReview(rows[0]?.id)}
-        >
+        <Button size="lg" className="w-full sm:w-auto" onClick={() => onReview(rows[0]?.id)}>
           Empezar revisión
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
+          <ArrowRight aria-hidden="true" />
+        </Button>
       </header>
       <ul className="border-t border-gray-100">
         {shown.map((row) => (
@@ -597,9 +587,9 @@ function PendingRow({
         </span>
       </button>
       {error ? (
-        <button type="button" className={`${outlineButton} ml-auto`} onClick={onOpenFile}>
+        <Button variant="outline" className="ml-auto" onClick={onOpenFile}>
           Abrir archivo
-        </button>
+        </Button>
       ) : (
         <div className="ml-auto flex items-center gap-3">
           {line ? <span className="font-mono text-sm text-gray-400">:{line}</span> : null}
@@ -632,16 +622,9 @@ function PendingRow({
 
 function IconButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label.split(' ')[0]}
-      disabled={disabled}
-      onClick={onClick}
-      className="grid size-9 cursor-pointer place-items-center rounded-lg border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 disabled:cursor-wait disabled:opacity-50"
-    >
+    <Button variant="outline" size="icon" aria-label={label} title={label.split(' ')[0]} disabled={disabled} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   )
 }
 

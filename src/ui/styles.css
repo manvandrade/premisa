@@ -1,11 +1,26 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 :root {
+  /* shadcn/ui tokens on Tailwind's gray scale. Light theme only (no dark theme in v1). */
   --background: #ffffff;
   --foreground: var(--color-gray-900);
-  --card: var(--color-gray-100);
-  --muted: var(--color-gray-500);
+  --card: #ffffff;
+  --card-foreground: var(--color-gray-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-gray-900);
+  --primary: var(--color-gray-900);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-gray-100);
+  --secondary-foreground: var(--color-gray-900);
+  --muted: var(--color-gray-100);
+  --muted-foreground: var(--color-gray-500);
+  --accent: var(--color-gray-50);
+  --accent-foreground: var(--color-gray-900);
+  --destructive: #b42318;
   --border: var(--color-gray-200);
+  --input: var(--color-gray-200);
+  --ring: var(--color-gray-400);
   --sidebar: var(--color-gray-50);
   --warning: #c2410c;
   --success: #3f6212;
@@ -15,8 +30,21 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-warning: var(--warning);
   --color-success: var(--success);

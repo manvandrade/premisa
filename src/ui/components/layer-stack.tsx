@@ -1,6 +1,8 @@
 import { ArrowDown, ChevronDown, X } from 'lucide-react'
 import { useState } from 'react'
 import type { BoardItem } from '@/lib/types'
+import { IdPill } from '@/components/item-badges'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 
 /**
  * Layers from outside in, one card each, with the items that belong to it.
@@ -112,15 +114,8 @@ function LayerCard({
   if (collapsible) {
     // Board card: one header row with the count and toggle at the right edge; items open below it.
     return (
-      <div className="rounded-xl border border-gray-200 bg-white">
-        <button
-          type="button"
-          disabled={empty}
-          aria-expanded={empty ? undefined : open}
-          aria-controls={empty ? undefined : id}
-          onClick={onToggle}
-          className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left enabled:cursor-pointer enabled:hover:bg-gray-50 disabled:cursor-default @xl:px-4"
-        >
+      <Collapsible open={open && !empty} onOpenChange={onToggle} disabled={empty} className="rounded-xl border border-gray-200 bg-white">
+        <CollapsibleTrigger className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left enabled:cursor-pointer enabled:hover:bg-gray-50 disabled:cursor-default @xl:px-4">
           {heading}
           <span className="ml-auto flex shrink-0 items-center gap-2">
             {empty ? (
@@ -134,9 +129,9 @@ function LayerCard({
               </>
             )}
           </span>
-        </button>
-        {open && !empty ? <div className="border-t border-gray-100 px-3 py-3 @xl:px-4">{chips}</div> : null}
-      </div>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="border-t border-gray-100 px-3 py-3 @xl:px-4">{chips}</CollapsibleContent>
+      </Collapsible>
     )
   }
 
@@ -155,7 +150,7 @@ function LayerChip({ item, onOpen }: { item: BoardItem; onOpen?: (id: string) =>
     'flex w-full max-w-full items-start gap-2.5 rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-left text-sm text-gray-900 @xl:inline-flex @xl:w-auto @xl:items-center @xl:px-3'
   const content = (
     <>
-      <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-gray-600">{item.id}</span>
+      <IdPill id={item.id} />
       <span className="min-w-0 leading-5 break-words">
         {item.stance === 'evitar' ? (
           <X size={13} className="mr-1 inline align-[-2px] text-[#9f1239]" aria-label="Evitar" />

@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { IdPill, StatusTag } from '@/components/item-badges'
 import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, Search, SquareCheck, X } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
 import { LayerStack } from '@/components/layer-stack'
@@ -18,14 +20,11 @@ import {
 } from '@/lib/attention'
 import { sameLineGroups } from '../../core/review-checks'
 import { nextPendingId, reviewKeyAction } from '@/lib/review-keys'
-import { AmberNotice, button44, checkboxClass, primary44, Segmented, SelectionStrip } from '@/components/controls'
+import { AmberNotice, checkboxClass, Segmented, SelectionStrip } from '@/components/controls'
 import { RowMenu } from '@/components/row-menu'
 import { cardinalityLabel, missingContext } from '@/lib/format'
 import type { BoardData, BoardItem, ExportDocName, ItemType, RejectedItem } from '@/lib/types'
 
-/** Previous/next in the review detail: compact with a mouse, 44 px on touch screens. */
-const navButton =
-  'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:size-11'
 
 const typeTitle: Record<ItemType, string> = {
   BR: 'Reglas de negocio',
@@ -54,11 +53,6 @@ const momentHint: Record<string, string> = {
 }
 
 const card = 'rounded-xl border border-gray-200 bg-white'
-const outlineButton =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50'
-const exportButton =
-  'cursor-pointer rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-sm text-gray-900 hover:bg-gray-50'
-const primaryButton = 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60'
 
 export function ReviewScreen({
   data,
@@ -206,9 +200,8 @@ export function ReviewScreen({
         </div>
         {proposedRows.length > 0 ? (
           <div className="flex gap-2">
-            <button
-              type="button"
-              className={button44}
+            <Button
+              variant="outline" size="touch"
               disabled={busy}
               onClick={() => {
                 if (window.confirm(`¿Descartar los ${proposedRows.length} ítems propuestos? Podrás deshacerlo durante unos segundos.`)) {
@@ -217,11 +210,11 @@ export function ReviewScreen({
               }}
             >
               Descartar todo
-            </button>
-            <button type="button" className={primary44} disabled={busy} onClick={() => void bulk(proposedRows.map((row) => row.id), 'confirm')}>
+            </Button>
+            <Button size="touch" disabled={busy} onClick={() => void bulk(proposedRows.map((row) => row.id), 'confirm')}>
               <Check size={16} />
               {pendingId === '*' ? 'Guardando…' : `Confirmar ${proposedRows.length}`}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
@@ -266,13 +259,13 @@ export function ReviewScreen({
             </label>
             {checkedRows.length > 0 ? (
               <div className="flex gap-2">
-                <button type="button" className={button44} disabled={busy} onClick={() => void bulk(checkedRows.map((row) => row.id), 'discard')}>
+                <Button variant="outline" size="touch" disabled={busy} onClick={() => void bulk(checkedRows.map((row) => row.id), 'discard')}>
                   Descartar
-                </button>
+                </Button>
                 {checkedProposed.length > 0 ? (
-                  <button type="button" className={primary44} disabled={busy} onClick={() => void bulk(checkedProposed, 'confirm')}>
+                  <Button size="touch" disabled={busy} onClick={() => void bulk(checkedProposed, 'confirm')}>
                     Confirmar {checkedProposed.length}
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             ) : null}
@@ -449,32 +442,32 @@ function ReviewDetail({
             <span className="mr-1 font-mono text-xs whitespace-nowrap text-gray-500 tabular-nums" aria-live="polite">
               {position} de {total}
             </span>
-            <button type="button" className={navButton} aria-label="Ítem anterior (K)" disabled={!onPrevious} onClick={onPrevious}>
+            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label="Ítem anterior (K)" disabled={!onPrevious} onClick={onPrevious}>
               <ArrowUp size={16} />
-            </button>
-            <button type="button" className={navButton} aria-label="Ítem siguiente (J)" disabled={!onNext} onClick={onNext}>
+            </Button>
+            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label="Ítem siguiente (J)" disabled={!onNext} onClick={onNext}>
               <ArrowDown size={16} />
-            </button>
+            </Button>
           </div>
         </div>
         <h2 className="mt-3 text-lg leading-snug font-semibold tracking-tight break-words text-gray-900 @xl:text-xl">{row.title}</h2>
         {item ? (
           <div className="mt-4 grid grid-cols-2 gap-2 @md:flex @md:flex-wrap @md:justify-end">
             {actions.discard ? (
-              <button type="button" className={button44} disabled={busy} onClick={onDiscard}>
+              <Button variant="outline" size="touch" disabled={busy} onClick={onDiscard}>
                 Descartar
-              </button>
+              </Button>
             ) : null}
             {actions.edit ? (
-              <button type="button" className={button44} onClick={onEdit}>
+              <Button variant="outline" size="touch" onClick={onEdit}>
                 Editar
-              </button>
+              </Button>
             ) : null}
             {actions.confirm ? (
-              <button type="button" className={`${primary44} col-span-2 -order-1 justify-center @md:order-none`} disabled={busy} onClick={onConfirm}>
+              <Button size="touch" className="col-span-2 -order-1 justify-center @md:order-none" disabled={busy} onClick={onConfirm}>
                 <Check size={16} />
                 {confirming ? 'Confirmando…' : 'Confirmar y seguir'}
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -511,18 +504,17 @@ function ReviewDetail({
                 icon={<CircleAlert size={18} />}
                 actions={
                   <>
-                    <button type="button" className={button44} onClick={() => onKeepApart(siblings)}>
+                    <Button variant="outline" size="touch" onClick={() => onKeepApart(siblings)}>
                       Mantener separadas
-                    </button>
-                    <button
-                      type="button"
-                      className={button44}
+                    </Button>
+                    <Button
+                      variant="outline" size="touch"
                       disabled={busy}
                       title={`Se queda ${row.id} y se descarta ${joinSpanish(siblings)}`}
                       onClick={() => onMerge(siblings)}
                     >
                       Unir
-                    </button>
+                    </Button>
                   </>
                 }
               >
@@ -790,15 +782,15 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
           <h2 className="font-semibold text-gray-900">Entidades y relaciones</h2>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-gray-400">Exportar</span>
-            <button type="button" className={exportButton} onClick={() => downloadText('entidades.svg', entitySvg(items), 'image/svg+xml')}>
+            <Button variant="outline" size="sm" onClick={() => downloadText('entidades.svg', entitySvg(items), 'image/svg+xml')}>
               SVG
-            </button>
-            <button type="button" className={exportButton} onClick={() => void downloadSvgPng('entidades.png', entitySvg(items))}>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void downloadSvgPng('entidades.png', entitySvg(items))}>
               PNG
-            </button>
-            <button type="button" className={exportButton} onClick={() => downloadText('entidades.mmd', entityMermaid(items), 'text/plain')}>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => downloadText('entidades.mmd', entityMermaid(items), 'text/plain')}>
               Mermaid
-            </button>
+            </Button>
           </div>
         </header>
         <EntityDiagram items={items} selectedId={selected?.id ?? ''} onSelect={setSelectedId} />
@@ -816,14 +808,14 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
                 Abrir ficha
               </button>
               {selected.status === 'confirmado' ? (
-                <button type="button" className={button44} disabled={actions.busy} onClick={() => void actions.onSendBack([selected.id])}>
+                <Button variant="outline" size="touch" disabled={actions.busy} onClick={() => void actions.onSendBack([selected.id])}>
                   <SquareCheck size={16} />
                   Volver a revisión
-                </button>
+                </Button>
               ) : (
-                <button type="button" className={button44} onClick={() => actions.onReview(selected.id)}>
+                <Button variant="outline" size="touch" onClick={() => actions.onReview(selected.id)}>
                   Revisar
-                </button>
+                </Button>
               )}
             </span>
           </header>
@@ -844,7 +836,7 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
       {rejected.map((item) => (
         <p key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]">
           <span>{item.id} {item.title} no se puede leer: en la línea {item.line}, when: {item.message}</span>
-          <button type="button" className={outlineButton} onClick={() => onOpenItem(item.id)}>Abrir archivo</button>
+          <Button variant="outline" onClick={() => onOpenItem(item.id)}>Abrir archivo</Button>
         </p>
       ))}
       <section className={`${card} p-4`}>
@@ -852,15 +844,15 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
           <h2 className="font-semibold text-gray-900">Pipeline</h2>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-gray-400">Exportar</span>
-            <button type="button" className={exportButton} onClick={() => downloadText('pipeline.svg', pipelineSvg(items), 'image/svg+xml')}>
+            <Button variant="outline" size="sm" onClick={() => downloadText('pipeline.svg', pipelineSvg(items), 'image/svg+xml')}>
               SVG
-            </button>
-            <button type="button" className={exportButton} onClick={() => void downloadPipelinePng(items)}>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void downloadPipelinePng(items)}>
               PNG
-            </button>
-            <button type="button" className={exportButton} onClick={() => downloadText('pipeline.mmd', pipelineMermaid(items), 'text/plain')}>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => downloadText('pipeline.mmd', pipelineMermaid(items), 'text/plain')}>
               Mermaid
-            </button>
+            </Button>
           </div>
         </header>
         <div className="flex flex-col gap-3 md:flex-row md:items-stretch">
@@ -1158,30 +1150,29 @@ export function ItemScreen({
           <h1 className="mt-1 text-2xl font-semibold tracking-tight break-words sm:text-[28px]">{item.title}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button44} onClick={onEdit}>
+          <Button variant="outline" size="touch" onClick={onEdit}>
             Editar
-          </button>
+          </Button>
           {item.type === 'BR' || item.type === 'DT' ? (
-            <button type="button" className={button44} onClick={() => onOpenType(item.type)}>
+            <Button variant="outline" size="touch" onClick={() => onOpenType(item.type)}>
               Ver en el diagrama
-            </button>
+            </Button>
           ) : null}
           {item.status === 'confirmado' ? (
-            <button
-              type="button"
-              className={`${button44} ${sendingBack ? 'border-gray-900' : ''}`}
+            <Button
+              variant="outline" size="touch" className={`${sendingBack ? 'border-gray-900' : ''}`}
               aria-expanded={sendingBack}
               aria-controls="send-back-panel"
               onClick={() => setSendingBack((value) => !value)}
             >
               <SquareCheck size={16} />
               Volver a revisión
-            </button>
+            </Button>
           ) : (
-            <button type="button" className={button44} onClick={() => onReview(item.id)}>
+            <Button variant="outline" size="touch" onClick={() => onReview(item.id)}>
               <SquareCheck size={16} />
               Revisar
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -1217,12 +1208,11 @@ export function ItemScreen({
             }}
           />
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" className={button44} onClick={() => setSendingBack(false)}>
+            <Button variant="outline" size="touch" onClick={() => setSendingBack(false)}>
               Cancelar
-            </button>
-            <button
-              type="button"
-              className={primary44}
+            </Button>
+            <Button
+              size="touch"
               disabled={pendingId !== null}
               onClick={() => {
                 void onSendBack(note).then((ok) => {
@@ -1235,7 +1225,7 @@ export function ItemScreen({
             >
               <SquareCheck size={16} />
               Volver a revisión
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
@@ -1273,16 +1263,15 @@ export function ItemScreen({
                 <span>
                   Edita <code className="font-mono text-[13px]">.context/items/{item.id}.md</code> en tu editor. Premisa lo vuelve a leer al volver a esta pestaña.
                 </span>
-                <button type="button" className={button44} onClick={onEdited}>
+                <Button variant="outline" size="touch" onClick={onEdited}>
                   Listo
-                </button>
+                </Button>
               </div>
             ) : null}
             <header className="mb-2 flex items-center justify-between">
               <h2 className="font-semibold">Archivo {item.id}.md</h2>
-              <button
-                type="button"
-                className={outlineButton}
+              <Button
+                variant="outline"
                 onClick={() => {
                   void navigator.clipboard.writeText(item.document ?? '').then(() => {
                     setCopied(true)
@@ -1292,7 +1281,7 @@ export function ItemScreen({
               >
                 <Copy size={14} />
                 {copied ? 'Copiado' : 'Copiar'}
-              </button>
+              </Button>
             </header>
             <pre className="overflow-x-auto rounded-lg bg-gray-100 p-3 text-xs leading-5 text-gray-900">{item.document}</pre>
             {item.body ? <p className="mt-3 text-sm">{item.body}</p> : null}
@@ -1382,17 +1371,7 @@ function Detail({ label, value }: { label: string; value?: string }) {
   )
 }
 
-function IdPill({ id }: { id: string }) {
-  return <span className="inline-block rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-gray-600">{id}</span>
-}
 
-function StatusTag({ tone }: { tone: 'propuesto' | 'error' }) {
-  return (
-    <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${tone === 'error' ? 'bg-[#fde8e8] text-[#b42318]' : 'bg-[#fbf3dc] text-[#9a6b12]'}`}>
-      {tone === 'error' ? 'Con error' : 'Propuesto'}
-    </span>
-  )
-}
 
 function ItemStatus({ item }: { item: BoardItem }) {
   if (item.status === 'propuesto') return <StatusTag tone="propuesto" />
@@ -1522,12 +1501,11 @@ function SendBackStrip({
       <SelectionStrip
         actions={
           <>
-            <button type="button" className={button44} onClick={selection.clear}>
+            <Button variant="outline" size="touch" onClick={selection.clear}>
               Quitar selección
-            </button>
-            <button
-              type="button"
-              className={button44}
+            </Button>
+            <Button
+              variant="outline" size="touch"
               disabled={actions.busy || confirmed.length === 0}
               title={confirmed.length === 0 ? 'Solo lo confirmado vuelve a revisión' : undefined}
               onClick={() => {
@@ -1538,7 +1516,7 @@ function SendBackStrip({
             >
               <SquareCheck size={16} />
               Volver a revisión
-            </button>
+            </Button>
           </>
         }
       >
