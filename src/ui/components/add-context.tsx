@@ -23,10 +23,10 @@ const hrWhenOptions = ['commit', 'tarea', 'merge'] as const
 const kindOptions = ['capa', 'patron'] as const
 
 const labelClass = 'text-[11px] font-medium tracking-[0.12em] text-muted uppercase'
-const hintClass = 'mt-1 block text-xs text-[#8a8a88]'
+const hintClass = 'mt-1 block text-xs text-gray-400'
 const inputClass = 'mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-foreground'
-const primaryClass = 'cursor-pointer rounded-lg bg-neutral-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-50'
-const secondaryClass = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm hover:bg-stone-50'
+const primaryClass = 'cursor-pointer rounded-lg bg-gray-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-50'
+const secondaryClass = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm hover:bg-gray-50'
 
 type FieldRow = { name: string; type: string }
 export function AddContext({
@@ -140,22 +140,22 @@ export function AddContext({
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-xl">
-          <h1 className="text-[28px] font-semibold tracking-tight text-[#1a1a1a]">Agregar contexto</h1>
-          <p className="mt-2 text-sm leading-5 text-[#6f6f6d]">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">Agregar contexto</h1>
+          <p className="mt-2 text-sm leading-5 text-gray-500">
             Pega notas en texto o Markdown. Tu agente las convierte en ítems propuestos y tú decides cuáles confirmar.
           </p>
         </div>
-        <div className="inline-flex rounded-lg bg-[#eceae6] p-1 text-sm">
+        <div className="inline-flex rounded-lg bg-gray-200 p-1 text-sm">
           <button
             type="button"
-            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'agent' ? 'bg-white font-medium text-[#1a1a1a] shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-[#6f6f6d]'}`}
+            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'agent' ? 'bg-white font-medium text-gray-900 shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-gray-500'}`}
             onClick={() => setMode('agent')}
           >
             Con tu agente
           </button>
           <button
             type="button"
-            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'manual' ? 'bg-white font-medium text-[#1a1a1a] shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-[#6f6f6d]'}`}
+            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'manual' ? 'bg-white font-medium text-gray-900 shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-gray-500'}`}
             onClick={() => setMode('manual')}
           >
             A mano
@@ -165,13 +165,13 @@ export function AddContext({
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex flex-col gap-4">
           {ready === null ? null : ready === false ? (
-            <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
-              <p className="text-sm text-[#1a1a1a]">Este proyecto todavía no tiene .context.</p>
+            <section className="rounded-xl border border-gray-200 bg-white p-5">
+              <p className="text-sm text-gray-900">Este proyecto todavía no tiene .context</p>
               <button type="button" className={`${primaryClass} mt-4`} disabled={creating} onClick={() => void createFolder()}>
                 Crear carpeta
               </button>
               {createError ? (
-                <p role="status" className="mt-3 text-sm text-[#3f3f3d]">
+                <p role="status" className="mt-3 text-sm text-gray-700">
                   {createError}
                 </p>
               ) : null}
@@ -197,8 +197,8 @@ export function AddContext({
               onReview={onReview}
             />
           ) : (
-            <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
-              <h2 className="text-base font-semibold text-[#1a1a1a]">Nuevo ítem</h2>
+            <section className="rounded-xl border border-gray-200 bg-white p-5">
+              <h2 className="text-base font-semibold text-gray-900">Nuevo ítem</h2>
               <ManualItem ids={ids} onCreated={onCreated} />
             </section>
           )}
@@ -236,29 +236,29 @@ function AgentFlow({
 }) {
   return (
     <>
-      <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+      <section className="rounded-xl border border-gray-200 bg-white p-5">
         <StepTitle number="1" title="Pega tus notas" />
         <NoteEditor name={name} content={content} saving={saving} notice={notice} onName={onName} onContent={onContent} onSave={onSave} />
       </section>
 
-      <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+      <section className="rounded-xl border border-gray-200 bg-white p-5">
         <StepTitle number="2" title="Pásalas a tu agente" />
-        <p className="mt-4 text-sm text-[#3f3f3d]">Con las notas ya guardadas, copia las instrucciones y pégalas en el chat del agente.</p>
+        <p className="mt-4 text-sm text-gray-700">Con las notas ya guardadas, copia las instrucciones y pégalas en el chat del agente.</p>
         <button type="button" className={`${secondaryClass} mt-3`} onClick={onCopyPrompt}>
           {copied ? <Check size={14} /> : <Copy size={14} />}
           {copied ? 'Copiado' : 'Copiar prompt'}
         </button>
         {agentNotice ? (
-          <p role="status" className="mt-3 text-sm text-[#3f3f3d]">
+          <p role="status" className="mt-3 text-sm text-gray-700">
             {agentNotice}
           </p>
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+      <section className="rounded-xl border border-gray-200 bg-white p-5">
         <StepTitle number="3" title="Revisa lo que proponga" />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="flex items-start gap-2 text-sm text-[#3f3f3d]">
+          <p className="flex items-start gap-2 text-sm text-gray-700">
             <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#e8b031]" />
             <span>
               Esperando archivos nuevos en .context/items/. Aparecerán en Revisión como propuestos.
@@ -275,8 +275,8 @@ function AgentFlow({
 
 function StepTitle({ number, title }: { number: string; title: string }) {
   return (
-    <h2 className="flex items-center gap-2 text-base font-semibold text-[#1a1a1a]">
-      <span className="grid size-6 place-items-center rounded-full bg-[#1a1a1a] text-xs font-medium text-white">{number}</span>
+    <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+      <span className="grid size-6 place-items-center rounded-full bg-gray-900 text-xs font-medium text-white">{number}</span>
       {title}
     </h2>
   )
@@ -284,22 +284,22 @@ function StepTitle({ number, title }: { number: string; title: string }) {
 
 function Outcomes() {
   return (
-    <aside className="rounded-xl border border-[#e7e7e4] bg-white p-5">
-      <h2 className="text-base font-semibold text-[#1a1a1a]">Qué puede salir de tus notas</h2>
-      <ul className="mt-3 divide-y divide-[#f0f0ec]">
+    <aside className="rounded-xl border border-gray-200 bg-white p-5">
+      <h2 className="text-base font-semibold text-gray-900">Qué puede salir de tus notas</h2>
+      <ul className="mt-3 divide-y divide-gray-100">
         {outcomes.map((outcome) => (
           <li key={outcome.type} className="flex items-start gap-3 py-3">
-            <span className="mt-0.5 grid h-5 min-w-7 place-items-center rounded-md bg-[#f3f3f1] px-1 text-[10px] font-semibold text-[#5c5c5a]">
+            <span className="mt-0.5 grid h-5 min-w-7 place-items-center rounded-md bg-gray-100 px-1 text-[10px] font-semibold text-gray-600">
               {outcome.type}
             </span>
             <span>
-              <span className="block text-sm font-semibold text-[#1a1a1a]">{outcome.title}</span>
-              <span className="block text-sm text-[#8a8a88]">{outcome.detail}</span>
+              <span className="block text-sm font-semibold text-gray-900">{outcome.title}</span>
+              <span className="block text-sm text-gray-400">{outcome.detail}</span>
             </span>
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs leading-5 text-[#8a8a88]">
+      <p className="mt-2 text-xs leading-5 text-gray-400">
         Premisa no usa IA por su cuenta: valida, cuenta y dibuja. Nada sale de tu computador.
       </p>
     </aside>
@@ -550,7 +550,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           </label>
         </>
       ) : null}
-      {type === 'DT' ? <p className="text-xs text-[#8a8a88]">Cada fila es un dato: su nombre y qué guarda.</p> : null}
+      {type === 'DT' ? <p className="text-xs text-gray-400">Cada fila es un dato: su nombre y qué guarda.</p> : null}
       {type === 'DT'
         ? fields.map((field, index) => (
             <div key={index} className={`grid gap-2 ${fields.length > 1 ? 'sm:grid-cols-[1fr_1fr_auto]' : 'sm:grid-cols-2'}`}>
@@ -567,7 +567,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
               {fields.length > 1 ? (
                 <button
                   type="button"
-                  className="grid size-9 shrink-0 cursor-pointer place-items-center self-end text-[#8a8a88] hover:text-[#1a1a1a]"
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center self-end text-gray-400 hover:text-gray-900"
                   aria-label={field.name.trim() ? `Quitar ${field.name}` : `Quitar campo ${index + 1}`}
                   onClick={() => setFields(fields.filter((_, fieldIndex) => fieldIndex !== index))}
                 >
@@ -639,22 +639,22 @@ function NoteEditor({
   return (
     <div className="mt-4">
       <label className="block">
-        <span className="text-sm text-[#3f3f3d]">Nombre de la fuente</span>
-        <span className="mt-1.5 flex items-center rounded-lg border border-[#e4e4e1] bg-white px-3 focus-within:border-[#1a1a1a]">
-          <span className="shrink-0 text-sm text-[#8a8a88]">.context/sources/</span>
+        <span className="text-sm text-gray-700">Nombre de la fuente</span>
+        <span className="mt-1.5 flex items-center rounded-lg border border-gray-200 bg-white px-3 focus-within:border-gray-900">
+          <span className="shrink-0 text-sm text-gray-400">.context/sources/</span>
           <input
-            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-[#1a1a1a] outline-none"
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-gray-900 outline-none"
             value={name}
             spellCheck={false}
             onChange={(event) => onName(event.target.value.replace(/\.md$/i, ''))}
           />
-          <span className="shrink-0 text-sm text-[#8a8a88]">.md</span>
+          <span className="shrink-0 text-sm text-gray-400">.md</span>
         </span>
       </label>
       <label className="mt-4 block">
-        <span className="text-sm text-[#3f3f3d]">Notas</span>
+        <span className="text-sm text-gray-700">Notas</span>
         <textarea
-          className="mt-1.5 min-h-52 w-full rounded-lg border border-[#e4e4e1] px-3 py-2.5 text-sm leading-6 text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+          className="mt-1.5 min-h-52 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm leading-6 text-gray-900 outline-none focus:border-gray-900"
           value={content}
           onChange={(event) => onContent(event.target.value)}
         />
@@ -663,7 +663,7 @@ function NoteEditor({
         Guardar notas
       </button>
       {notice ? (
-        <p role="status" className="mt-3 text-sm text-[#3f3f3d]">
+        <p role="status" className="mt-3 text-sm text-gray-700">
           {notice}
         </p>
       ) : null}

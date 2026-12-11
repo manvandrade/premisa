@@ -82,3 +82,34 @@ function errorMeta(rejected: RejectedItem): string {
   if (rejected.field === 'when' && rejected.value) return `${rejected.field}: ${rejected.value} no es válido · línea ${rejected.line}`
   return `${rejected.field}: ${rejected.message} · línea ${rejected.line}`
 }
+
+export const reviewTypeOrder: ItemType[] = ['AR', 'HR', 'BR', 'DT']
+
+export const reviewTypeLabel: Record<ItemType, string> = {
+  AR: 'Arquitectura',
+  HR: 'Calidad',
+  BR: 'Negocio',
+  DT: 'Datos',
+}
+
+export function rowType(row: AttentionRow): ItemType | null {
+  return row.item?.type ?? (/^([A-Z]{2})-/.exec(row.id)?.[1] as ItemType | undefined) ?? null
+}
+
+export function matchesQuery(row: AttentionRow, query: string): boolean {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  return `${row.id} ${row.title}`.toLowerCase().includes(needle)
+}
+
+export function groupRows(rows: AttentionRow[]): { type: ItemType | null; rows: AttentionRow[] }[] {
+  const groups = reviewTypeOrder.map((type) => ({ type: type as ItemType | null, rows: rows.filter((row) => rowType(row) === type) }))
+  const other = rows.filter((row) => rowType(row) === null || !reviewTypeOrder.includes(rowType(row)!))
+  if (other.length > 0) groups.push({ type: null, rows: other })
+  return groups.filter((group) => group.rows.length > 0)
+}
+
+export function proposedSources(rows: AttentionRow[]): string[] {
+  const files = rows.flatMap((row) => (row.tone === 'propuesto' && row.item ? [sourceFile(row.item).replace(/:\d+$/, '')] : []))
+  return [...new Set(files)]
+}

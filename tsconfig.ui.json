@@ -6,12 +6,21 @@
     "strict": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "noEmit": true,
     "types": [],
     "paths": {
-      "@/*": ["./src/ui/*"]
+      "@/*": [
+        "./src/ui/*"
+      ]
     }
   },
-  "include": ["src/ui"]
+  "include": [
+    "src/ui",
+    "tests/**/*.tsx"
+  ]
 }

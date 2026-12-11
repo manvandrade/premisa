@@ -16,11 +16,13 @@ import type { BoardItem } from '@/lib/types'
 import '@xyflow/react/dist/style.css'
 
 const exportButton =
-  'cursor-pointer rounded-lg border border-[#e4e4e1] bg-white px-2.5 py-1 text-sm text-[#1a1a1a] hover:bg-[#fafaf8]'
+  'cursor-pointer rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-sm text-gray-900 hover:bg-gray-50'
 
-const edgeStyle = { stroke: '#c8c8c4', strokeWidth: 1.25 }
-const markerEnd = { type: MarkerType.ArrowClosed, color: '#b0b0ae', width: 16, height: 16 }
-const labelStyle = { fill: '#8a8a88', fontSize: 12, fontWeight: 500 }
+const edgeStyle = { stroke: '#d1d5dc', strokeWidth: 1.25 }
+// Decision column, gap and outcome column at zoom 1, plus the canvas offset.
+const DIAGRAM_WIDTH = 470 + 250 + 12
+const markerEnd = { type: MarkerType.ArrowClosed, color: '#99a1af', width: 16, height: 16 }
+const labelStyle = { fill: '#99a1af', fontSize: 12, fontWeight: 500 }
 const labelBg = { fill: '#ffffff' }
 
 export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
@@ -29,29 +31,35 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
   const activeFlow = flow ?? flows[0] ?? null
   const openItemRef = useRef(onOpenItem)
   openItemRef.current = onOpenItem
-  const graph = useMemo(() => {
-    if (!activeFlow) return null
-    const chain = items
-      .filter((item) => item.flow === activeFlow)
-      .sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id))
-    return buildGraph(chain, activeFlow, (id) => openItemRef.current(id))
-  }, [items, activeFlow])
+  const chain = useMemo(
+    () =>
+      activeFlow
+        ? items
+            .filter((item) => item.flow === activeFlow)
+            .sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id))
+        : [],
+    [items, activeFlow],
+  )
+  const graph = useMemo(
+    () => (activeFlow ? buildGraph(chain, activeFlow, (id) => openItemRef.current(id)) : null),
+    [chain, activeFlow],
+  )
 
   return (
     <>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="font-semibold text-[#1a1a1a]">Diagrama de decisión</h2>
+          <h2 className="font-semibold text-gray-900">Diagrama de decisión</h2>
           {flows.length > 0 ? (
-            <div className="inline-flex rounded-lg bg-[#eceae6] p-1 text-sm">
+            <div className="inline-flex flex-wrap rounded-lg bg-gray-200 p-1 text-sm">
               {flows.map((name) => (
                 <button
                   key={name}
                   type="button"
                   className={`cursor-pointer rounded-md px-3 py-1 ${
                     activeFlow === name
-                      ? 'bg-white font-medium text-[#1a1a1a] shadow-[0_1px_1px_rgba(0,0,0,0.06)]'
-                      : 'text-[#6f6f6d]'
+                      ? 'bg-white font-medium text-gray-900 shadow-[0_1px_1px_rgba(0,0,0,0.06)]'
+                      : 'text-gray-500'
                   }`}
                   onClick={() => setFlow(name)}
                 >
@@ -63,7 +71,7 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
         </div>
         {graph ? (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-[#8a8a88]">Exportar</span>
+            <span className="text-sm text-gray-400">Exportar</span>
             <button type="button" className={exportButton} onClick={() => downloadText('decision.svg', graph.svg, 'image/svg+xml')}>
               SVG
             </button>
@@ -76,19 +84,61 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
           </div>
         ) : null}
       </header>
-      {graph ? (
-        <div className="overflow-hidden" style={{ height: graph.height }}>
+      {graph && activeFlow ? (
+        <div className="@container">
+          {/* Narrow cards read the same flow as a vertical list instead of a clipped canvas. */}
+          <DecisionList items={chain} flow={activeFlow} onOpen={onOpenItem} />
+          <div className="hidden overflow-hidden @3xl:block" style={{ height: graph.height, minWidth: DIAGRAM_WIDTH }}>
           <FlowCanvas
             key={graph.nodes.map((node) => `${node.id}:${String(node.data.label ?? '')}:${String(node.data.question ?? '')}`).join('|')}
             nodes={graph.nodes}
             edges={graph.edges}
           />
+          </div>
         </div>
       ) : (
-        <p className="text-sm text-[#8a8a88]">Todavía no hay reglas con flujo y orden.</p>
+        <p className="text-sm text-gray-400">Todavía no hay reglas con flujo y orden.</p>
       )}
-      <p className="mt-4 text-xs text-[#8a8a88]">Se dibuja desde los metadatos de cada regla. Clic en un nodo para abrir su ficha.</p>
+      <p className="mt-4 text-xs text-gray-400">Se dibuja desde los metadatos de cada regla. Clic en un nodo para abrir su ficha.</p>
     </>
+  )
+}
+
+function DecisionList({ items, flow, onOpen }: { items: BoardItem[]; flow: string; onOpen: (id: string) => void }) {
+  const connector = (label?: string) => (
+    <div className="flex items-center gap-2 py-1.5 pl-5 text-xs text-gray-400" aria-hidden="true">
+      <span className="h-5 w-px bg-gray-300" />
+      {label ? <span>{label}</span> : null}
+    </div>
+  )
+  return (
+    <ol className="@3xl:hidden" aria-label={`Flujo ${flow}, paso a paso`}>
+      <li>
+        <span className="inline-block rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-900">{flowTrigger(flow)}</span>
+      </li>
+      {items.map((item, index) => (
+        <li key={item.id}>
+          {connector(index === 0 ? undefined : 'No')}
+          <div className="rounded-xl border border-gray-200 bg-white">
+            <button type="button" className="block w-full cursor-pointer rounded-t-xl px-3 py-2.5 text-left hover:bg-gray-50" onClick={() => onOpen(item.id)}>
+              <span className="flex items-center gap-2 text-xs text-gray-400">
+                <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">{item.id}</span>
+                Paso {index + 1}
+              </span>
+              <span className="mt-1.5 block text-sm leading-5 font-medium text-gray-900">{asQuestion(item.when ?? item.title)}</span>
+            </button>
+            <div className="flex items-start gap-2 border-t border-gray-100 bg-gray-100 px-3 py-2 text-sm leading-5 text-gray-900">
+              <span className="shrink-0 font-medium text-gray-500">Sí →</span>
+              <span className="min-w-0">{item.then ?? ''}</span>
+            </div>
+          </div>
+        </li>
+      ))}
+      <li>
+        {connector(items.length > 0 ? 'No' : undefined)}
+        <span className="inline-block rounded-full bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white">{flowSuccess(flow)}</span>
+      </li>
+    </ol>
   )
 }
 
@@ -96,7 +146,7 @@ function TriggerNode({ data }: NodeProps) {
   const label = String(data.label ?? '')
   return (
     <div className="flex w-[360px] justify-center">
-      <div className="rounded-full border border-[#e4e4e1] bg-white px-4 py-2 text-sm text-[#1a1a1a]">{label}</div>
+      <div className="rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-900">{label}</div>
       <Handle type="source" position={Position.Bottom} className="!size-1 !border-0 !bg-transparent" />
     </div>
   )
@@ -109,15 +159,15 @@ function DecisionNode({ data }: NodeProps) {
   return (
     <button
       type="button"
-      className="pointer-events-auto! w-[360px] cursor-pointer rounded-xl border border-[#e4e4e1] bg-white px-4 py-3 text-left"
+      className="pointer-events-auto! w-[360px] cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-3 text-left"
       onClick={() => onOpen(id)}
     >
       <Handle type="target" position={Position.Top} className="!size-1 !border-0 !bg-transparent" />
-      <span className="flex items-center gap-2 text-xs text-[#8a8a88]">
-        <span className="rounded bg-[#f3f3f1] px-1.5 py-0.5 font-medium text-[#5c5c5a]">{id}</span>
+      <span className="flex items-center gap-2 text-xs text-gray-400">
+        <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">{id}</span>
         Decisión
       </span>
-      <span className="mt-1.5 block text-[15px] leading-5 font-medium text-[#1a1a1a]">{question}</span>
+      <span className="mt-1.5 block text-[15px] leading-5 font-medium text-gray-900">{question}</span>
       <Handle id="yes" type="source" position={Position.Right} className="!size-1 !border-0 !bg-transparent" />
       <Handle id="no" type="source" position={Position.Bottom} className="!size-1 !border-0 !bg-transparent" />
     </button>
@@ -126,7 +176,7 @@ function DecisionNode({ data }: NodeProps) {
 
 function OutcomeNode({ data }: NodeProps) {
   return (
-    <div className="flex max-w-[250px] min-h-12 items-center rounded-xl border border-[#e7e7e4] bg-[#f6f6f4] px-4 py-2.5 text-sm leading-5 text-[#1a1a1a]">
+    <div className="flex max-w-[250px] min-h-12 items-center rounded-xl border border-gray-200 bg-gray-100 px-4 py-2.5 text-sm leading-5 text-gray-900">
       <Handle type="target" position={Position.Left} className="!size-1 !border-0 !bg-transparent" />
       {String(data.label ?? '')}
     </div>
@@ -137,7 +187,7 @@ function ResultNode({ data }: NodeProps) {
   return (
     <div className="flex w-[360px] justify-center">
       <Handle type="target" position={Position.Top} className="!size-1 !border-0 !bg-transparent" />
-      <div className="rounded-full bg-[#1a1a1a] px-5 py-2.5 text-sm font-semibold text-white">{String(data.label ?? '')}</div>
+      <div className="rounded-full bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white">{String(data.label ?? '')}</div>
     </div>
   )
 }
@@ -373,22 +423,22 @@ function decisionSvg(items: BoardItem[], flow: string): string {
   const row = 150
   const top = 28
   const parts = [
-    pill(180, top, 400, 36, flowTrigger(flow), '#ffffff', '#1a1a1a', '#e4e4e1'),
+    pill(180, top, 400, 36, flowTrigger(flow), '#ffffff', '#101828', '#e5e7eb'),
     arrow(380, top + 36, 380, top + 64),
   ]
   items.forEach((item, index) => {
     const y = top + 72 + index * row
     parts.push(box(40, y, 340, 78, item.id, asQuestion(item.when ?? item.title)))
     parts.push(box(470, y + 16, 250, 48, '', item.then ?? '', true))
-    parts.push(`<text x="430" y="${y + 44}" font-size="12" fill="#8a8a88">Sí</text>`)
+    parts.push(`<text x="430" y="${y + 44}" font-size="12" fill="#99a1af">Sí</text>`)
     parts.push(arrow(380, y + 40, 470, y + 40))
-    parts.push(`<text x="392" y="${y + 108}" font-size="12" fill="#8a8a88">No</text>`)
+    parts.push(`<text x="392" y="${y + 108}" font-size="12" fill="#99a1af">No</text>`)
     parts.push(arrow(210, y + 78, 210, y + row))
   })
   const endY = top + 72 + items.length * row
-  parts.push(pill(90, endY, 240, 40, flowSuccess(flow), '#1a1a1a', '#ffffff', '#1a1a1a'))
+  parts.push(pill(90, endY, 240, 40, flowSuccess(flow), '#101828', '#ffffff', '#101828'))
   const height = endY + 64
-  const marker = '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#b0b0ae"/></marker></defs>'
+  const marker = '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#99a1af"/></marker></defs>'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${marker}${parts.join('')}</svg>`
 }
 
@@ -398,14 +448,14 @@ function pill(x: number, y: number, width: number, height: number, text: string,
 
 function box(x: number, y: number, width: number, height: number, id: string, text: string, plain = false): string {
   const title = id
-    ? `<text x="${x + 16}" y="${y + 24}" font-size="11" fill="#8a8a88">${escapeXml(id)}  Decisión</text><text x="${x + 16}" y="${y + 50}" font-size="14" font-weight="600" fill="#1a1a1a">${escapeXml(text)}</text>`
-    : `<text x="${x + 16}" y="${y + height / 2 + 5}" font-size="13" fill="#1a1a1a">${escapeXml(text)}</text>`
-  const fill = plain ? '#f6f6f4' : '#ffffff'
-  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${fill}" stroke="#e4e4e1"/>${title}`
+    ? `<text x="${x + 16}" y="${y + 24}" font-size="11" fill="#99a1af">${escapeXml(id)}  Decisión</text><text x="${x + 16}" y="${y + 50}" font-size="14" font-weight="600" fill="#101828">${escapeXml(text)}</text>`
+    : `<text x="${x + 16}" y="${y + height / 2 + 5}" font-size="13" fill="#101828">${escapeXml(text)}</text>`
+  const fill = plain ? '#f3f4f6' : '#ffffff'
+  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${fill}" stroke="#e5e7eb"/>${title}`
 }
 
 function arrow(x1: number, y1: number, x2: number, y2: number): string {
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#c8c8c4" stroke-width="1.25" marker-end="url(#arrow)"/>`
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d1d5dc" stroke-width="1.25" marker-end="url(#arrow)"/>`
 }
 
 function escapeXml(value: string): string {

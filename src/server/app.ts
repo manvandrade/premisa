@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { Hono, type Context } from 'hono'
 import { buildIndex } from '../core/build-index'
@@ -12,12 +13,27 @@ import { saveSettings } from '../core/save-settings'
 import { listSources, saveSource } from '../core/save-source'
 import { EXPORT_DOCS, type ExportDoc } from '../core/render-export'
 import { readExportFiles, writeExports } from '../core/write-exports'
-import { confirmItem, discardItem, writeItem } from '../core/write-item'
+import { confirmItem, discardItem, setItemStatus, setItemsStatus, writeFileAtomic, writeItem, type SetStatusCode } from '../core/write-item'
+
+const ITEM_ID = /^[A-Z]{2,4}-\d{3}$/
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+/** How long a discarded item can be restored by "Deshacer". */
+export const RESTORE_WINDOW_MS = 60_000
 
 const SOURCE_PATH = /^sources\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 
 export function createApp(root: string): Hono {
   const app = new Hono()
+  const discarded = new Map<string, { content: Buffer; at: number }>()
+
+  // Writes only come from the local UI: refuse other hosts and cross-site origins.
+  app.use('/api/*', async (c, next) => {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD') return next()
+    if (!isLocalHost(c.req.header('host')) || !isLocalOrigin(c.req.header('origin'))) {
+      return c.json({ code: 'forbidden', message: 'Only the local Premisa UI can change files' }, 403)
+    }
+    return next()
+  })
 
   app.get('/api/items', (c) => {
     const loaded = loadContext(root)
@@ -143,8 +159,13 @@ export function createApp(root: string): Hono {
 
   app.delete('/api/items/:id', (c) => {
     const id = c.req.param('id')
+    const file = ITEM_ID.test(id) ? itemFile(root, id) : null
+    const content = file && existsSync(file) ? readFileSync(file) : null
     const result = discardItem(root, id)
-    if (result.ok) return c.json({ id, discarded: true as const })
+    if (result.ok) {
+      if (content) discarded.set(id, { content, at: Date.now() })
+      return c.json({ id, discarded: true as const })
+    }
     const status = result.code === 'not-found' || result.code === 'invalid-id' ? 404 : result.code === 'confirmed' ? 409 : 400
     return c.json({ code: result.code, message: result.message }, status)
   })
@@ -160,7 +181,80 @@ export function createApp(root: string): Hono {
     return c.json({ code: result.code, message: result.message }, status)
   })
 
+  app.post('/api/items/:id/restore', (c) => {
+    const id = c.req.param('id')
+    if (!ITEM_ID.test(id)) return c.json({ code: 'invalid-id', message: `Invalid id ${id}` }, 404)
+    const entry = discarded.get(id)
+    if (!entry || Date.now() - entry.at > RESTORE_WINDOW_MS) {
+      discarded.delete(id)
+      return c.json({ code: 'gone', message: `${id} can no longer be restored` }, 410)
+    }
+    const file = itemFile(root, id)
+    if (existsSync(file)) return c.json({ code: 'already-exists', message: `Item ${id} already exists` }, 409)
+    writeFileAtomic(file, entry.content)
+    discarded.delete(id)
+    return c.json({ id, restored: true as const })
+  })
+
+  app.patch('/api/items/status', async (c) => {
+    const body = await readJson(c)
+    if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
+    const input = statusInput(body.value)
+    const ids = body.value.ids
+    if (!input || !Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === 'string')) {
+      return c.json({ code: 'invalid', message: 'Invalid status change' }, 400)
+    }
+    const result = setItemsStatus(root, ids as string[], input.status, input.note)
+    if (result.ok) return c.json({ ids: result.changed, status: input.status })
+    const status = result.code === 'duplicate-id' ? 400 : statusHttp(result.code)
+    return c.json({ id: result.id, code: result.code, message: result.message }, status)
+  })
+
+  app.patch('/api/items/:id/status', async (c) => {
+    const id = c.req.param('id')
+    const body = await readJson(c)
+    if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
+    const input = statusInput(body.value)
+    if (!input) return c.json({ code: 'invalid', message: 'Invalid status change' }, 400)
+    const result = setItemStatus(root, id, input.status, input.note)
+    if (result.ok) return c.json({ id, status: input.status, previous: result.previous })
+    return c.json({ code: result.code, message: result.message }, statusHttp(result.code))
+  })
+
   return app
+}
+
+function itemFile(root: string, id: string): string {
+  return path.resolve(root, '.context', 'items', `${id}.md`)
+}
+
+function statusInput(value: Record<string, unknown>): { status: 'propuesto' | 'confirmado'; note?: string } | null {
+  if (value.status !== 'propuesto' && value.status !== 'confirmado') return null
+  if (value.review_note !== undefined && typeof value.review_note !== 'string') return null
+  if (typeof value.review_note === 'string' && value.review_note.length > 2000) return null
+  return typeof value.review_note === 'string' ? { status: value.status, note: value.review_note } : { status: value.status }
+}
+
+function statusHttp(code: SetStatusCode): 400 | 404 | 409 {
+  if (code === 'not-found' || code === 'invalid-id') return 404
+  if (code === 'unchanged') return 409
+  return 400
+}
+
+function isLocalHost(host: string | undefined): boolean {
+  if (host === undefined) return true
+  const name = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0]
+  return LOCAL_HOSTS.has(name ?? '')
+}
+
+function isLocalOrigin(origin: string | undefined): boolean {
+  if (origin === undefined) return true
+  try {
+    const url = new URL(origin)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && LOCAL_HOSTS.has(url.hostname)
+  } catch {
+    return false
+  }
 }
 
 async function readJson(

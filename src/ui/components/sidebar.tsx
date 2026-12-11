@@ -43,7 +43,7 @@ export function Sidebar({
   onOpenType: (type: ItemType) => void
 }) {
   return (
-    <aside className="flex w-full shrink-0 flex-col border-b border-[#e8e8e4] bg-[#f7f7f5] md:sticky md:top-0 md:h-screen md:w-[264px] md:border-r md:border-b-0">
+    <aside className="flex h-full w-full flex-col overflow-y-auto border-r border-gray-200 bg-gray-50">
       <div className="px-2.5 pt-3 pb-1">
         <ProjectMenu project={project} screen={screen} reviewCount={reviewCount} snapshot={snapshot} onNavigate={onNavigate} />
       </div>
@@ -58,7 +58,7 @@ export function Sidebar({
           onClick={() => onNavigate('review')}
           trailing={
             reviewCount > 0 ? (
-              <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[11px] leading-none font-semibold text-[#1a1a1a]">
+              <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[10px] leading-none font-semibold text-gray-900">
                 {reviewCount}
               </span>
             ) : null
@@ -67,7 +67,7 @@ export function Sidebar({
           Revisión
         </NavButton>
 
-        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-[#9b9b96]">Contexto</p>
+        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-gray-400">Contexto</p>
         {types.map((type) => {
           const row = progress[type]
           const active = screen === type || activeType === type
@@ -75,27 +75,27 @@ export function Sidebar({
             <button key={type} type="button" className={menuItemClass(active)} onClick={() => onOpenType(type)}>
               <span className="grid w-7 shrink-0 place-items-center">
                 <span
-                  className={`grid h-[18px] min-w-7 place-items-center rounded-[5px] px-1 text-[10px] font-semibold tracking-[0.04em] text-[#3a3a38] group-hover:bg-white ${
-                    active ? 'bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.04)]' : 'bg-[#e8e7e3]'
+                  className={`grid h-4.5 min-w-7 place-items-center rounded-[5px] px-1 text-[10px] font-semibold tracking-[0.04em] text-gray-700 group-hover:bg-white ${
+                    active ? 'bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.04)]' : 'bg-gray-200'
                   }`}
                 >
                   {type}
                 </span>
               </span>
               <span className="min-w-0 flex-1">{typeTitle[type]}</span>
-              <span className="shrink-0 text-[10px] font-normal text-[#8d8d88] tabular-nums">
+              <span className="shrink-0 text-[10px] font-normal text-gray-400 tabular-nums">
                 {row.confirmed}/{row.total}
               </span>
             </button>
           )
         })}
 
-        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-[#9b9b96]">Salida</p>
+        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-gray-400">Salida</p>
         <NavButton icon={FileText} active={screen === 'generate'} onClick={() => onNavigate('generate')}>
           Generar archivos
         </NavButton>
 
-        <div className="mt-auto border-t border-[#e8e8e4] py-2">
+        <div className="mt-auto border-t border-gray-200 py-2">
           <NavButton icon={Settings} active={screen === 'settings'} onClick={() => onNavigate('settings')}>
             Ajustes
           </NavButton>
@@ -155,7 +155,7 @@ function ProjectMenu({
       <button
         type="button"
         className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-white px-2 py-1.5 text-left transition-colors ${
-          open ? 'border-[#d0d0cb]' : 'border-[#e4e4e0] hover:border-[#d9d9d4]'
+          open ? 'border-gray-300' : 'border-gray-200 hover:border-gray-300'
         }`}
         aria-expanded={open}
         aria-controls="project-menu"
@@ -163,49 +163,49 @@ function ProjectMenu({
       >
         <ProjectMark />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[13px] font-semibold tracking-[-0.01em] text-[#1a1a1a]">{project}</span>
-          <span className="block text-[11px] text-[#8a8a86]">premisa</span>
+          <span className="block truncate text-[13px] font-semibold tracking-[-0.01em] text-gray-900">{project}</span>
+          <span className="block text-[11px] text-gray-400">premisa</span>
         </span>
-        <ChevronsUpDown size={14} strokeWidth={2} className="shrink-0 text-[#b0b0ab]" />
+        <ChevronsUpDown size={14} strokeWidth={2} className="shrink-0 text-gray-400" />
       </button>
       {open ? (
         <div
           id="project-menu"
           role="dialog"
           aria-label={project}
-          className="absolute top-[calc(100%+6px)] right-0 left-0 z-30 rounded-xl border border-[#e4e4e0] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
+          className="absolute top-[calc(100%+6px)] right-0 left-0 z-30 rounded-xl border border-gray-200 bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
         >
           <div className="flex items-center gap-2.5 px-2 py-2">
             <ProjectMark />
             <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[13px] font-semibold text-[#1a1a1a]">{project}</span>
-              <span className="block text-[11px] text-[#8a8a86]">Proyecto abierto</span>
+              <span className="block truncate text-[13px] font-semibold text-gray-900">{project}</span>
+              <span className="block text-[11px] text-gray-400">Proyecto abierto</span>
             </span>
           </div>
-          <div className="mx-1.5 my-1 border-t border-[#f0f0ec]" />
+          <div className="mx-1.5 my-1 border-t border-gray-100" />
           {snapshot?.missing ? (
-            <p className="px-2 py-2 text-[13px] text-[#6f6f6d]">Este proyecto todavía no tiene .context.</p>
+            <p className="px-2 py-2 text-[13px] text-gray-500">Este proyecto todavía no tiene .context</p>
           ) : snapshot ? (
             <div className="px-2 py-1.5">
-              <p className="text-[11px] font-medium text-[#9b9b96]">En .context</p>
-              <p className="mt-1 text-[13px] leading-5 text-[#1a1a1a]">
+              <p className="text-[11px] font-medium text-gray-400">En .context</p>
+              <p className="mt-1 text-[13px] leading-5 text-gray-900">
                 {countLabel(snapshot.confirmed, 'confirmado', 'confirmados')}
-                <span className="text-[#c4c4be]"> · </span>
+                <span className="text-gray-300"> · </span>
                 {snapshot.proposed} por revisar
               </p>
               {snapshot.errors > 0 ? (
                 <p className="text-[13px] leading-5 text-[#8a5a12]">{countLabel(snapshot.errors, 'archivo no carga', 'archivos no cargan')}</p>
               ) : null}
               {snapshot.layers.length > 0 ? (
-                <p className="mt-1.5 truncate text-[12px] text-[#6f6f6d]">{snapshot.layers.join(' · ')}</p>
+                <p className="mt-1.5 truncate text-[12px] text-gray-500">{snapshot.layers.join(' · ')}</p>
               ) : (
-                <p className="mt-1.5 text-[12px] text-[#8a8a86]">Sin capas en la configuración.</p>
+                <p className="mt-1.5 text-[12px] text-gray-400">Sin capas en la configuración.</p>
               )}
             </div>
           ) : (
-            <p className="px-2 py-2 text-[13px] text-[#6f6f6d]">El contexto todavía no está cargado.</p>
+            <p className="px-2 py-2 text-[13px] text-gray-500">El contexto todavía no está cargado.</p>
           )}
-          <div className="mx-1.5 my-1 border-t border-[#f0f0ec]" />
+          <div className="mx-1.5 my-1 border-t border-gray-100" />
           <div className="flex flex-col gap-1">
             {actions.map((action) => {
               const Icon = action.icon
@@ -214,15 +214,15 @@ function ProjectMenu({
                 <button
                   key={action.screen}
                   type="button"
-                  className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[#1a1a1a] hover:bg-[#e8e6e1] ${
-                    active ? 'bg-[#f3f2ee]' : ''
+                  className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-gray-900 hover:bg-gray-200 ${
+                    active ? 'bg-gray-100' : ''
                   }`}
                   onClick={() => go(action.screen)}
                 >
-                  <Icon size={15} strokeWidth={2} className="shrink-0 text-[#1a1a1a]" />
+                  <Icon size={15} strokeWidth={2} className="shrink-0 text-gray-900" />
                   <span className="min-w-0 flex-1">{action.label}</span>
                   {action.badge && action.badge > 0 ? (
-                    <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[11px] leading-none font-semibold text-[#1a1a1a]">
+                    <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[11px] leading-none font-semibold text-gray-900">
                       {action.badge}
                     </span>
                   ) : null}
@@ -238,7 +238,7 @@ function ProjectMenu({
 
 function ProjectMark() {
   return (
-    <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[#1a1a1a] text-[13px] font-semibold text-white">P</span>
+    <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-gray-900 text-[13px] font-semibold text-white">P</span>
   )
 }
 
@@ -247,8 +247,8 @@ function countLabel(count: number, one: string, many: string) {
 }
 
 function menuItemClass(active: boolean) {
-  return `group flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] leading-5 text-[#1a1a1a] transition-colors hover:bg-[#e8e6e1] cursor-pointer ${
-    active ? 'bg-[#e8e6e1]' : 'font-normal'
+  return `group flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] leading-5 text-gray-900 transition-colors hover:bg-gray-200 cursor-pointer ${
+    active ? 'bg-gray-200' : 'font-normal'
   }`
 }
 
@@ -268,7 +268,7 @@ function NavButton({
   return (
     <button type="button" className={menuItemClass(active)} onClick={onClick}>
       <span className="grid w-7 shrink-0 place-items-center">
-        <Icon size={16} strokeWidth={2} className="text-[#1a1a1a]" />
+        <Icon size={16} strokeWidth={2} className="text-gray-900" />
       </span>
       <span className="min-w-0 flex-1">{children}</span>
       {trailing}

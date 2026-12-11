@@ -2,11 +2,11 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #1c1917;
-  --card: #f6f6f4;
-  --muted: #78716c;
-  --border: #e8e8e5;
-  --sidebar: #f7f7f6;
+  --foreground: var(--color-gray-900);
+  --card: var(--color-gray-100);
+  --muted: var(--color-gray-500);
+  --border: var(--color-gray-200);
+  --sidebar: var(--color-gray-50);
   --warning: #c2410c;
   --success: #3f6212;
 }
@@ -40,4 +40,83 @@ body {
 
 .decision-flow .react-flow__node {
   pointer-events: auto;
+}
+
+@keyframes premisa-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.stack-table .stack-only {
+  display: none;
+}
+
+/*
+ * Tables that become cards on phones. Mark cells with data-cell="select" (checkbox),
+ * data-cell="menu" (row actions) and data-label="Column" for the labelled values.
+ */
+@media (max-width: 639.98px) {
+  .stack-table,
+  .stack-table tbody {
+    display: block;
+  }
+
+  .stack-table thead tr {
+    display: block;
+  }
+
+  .stack-table thead th:not(:first-child) {
+    display: none;
+  }
+
+  .stack-table thead th:first-child {
+    display: block;
+    width: auto;
+    padding-bottom: 0;
+  }
+
+  .stack-table .stack-only {
+    display: inline;
+  }
+
+  .stack-table tbody tr {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+    align-items: start;
+    padding-block: 0.5rem;
+  }
+
+  .stack-table tbody td {
+    display: block;
+    grid-column: 2;
+    padding-block: 0.125rem !important;
+    padding-right: 0 !important;
+  }
+
+  .stack-table tbody td[data-cell='select'] {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+  }
+
+  .stack-table tbody td[data-cell='menu'] {
+    grid-column: 3;
+    grid-row: 1 / span 8;
+  }
+
+  .stack-table tbody td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  .stack-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 11px;
+    color: var(--color-gray-400);
+  }
 }

@@ -61,7 +61,7 @@ export function AccountMenu({
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        className="grid size-9 cursor-pointer place-items-center rounded-lg border border-border bg-white text-stone-600 hover:border-[#d0d0cb]"
+        className="grid size-9 cursor-pointer place-items-center rounded-lg border border-border bg-white text-gray-600 hover:border-gray-300"
         aria-expanded={open}
         aria-controls="account-menu"
         aria-label="Cuenta"
@@ -74,7 +74,7 @@ export function AccountMenu({
           id="account-menu"
           role="dialog"
           aria-label="Cuenta"
-          className="absolute top-[calc(100%+8px)] right-0 z-30 w-72 rounded-xl border border-[#e4e4e0] bg-white p-3 shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
+          className="absolute top-[calc(100%+8px)] right-0 z-30 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-200 bg-white p-3 shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
         >
           <AccountBody state={state} copied={copied} onSearch={search} onSettings={openSettings} onCopy={copyEmail} />
         </div>
@@ -120,23 +120,23 @@ function AccountBody({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#f3f2ee] text-[13px] font-semibold text-[#1a1a1a]">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gray-100 text-[13px] font-semibold text-gray-900">
           {name ? name.charAt(0).toLocaleUpperCase('es') : <CircleUser size={16} />}
         </span>
         <span className="min-w-0 leading-tight">
-          <span className="block truncate text-[13px] font-semibold text-[#1a1a1a]">
+          <span className="block truncate text-[13px] font-semibold text-gray-900">
             {state.kind === 'unloaded' ? 'Sesión local' : (name ?? 'Sin nombre en git')}
           </span>
-          <span className="block truncate text-[11px] text-[#8a8a86]">
+          <span className="block truncate text-[11px] text-gray-400">
             {state.kind === 'unloaded' ? 'En esta máquina' : (email ?? 'Quién usa Premisa')}
           </span>
         </span>
       </div>
       {state.kind === 'named' ? (
-        <p className="text-[12px] leading-5 text-[#6f6f6d]">Este nombre es user.name de git en esta máquina.</p>
+        <p className="text-[12px] leading-5 text-gray-500">Este nombre es user.name de git en esta máquina.</p>
       ) : null}
       {state.kind === 'anonymous' ? (
-        <p className="text-[12px] leading-5 text-[#6f6f6d]">Sin user.name, la actividad no dice quién hizo el cambio.</p>
+        <p className="text-[12px] leading-5 text-gray-500">Sin user.name, la actividad no dice quién hizo el cambio.</p>
       ) : null}
       <div className="flex flex-col gap-1">
         <Action icon={Search} label="Buscar" hint="⌘K" onClick={onSearch} />
@@ -161,12 +161,12 @@ function Action({
   return (
     <button
       type="button"
-      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-[#1a1a1a] hover:bg-[#e8e6e1]"
+      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-gray-900 hover:bg-gray-200"
       onClick={onClick}
     >
       <Icon size={15} strokeWidth={2} className="shrink-0" />
       <span className="min-w-0 flex-1">{label}</span>
-      {hint ? <span className="text-[11px] text-[#8a8a86]">{hint}</span> : null}
+      {hint ? <span className="text-[11px] text-gray-400">{hint}</span> : null}
     </button>
   )
 }
