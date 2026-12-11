@@ -1,8 +1,9 @@
-import { ArrowDown, ChevronDown, X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { useState } from 'react'
 import type { BoardItem } from '@/lib/types'
 import { IdPill } from '@/components/item-badges'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { TruncatedText } from '@/components/truncated-text'
 
 /**
  * Layers from outside in, one card each, with the items that belong to it.
@@ -96,9 +97,7 @@ function LayerCard({
   const heading = (
     <span className="flex min-w-0 flex-col">
       <span className="text-xs text-gray-400">{eyebrow}</span>
-      <span className="mt-0.5 truncate text-[14px] font-semibold text-gray-900" title={name}>
-        {name}
-      </span>
+      <TruncatedText text={name} className="mt-0.5 truncate text-[14px] font-semibold text-gray-900" />
     </span>
   )
   const chips = (

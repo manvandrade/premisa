@@ -1,5 +1,6 @@
 import { ArrowRight, Check, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { TruncatedText } from '@/components/truncated-text'
 
 /**
  * Body of a board card that can take the height of its row partner instead of setting it.
@@ -116,13 +117,10 @@ export function PreviewRow({ proposed, title, label, detail }: { proposed: boole
     <li className="flex gap-2.5 px-3 py-2.5">
       <RuleStatus proposed={proposed} />
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-[13px] leading-[18px] font-medium text-gray-900" title={title}>
-          {label}
-        </p>
+        <TruncatedText as="p" text={label} className="line-clamp-2 text-[13px] leading-[18px] font-medium text-gray-900" />
+        {title !== label ? <span className="sr-only">{title}</span> : null}
         {detail ? (
-          <code className="mt-1 block truncate font-mono text-[11px] text-gray-400" title={detail}>
-            {detail}
-          </code>
+          <TruncatedText as="code" text={detail} className="mt-1 block truncate font-mono text-[11px] text-gray-400" />
         ) : null}
       </div>
     </li>

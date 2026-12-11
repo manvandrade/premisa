@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Check, Clock, Copy, FileText } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { diffCounts, diffLines } from '../../core/diff-lines'
@@ -41,7 +42,6 @@ const DOC_LABEL: Record<ExportDoc, { title: string; path: string; detail: string
 
 const SPEC_COMMAND = '/speckit.specify @.context/brief.md'
 
-const card = 'rounded-xl border border-gray-200 bg-white'
 
 type ExportFiles = Record<ExportDoc, string | null>
 
@@ -181,7 +181,7 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
       ) : null}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <section className={`${card} p-4`}>
+        <Card asChild className="p-4"><section>
           <h2 className="font-semibold">Destinos</h2>
           <div className="mt-2 divide-y divide-gray-100">
             {(['constitution', 'brief', 'agents'] as const).map((doc) => {
@@ -230,9 +230,9 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
               Incluir propuestos
             </button>
           </div>
-        </section>
+        </section></Card>
 
-        <section className={`${card} flex min-w-0 flex-col`}>
+        <Card asChild className="flex min-w-0 flex-col"><section>
           <div className="flex items-end gap-5 overflow-x-auto border-b border-gray-200 px-4">
             {DOCS.map((doc) => (
               <button
@@ -271,10 +271,10 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
               {writing ? 'Escribiendo…' : writeLabel(selectedDocs.length)}
             </Button>
           </div>
-        </section>
+        </section></Card>
       </div>
 
-      <section className={`${card} mt-4 p-4`}>
+      <Card asChild className="mt-4 p-4"><section>
         <h2 className="font-semibold">Después de escribir</h2>
         <p className="mt-1 text-sm text-gray-500">Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:</p>
         <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white">
@@ -288,7 +288,7 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
             {copied ? <Check size={16} /> : <Copy size={16} />}
           </button>
         </div>
-      </section>
+      </section></Card>
     </div>
   )
 }
