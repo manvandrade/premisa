@@ -185,6 +185,7 @@ export function App() {
           ? { confirmed: counts.confirmed, proposed: counts.proposed, errors: counts.errors, layers: data.layers }
           : null
       }
+      reviewer={data?.reviewer ?? null}
       query={query}
       onQuery={setQuery}
       onNavigate={setScreen}
@@ -211,7 +212,6 @@ export function App() {
           items={data?.items ?? []}
           onCreated={() => void reload()}
           onReview={() => openReview()}
-          onSettings={() => setScreen('settings')}
         />
       ) : null}
       {data && screen === 'review' ? (
@@ -230,8 +230,8 @@ export function App() {
       {data && screen === 'item' && itemId ? (
         <ItemScreen data={data} id={itemId} onBack={() => setScreen(returnTo === 'item' ? 'board' : returnTo)} />
       ) : null}
-      {data && screen === 'generate' ? <GenerateScreen data={data} /> : null}
-      {data && screen === 'settings' ? <SettingsScreen data={data} /> : null}
+      {data && screen === 'generate' ? <GenerateScreen data={data} onReview={() => openReview()} /> : null}
+      {data && screen === 'settings' ? <SettingsScreen data={data} onSaved={() => void reload()} /> : null}
     </Shell>
   )
 }

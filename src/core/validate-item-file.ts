@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import matter from 'gray-matter'
-import { isMap, isNode, isScalar, isSeq, LineCounter, parseDocument, type Node } from 'yaml'
-import { itemSchema, type Item } from './item'
+import { isMap, isNode, isScalar, isSeq, LineCounter, parse, parseDocument, type Node } from 'yaml'
+import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
+import { itemSchemaFor, type Item } from './item'
 
 export type ItemError = {
   file: string
@@ -67,7 +68,7 @@ export function validateItemFile(filePath: string): ValidateItemResult {
   }
 
   const data = doc.toJS()
-  const schema = itemSchema.safeParse(data)
+  const schema = itemSchemaFor(prefixesNear(filePath)).safeParse(data)
   const errors: ItemError[] = []
 
   if (!schema.success) {
@@ -205,6 +206,17 @@ function startLine(node: Node | null, lineCounter: LineCounter, offset: number):
   const start = node?.range?.[0]
   if (start === undefined) return 1
   return toFileLine(lineCounter.linePos(start).line, offset)
+}
+
+function prefixesNear(filePath: string): IdPrefixes {
+  const configPath = path.join(path.dirname(filePath), '..', 'config.yml')
+  try {
+    const data = parse(readFileSync(configPath, 'utf8'))
+    if (isRecord(data)) return readIdPrefixes(data)
+  } catch {
+    return DEFAULT_ID_PREFIXES
+  }
+  return DEFAULT_ID_PREFIXES
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

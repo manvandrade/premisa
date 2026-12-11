@@ -49,6 +49,11 @@ export type ActivityEntry = {
   summary: string
 }
 
+export type Reviewer = {
+  name: string | null
+  email: string | null
+}
+
 export type ItemIssue = {
   file: string
   line: number
@@ -61,13 +66,23 @@ export type Summary = {
   byStatus: Record<ItemStatus, number>
 }
 
+export type Destinations = {
+  speckit: boolean
+  agents: boolean
+}
+
+export type IdPrefixes = Record<ItemType, string>
+
 export type BoardData = {
   project: string
   layers: string[]
   language?: string
+  destinations?: Destinations
+  idPrefixes?: IdPrefixes
   items: BoardItem[]
   issues: ItemIssue[]
   rejected?: RejectedItem[]
   activity?: ActivityEntry[]
+  reviewer?: Reviewer
   summary: Summary
 }

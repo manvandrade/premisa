@@ -715,97 +715,9 @@ export function ItemScreen({ data, id, onBack }: { data: BoardData; id: string; 
   )
 }
 
-export function GenerateScreen({ data }: { data: BoardData }) {
-  const pending = [
-    ...data.items.filter((item) => item.status === 'propuesto').map((item) => item.id),
-    ...(data.rejected ?? []).map((item) => item.id),
-  ]
-  const preview = agentsPreview(data.items.filter((item) => item.status === 'confirmado'))
-  return (
-    <div>
-      <h1 className="text-[28px] font-semibold tracking-tight">Generar archivos</h1>
-      <p className="mt-1 max-w-2xl text-sm text-[#6f6f6d]">
-        Se exportan solo los ítems confirmados. Esta es la vista previa del bloque que iría dentro de las marcas de premisa.
-      </p>
-      {pending.length > 0 ? (
-        <p className="mt-4 rounded-xl border border-[#f0e2bf] bg-[#fff8ea] px-4 py-3 text-sm">
-          {pending.length} {pending.length === 1 ? 'ítem' : 'ítems'} sin confirmar {pending.length === 1 ? 'queda' : 'quedan'} fuera: {pending.join(', ')}
-        </p>
-      ) : null}
-      <div className="mt-4 grid gap-4 lg:grid-cols-[280px_1fr]">
-        <section className={`${card} p-4 text-sm`}>
-          <h2 className="mb-3 font-semibold">Destinos</h2>
-          <p>Constitution de Spec Kit</p>
-          <p className="text-xs text-[#8a8a88]">.specify/memory/constitution.md</p>
-          <p className="mt-3">Brief para /speckit.specify</p>
-          <p className="text-xs text-[#8a8a88]">.context/brief.md</p>
-          <p className="mt-3">AGENTS.md</p>
-          <p className="text-xs text-[#8a8a88]">AGENTS.md</p>
-        </section>
-        <section className={`${card} p-4`}>
-          <h2 className="mb-2 text-sm font-semibold">AGENTS.md · vista previa</h2>
-          <pre className="overflow-x-auto rounded-lg bg-[#f7f7f6] p-3 text-xs leading-5">{preview}</pre>
-        </section>
-      </div>
-    </div>
-  )
-}
+export { GenerateScreen } from '@/components/generate-screen'
 
-export function SettingsScreen({ data }: { data: BoardData }) {
-  const language = data.language === 'es' || data.language === undefined ? 'Español' : data.language
-  return (
-    <div>
-      <h1 className="text-[28px] font-semibold tracking-tight">Ajustes</h1>
-      <p className="mt-1 max-w-2xl text-sm text-[#6f6f6d]">Todo se guarda en .context/config.yml, dentro de tu repo. Los cambios se revisan en un PR como cualquier archivo.</p>
-      <section className={`${card} mt-5 divide-y divide-[#f0f0ee] p-2`}>
-        <Setting label="Nombre del proyecto" hint="Aparece en el tablero y en los archivos generados." value={data.project} />
-        <Setting label="Idioma de salida" hint="Idioma en que se escriben los archivos generados." value={language} />
-        <div className="px-3 py-4">
-          <p className="text-sm font-medium">Capas de arquitectura</p>
-          <p className="text-xs text-[#8a8a88]">La vista de Arquitectura dibuja una franja por capa, en este orden.</p>
-          <ol className="mt-3 space-y-2">
-            {data.layers.map((layer, index) => (
-              <li key={layer} className="flex items-center gap-3 rounded-lg border border-[#e4e4e1] px-3 py-2 text-sm">
-                <span className="text-[#8a8a88]">{index + 1}</span>
-                {layer}
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="px-3 py-4">
-          <p className="text-sm font-medium">Prefijos de ID</p>
-          <p className="text-xs text-[#8a8a88]">Los IDs no cambian después de creados, aunque cambie el título.</p>
-          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            {(['BR', 'AR', 'DT', 'HR'] as ItemType[]).map((type) => (
-              <div key={type}>
-                <dt className="text-xs text-[#8a8a88]">{typeTitle[type]}</dt>
-                <dd className="mt-1 font-medium">{type}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div className="px-3 py-4 text-sm">
-          <p className="font-medium">Destinos</p>
-          <p className="text-xs text-[#8a8a88]">Archivos que premisa puede escribir al generar.</p>
-          <p className="mt-2">Spec Kit (constitution y brief)</p>
-          <p>AGENTS.md</p>
-        </div>
-      </section>
-    </div>
-  )
-}
-
-function Setting({ label, hint, value }: { label: string; hint: string; value: string }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-4">
-      <div>
-        <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs text-[#8a8a88]">{hint}</p>
-      </div>
-      <p className="rounded-lg border border-[#e4e4e1] px-3 py-2 text-sm">{value}</p>
-    </div>
-  )
-}
+export { SettingsScreen } from '@/components/settings-screen'
 
 function FieldTable({ item }: { item: BoardItem }) {
   return (
@@ -953,20 +865,6 @@ function entityNodes(items: BoardItem[]): { item: BoardItem; link?: string }[] {
   return nodes
 }
 
-function agentsPreview(items: BoardItem[]): string {
-  const lines = ['# Instrucciones para agentes', '', '<!-- premisa:start -->', '', '## Arquitectura']
-  for (const item of items.filter((item) => item.type === 'AR')) {
-    const where = item.layer ? `${item.layer}: ` : item.stance === 'usar' ? 'Usar ' : item.stance === 'evitar' ? 'Evitar ' : ''
-    lines.push(`- [${item.id}] ${where}${item.title}`)
-  }
-  lines.push('', '## Calidad')
-  for (const item of items.filter((item) => item.type === 'HR')) {
-    lines.push(`- [${item.id}] ${momentHint[item.when ?? ''] ?? item.when}: '${item.command}'.`)
-  }
-  lines.push('', '<!-- premisa:end -->')
-  return lines.join('\n')
-}
-
 function typeIntro(type: ItemType, total: number, confirmed: number, proposed: number, errors: number): string {
   if (type === 'BR') return `${total} reglas · ${confirmed} confirmadas · ${proposed} propuesta. La tabla funciona siempre; el diagrama aparece cuando las reglas tienen flow y order.`
   if (type === 'AR') {
@@ -1001,7 +899,7 @@ function errorMeta(rejected: RejectedItem): string {
 
 function referenceIds(item: BoardItem): string[] {
   const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? [])]
-  return [...new Set(refs.filter((ref) => /^(BR|AR|DT|HR)-\d{3}$/.test(ref)))]
+  return [...new Set(refs.filter((ref) => /^[A-Z]{2,4}-\d{3}$/.test(ref)))]
 }
 
 function joinSpanish(values: string[]): string {
@@ -1016,6 +914,6 @@ function duplicateTitle(data: BoardData, item: BoardItem): boolean {
 
 function missingRefs(data: BoardData, item: BoardItem): string[] {
   const known = new Set(data.items.map((entry) => entry.id))
-  const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? []).filter((value) => /^(BR|AR|DT|HR)-\d{3}$/.test(value))]
+  const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? []).filter((value) => /^[A-Z]{2,4}-\d{3}$/.test(value))]
   return refs.filter((ref) => !known.has(ref))
 }

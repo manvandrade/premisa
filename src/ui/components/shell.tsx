@@ -1,7 +1,8 @@
-import { ChevronRight, CircleUser, Search } from 'lucide-react'
+import { ChevronRight, Search } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { AccountMenu } from '@/components/account-menu'
 import { Sidebar, type ProjectSnapshot, type ScreenName, type TypeProgress } from '@/components/sidebar'
-import type { ItemType } from '@/lib/types'
+import type { ItemType, Reviewer } from '@/lib/types'
 
 export function Shell({
   project,
@@ -11,6 +12,7 @@ export function Shell({
   progress,
   reviewCount,
   snapshot,
+  reviewer,
   query,
   onQuery,
   onNavigate,
@@ -24,6 +26,7 @@ export function Shell({
   progress: TypeProgress
   reviewCount: number
   snapshot: ProjectSnapshot | null
+  reviewer: Reviewer | null
   query: string
   onQuery: (query: string) => void
   onNavigate: (screen: ScreenName) => void
@@ -77,25 +80,16 @@ export function Shell({
                 <span className="font-mono text-[12px]">⌘</span> K
               </kbd>
             </label>
-            <ChromeIcon label="Cuenta">
-              <CircleUser size={16} />
-            </ChromeIcon>
+            <AccountMenu
+              reviewer={reviewer}
+              loaded={snapshot !== null}
+              onNavigate={onNavigate}
+              onSearch={() => searchRef.current?.focus()}
+            />
           </div>
         </header>
         <main className="min-w-0 flex-1 bg-[#f7f7f6] px-4 py-5 md:px-6">{children}</main>
       </div>
     </div>
-  )
-}
-
-function ChromeIcon({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <span
-      className="grid size-9 place-items-center rounded-lg border border-border bg-white text-stone-600"
-      aria-hidden="true"
-      title={label}
-    >
-      {children}
-    </span>
   )
 }

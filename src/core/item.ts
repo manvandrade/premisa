@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { DEFAULT_ID_PREFIXES, type IdPrefixes, type ItemType } from './id-prefixes'
 
-const ID_PATTERN = /^(BR|AR|DT|HR)-\d{3}$/
-const DT_ID_PATTERN = /^DT-\d{3}$/
+const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
+const DT_ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
 const SOURCE_PATTERN = /^.+#L[1-9]\d*$/
 
 const idSchema = z.string().regex(ID_PATTERN, 'Invalid id')
@@ -77,23 +78,28 @@ const itemObjectSchema = z.discriminatedUnion('type', [
   qualitySchema,
 ])
 
-export const itemSchema = itemObjectSchema.superRefine((value, context) => {
-  const prefix = value.id.slice(0, value.id.indexOf('-'))
-  if (prefix !== value.type) {
-    context.addIssue({
-      code: 'custom',
-      path: ['id'],
-      message: `Prefix ${prefix} does not match type ${value.type}`,
-    })
-  }
+export function itemSchemaFor(prefixes: IdPrefixes = DEFAULT_ID_PREFIXES) {
+  return itemObjectSchema.superRefine((value, context) => {
+    const prefix = value.id.slice(0, value.id.indexOf('-'))
+    const allowed = new Set<string>([value.type, prefixes[value.type as ItemType]])
+    if (!allowed.has(prefix)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['id'],
+        message: `Prefix ${prefix} does not match type ${value.type}`,
+      })
+    }
 
-  if (value.type === 'AR' && value.layer === undefined && value.kind === undefined) {
-    context.addIssue({
-      code: 'custom',
-      path: ['layer'],
-      message: 'At least one of layer or kind is required',
-    })
-  }
-})
+    if (value.type === 'AR' && value.layer === undefined && value.kind === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['layer'],
+        message: 'At least one of layer or kind is required',
+      })
+    }
+  })
+}
+
+export const itemSchema = itemSchemaFor()
 
 export type Item = z.infer<typeof itemSchema>
