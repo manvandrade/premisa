@@ -58,7 +58,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-[28px] font-semibold tracking-tight text-[#1a1a1a]">Ajustes</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">Ajustes</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -70,8 +70,8 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
     <div>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
-          <h1 className="text-[28px] font-semibold tracking-tight text-[#1a1a1a]">Ajustes</h1>
-          <p className="mt-1 text-sm leading-6 text-[#6f6f6d]">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">Ajustes</h1>
+          <p className="mt-1 text-sm leading-6 text-gray-500">
             Todo se guarda en .context/config.yml, dentro de tu repo. Los cambios se revisan en un PR como cualquier archivo.
           </p>
         </div>
@@ -81,10 +81,10 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
       </header>
       {error ? <p className="mt-3 text-sm text-[#8a5a12]">{error}</p> : null}
 
-      <section className="mt-6 divide-y divide-[#efefec] rounded-xl border border-[#e7e7e4] bg-white">
+      <section className="mt-6 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
         <Row label="Nombre del proyecto" hint="Aparece en el tablero y en los archivos generados.">
           <input
-            className="h-10 w-full rounded-lg border border-[#e4e4e1] bg-white px-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+            className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
@@ -93,7 +93,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
         <Row label="Idioma de salida" hint="Idioma en que se escriben los archivos generados.">
           <span className="relative block">
             <select
-              className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-[#e4e4e1] bg-white pr-9 pl-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+              className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white pr-9 pl-3 text-sm text-gray-900 outline-none focus:border-gray-900"
               value={language}
               onChange={(event) => setLanguage(event.target.value)}
             >
@@ -103,17 +103,17 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                 </option>
               ))}
             </select>
-            <ChevronDown size={16} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[#8a8a88]" />
+            <ChevronDown size={16} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-gray-400" />
           </span>
         </Row>
 
         <Row label="Capas de arquitectura" hint="Arrastra para cambiar el orden. La vista de Arquitectura dibuja una franja por capa." align="start">
           <div className="flex flex-col gap-2">
-            {layers.length === 0 ? <p className="text-sm text-[#6f6f6d]">Todavía no hay capas.</p> : null}
+            {layers.length === 0 ? <p className="text-sm text-gray-500">Todavía no hay capas.</p> : null}
             {layers.map((layer, index) => (
               <div
                 key={layer.id}
-                className="flex items-center gap-2 rounded-lg border border-[#e4e4e1] bg-white px-2.5 py-2"
+                className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2"
                 draggable
                 onDragStart={() => {
                   dragIndex.current = index
@@ -129,10 +129,10 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                   dragIndex.current = null
                 }}
               >
-                <GripVertical size={16} className="shrink-0 cursor-grab text-[#b0b0ab]" />
-                <span className="w-4 shrink-0 text-sm text-[#8a8a88]">{index + 1}</span>
+                <GripVertical size={16} className="shrink-0 cursor-grab text-gray-400" />
+                <span className="w-4 shrink-0 text-sm text-gray-400">{index + 1}</span>
                 <input
-                  className="min-w-0 flex-1 bg-transparent text-sm text-[#1a1a1a] outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none"
                   value={layer.name}
                   aria-label={`Capa ${index + 1}`}
                   onChange={(event) =>
@@ -141,7 +141,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                 />
                 <button
                   type="button"
-                  className="grid size-6 shrink-0 cursor-pointer place-items-center text-[#8a8a88] hover:text-[#1a1a1a]"
+                  className="grid size-6 shrink-0 cursor-pointer place-items-center text-gray-400 hover:text-gray-900"
                   aria-label={`Quitar ${layer.name}`}
                   onClick={() => setLayers((current) => current.filter((item) => item.id !== layer.id))}
                 >
@@ -151,7 +151,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
             ))}
             <button
               type="button"
-              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#d5d5d1] py-2.5 text-sm text-[#8a8a88] hover:bg-[#fafaf8]"
+              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-gray-300 py-2.5 text-sm text-gray-400 hover:bg-gray-50"
               onClick={() => setLayers((current) => [...current, { id: `new-${current.length}-${Date.now()}`, name: 'Nueva capa' }])}
             >
               <Plus size={14} />
@@ -163,14 +163,14 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
         <Row label="Prefijos de ID" hint="Los IDs nuevos usan este prefijo. Los que ya existen no cambian." align="start">
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
             {prefixLabels.map((prefix) => (
-              <label key={prefix.type} className="flex items-center gap-3 text-sm text-[#1a1a1a]">
+              <label key={prefix.type} className="flex items-center gap-3 text-sm text-gray-900">
                 <span className="min-w-0">{prefix.label}</span>
                 <input
                   value={prefixes[prefix.type]}
                   aria-label={`Prefijo de ${prefix.label}`}
                   spellCheck={false}
                   maxLength={4}
-                  className="w-16 shrink-0 rounded-md border border-[#e4e4e1] bg-white px-2.5 py-1 text-sm font-medium uppercase outline-none focus:border-[#c8c8c4]"
+                  className="w-16 shrink-0 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-sm font-medium uppercase outline-none focus:border-gray-300"
                   onChange={(event) => {
                     const value = event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4)
                     setPrefixes((current) => ({ ...current, [prefix.type]: value }))
@@ -196,8 +196,8 @@ function Row({ label, hint, align = 'center', children }: { label: string; hint:
   return (
     <div className={`grid gap-x-10 gap-y-3 px-5 py-5 md:grid-cols-[minmax(220px,1fr)_minmax(300px,440px)] ${align === 'start' ? 'md:items-start' : 'md:items-center'}`}>
       <div>
-        <p className="text-sm font-medium text-[#1a1a1a]">{label}</p>
-        <p className="mt-0.5 text-xs leading-5 text-[#8a8a88]">{hint}</p>
+        <p className="text-sm font-medium text-gray-900">{label}</p>
+        <p className="mt-0.5 text-xs leading-5 text-gray-400">{hint}</p>
       </div>
       {children}
     </div>
@@ -206,8 +206,8 @@ function Row({ label, hint, align = 'center', children }: { label: string; hint:
 
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (value: boolean) => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className="flex cursor-pointer items-center gap-3 text-left text-sm text-[#1a1a1a]" onClick={() => onChange(!on)}>
-      <span className={`relative h-5 w-9 shrink-0 rounded-full ${on ? 'bg-[#1a1a1a]' : 'bg-[#d9d9d4]'}`}>
+    <button type="button" role="switch" aria-checked={on} className="flex cursor-pointer items-center gap-3 text-left text-sm text-gray-900" onClick={() => onChange(!on)}>
+      <span className={`relative h-5 w-9 shrink-0 rounded-full ${on ? 'bg-gray-900' : 'bg-gray-300'}`}>
         <span className={`absolute top-0.5 size-4 rounded-full bg-white ${on ? 'left-4' : 'left-0.5'}`} />
       </span>
       {label}
@@ -215,4 +215,4 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   )
 }
 
-const primaryButton = 'cursor-pointer rounded-lg bg-[#1a1a1a] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#2a2a2a] disabled:opacity-60'
+const primaryButton = 'cursor-pointer rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-60'

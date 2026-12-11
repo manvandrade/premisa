@@ -24,6 +24,7 @@ export type BoardItem = {
   fields?: { name: string; type: string; rule?: string }[]
   relations?: { target: string; cardinality: string }[]
   sourcePreview?: SourcePreview
+  reviewNote?: string
 }
 
 export type SourcePreview = {
@@ -73,6 +74,18 @@ export type Destinations = {
 
 export type IdPrefixes = Record<ItemType, string>
 
+export type ExportDocName = 'constitution' | 'brief' | 'agents'
+
+export type DocStaleness = {
+  generated: boolean
+  stale: boolean
+  cited: string[]
+  entering: string[]
+  leaving: { id: string; reason: 'proposed' | 'removed' }[]
+}
+
+export type ExportStaleness = { stale: boolean; byDoc: Record<ExportDocName, DocStaleness> }
+
 export type BoardData = {
   project: string
   layers: string[]
@@ -84,5 +97,6 @@ export type BoardData = {
   rejected?: RejectedItem[]
   activity?: ActivityEntry[]
   reviewer?: Reviewer
+  exports?: ExportStaleness
   summary: Summary
 }

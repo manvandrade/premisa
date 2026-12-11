@@ -1,7 +1,12 @@
-import { Check, ChevronRight, History, Plus, X } from 'lucide-react'
-import { Fragment } from 'react'
-import { cardinalityLabel, matchesQuery, missingContext, relativeTime } from '@/lib/format'
+import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, History, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { matchesQuery, missingContext, relativeTime } from '@/lib/format'
+import { EntityPreviewDiagram } from '@/components/entity-preview'
+import { FittedPreview, PreviewRow, PreviewSection } from '@/components/fitted-preview'
+import { LayerStack } from '@/components/layer-stack'
 import { MissingContextNotice } from '@/components/notices'
+import { attention, matchesQuery as matchesAttention, proposedSources, type AttentionRow } from '@/lib/attention'
+import { previewRelations } from '@/lib/entity-preview-layout'
 import type { ActivityEntry, BoardData, BoardItem, ItemIssue, ItemType } from '@/lib/types'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
@@ -13,13 +18,6 @@ const typeTitle: Record<ItemType, string> = {
   HR: 'Reglas de calidad',
 }
 
-const typeSingular: Record<ItemType, string> = {
-  BR: 'Regla de negocio',
-  AR: 'Arquitectura',
-  DT: 'Estructura de datos',
-  HR: 'Regla de calidad',
-}
-
 const momentLabel: Record<string, string> = {
   commit: 'Commit',
   tarea: 'Tarea',
@@ -27,8 +25,8 @@ const momentLabel: Record<string, string> = {
 }
 
 const outlineButton =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e4e4e1] bg-white px-3 py-2 text-sm font-medium text-[#1a1a1a] hover:bg-stone-50'
-const card = 'rounded-xl border border-[#e7e7e4] bg-white'
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50'
+const card = 'rounded-xl border border-gray-200 bg-white'
 
 export function Board({
   data,
@@ -40,6 +38,10 @@ export function Board({
   onReview,
   onOpenType,
   onGenerate,
+  pendingId = null,
+  onConfirm = () => {},
+  onDiscard = () => {},
+  onOpenItem = () => {},
 }: {
   data: BoardData | null
   error: string | null
@@ -50,7 +52,7 @@ export function Board({
   onReview: (id?: string) => void
   onOpenType: (type: ItemType) => void
   onGenerate: () => void
-}) {
+} & ReviewActions) {
   const counts = data ? countBoard(data) : null
   const missing = data ? missingContext(data.issues) : false
 
@@ -58,9 +60,9 @@ export function Board({
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-semibold tracking-tight text-[#1a1a1a]">{data?.project ?? 'Tablero'}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight break-words text-gray-900 sm:text-[28px]">{data?.project ?? 'Tablero'}</h1>
           {counts && !missing ? (
-            <p className="mt-1 text-sm text-[#6f6f6d]">
+            <p className="mt-1 text-sm text-gray-500">
               {counts.total === 0
                 ? 'Todavía no hay ítems en .context.'
                 : `${counts.confirmed} de ${counts.total} ${counts.total === 1 ? 'ítem confirmado' : 'ítems confirmados'}.`}
@@ -70,7 +72,7 @@ export function Board({
             </p>
           ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <button type="button" className={outlineButton} onClick={onAdd}>
             <Plus size={16} />
             Agregar contexto
@@ -83,10 +85,15 @@ export function Board({
 
       <div className="mt-5 space-y-4">
         {error ? <ErrorNotice message={error} /> : null}
-        {!error && loading ? <p className="text-sm text-[#6f6f6d]">Cargando contexto…</p> : null}
+        {!error && loading ? <p className="text-sm text-gray-500">Cargando contexto…</p> : null}
         {!error && data && missing ? <MissingContextNotice /> : null}
         {!error && data && counts && !missing ? (
           <BoardContent
+            onGenerate={onGenerate}
+            pendingId={pendingId}
+            onConfirm={onConfirm}
+            onDiscard={onDiscard}
+            onOpenItem={onOpenItem}
             data={data}
             counts={counts}
             query={query}
@@ -117,6 +124,8 @@ function BoardContent({
   confirmError,
   onReview,
   onOpenType,
+  onGenerate,
+  ...actions
 }: {
   data: BoardData
   counts: Counts
@@ -124,76 +133,59 @@ function BoardContent({
   confirmError: string | null
   onReview: (id?: string) => void
   onOpenType: (type: ItemType) => void
-}) {
+  onGenerate: () => void
+} & Required<ReviewActions>) {
   const visible = data.items.filter((item: any) => matchesQuery(item, query))
-  const review = reviewRows(data, visible, query)
+  const review = pendingRows(data, query)
+  const [heights, setHeights] = useState<Partial<Record<ItemType, number>>>({})
+  const measure = (type: ItemType, height: number) =>
+    setHeights((current) => (Math.abs((current[type] ?? -1) - height) < 1 ? current : { ...current, [type]: height }))
 
   return (
     <>
       {confirmError ? <ErrorNotice message={confirmError} /> : null}
 
-      <section className={`${card} flex flex-wrap items-center gap-6 px-5 py-4`}>
+      <section className={`${card} grid gap-x-6 gap-y-4 px-4 py-4 sm:px-5 lg:flex lg:flex-wrap lg:items-center`}>
         <div className="min-w-[88px]">
-          <p className="text-[32px] leading-none font-semibold tracking-tight text-[#1a1a1a]">
+          <p className="text-[32px] leading-none font-semibold tracking-tight text-gray-900">
             {counts.confirmed}/{counts.total}
           </p>
-          <p className="mt-1 text-sm text-[#6f6f6d]">confirmados</p>
+          <p className="mt-1 text-sm text-gray-500">confirmados</p>
         </div>
-        <div className="flex min-w-[320px] flex-1 items-center gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 lg:min-w-[320px]">
           <ProgressBar counts={counts} />
-          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6f6f6d]">
-            <Legend swatch="bg-[#1a1a1a]" label={`Confirmado ${counts.confirmed}`} />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 sm:shrink-0">
+            <Legend swatch="bg-gray-900" label={`Confirmado ${counts.confirmed}`} />
             <Legend swatch="bg-[#e8b031]" label={`Propuesto ${counts.proposed}`} />
             <Legend swatch="bg-[#d64545]" label={`Con error ${counts.errors}`} />
           </div>
         </div>
-        <dl className="flex shrink-0 gap-6 text-sm">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-sm sm:flex sm:flex-wrap lg:shrink-0 lg:border-t-0 lg:pt-0">
           <Stat label="Con fuente" value={`${counts.traced}/${data.items.length}`} />
           <Stat label="Tipos" value={String(counts.typeCount)} />
-          <Stat label="Destinos" value="Spec Kit · AGENTS.md" />
+          <div>
+            <dt className="text-xs text-gray-400">Archivos generados</dt>
+            <dd className="mt-0.5 font-medium text-gray-900">
+              {data.exports?.stale ? (
+                <button type="button" className="cursor-pointer text-[#8a4b12] underline underline-offset-2" onClick={onGenerate}>
+                  Desactualizados
+                </button>
+              ) : Object.values(data.exports?.byDoc ?? {}).some((doc) => doc.generated) ? (
+                'Al día'
+              ) : (
+                'Sin generar'
+              )}
+            </dd>
+          </div>
         </dl>
       </section>
 
-      {review.length > 0 ? (
-        <section id="revision" className="rounded-xl border border-[#f0e2bf] bg-[#fff8ea] px-4 py-3">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="grid size-5 place-items-center rounded-full border border-[#e6d3a4] text-xs text-[#9a7b32]">!</span>
-            <h2 className="text-sm font-medium text-[#1a1a1a]">Requiere tu revisión</h2>
-            <span className="grid min-w-5 place-items-center rounded-full bg-[#1a1a1a] px-1.5 text-[11px] font-semibold text-white">
-              {review.length}
-            </span>
-            <button
-              type="button"
-              className="ml-auto cursor-pointer text-sm font-medium text-[#1a1a1a] underline-offset-2 hover:underline"
-              onClick={() => onReview()}
-            >
-              Ir a Revisión
-            </button>
-          </div>
-          <ul>
-            {review.map((row) => (
-              <li key={row.key} className="flex items-center gap-3 border-t border-[#f3e6c8] py-3 first:border-t-0">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <IdPill id={row.id} />
-                    <span className="text-sm font-semibold text-[#1a1a1a]">{row.title}</span>
-                    <StatusTag tone={row.tone} />
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-[#8a8a88]">{row.meta}</p>
-                </div>
-                <button type="button" className={outlineButton} onClick={() => onReview(row.id)}>
-                  {row.tone === 'error' ? 'Ver error' : 'Revisar'}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {review.length > 0 ? <PendingReview rows={review} data={data} onReview={onReview} {...actions} /> : null}
 
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-base font-semibold text-[#1a1a1a]">Contexto por tipo</h2>
-          <p className="text-sm text-[#8a8a88]">
+          <h2 className="text-base font-semibold text-gray-900">Contexto por tipo</h2>
+          <p className="text-sm text-gray-400">
             {counts.typeCount} {counts.typeCount === 1 ? 'tipo' : 'tipos'} · {visible.length}{' '}
             {visible.length === 1 ? 'ítem' : 'ítems'}
           </p>
@@ -203,6 +195,8 @@ function BoardContent({
             <TypeCard
               key={type}
               type={type}
+              fitted={fittedType(type, heights)}
+              onMeasure={(height) => measure(type, height)}
               items={data.items.filter((item: { type: any }) => item.type === type)}
               visible={visible.filter((item: { type: any }) => item.type === type)}
               extra={(data.rejected ?? []).filter((item: { type: any }) => item.type === type).length}
@@ -220,11 +214,11 @@ function BoardContent({
 }
 
 function ProgressBar({ counts }: { counts: Counts }) {
-  if (counts.total === 0) return <div className="h-2.5 min-w-[160px] flex-1 rounded-full bg-[#f2f2f0]" />
+  if (counts.total === 0) return <div className="h-2.5 w-full sm:w-auto sm:min-w-[160px] sm:flex-1 rounded-full bg-gray-100" />
   const columns = [counts.confirmed, counts.proposed, counts.errors].filter((count) => count > 0).join('fr ') + 'fr'
   return (
-    <div className="grid h-2.5 min-w-[160px] flex-1 gap-1" style={{ gridTemplateColumns: columns }}>
-      {counts.confirmed > 0 ? <div className="rounded-full bg-[#1a1a1a]" /> : null}
+    <div className="grid h-2.5 w-full sm:w-auto sm:min-w-[160px] sm:flex-1 gap-1" style={{ gridTemplateColumns: columns }}>
+      {counts.confirmed > 0 ? <div className="rounded-full bg-gray-900" /> : null}
       {counts.proposed > 0 ? <div className="rounded-full bg-[#e8b031]" /> : null}
       {counts.errors > 0 ? <div className="rounded-full bg-[#d64545]" /> : null}
     </div>
@@ -238,6 +232,8 @@ function TypeCard({
   layers,
   querying,
   extra,
+  fitted,
+  onMeasure,
   onOpen,
 }: {
   type: ItemType
@@ -246,131 +242,121 @@ function TypeCard({
   layers: string[]
   querying: boolean
   extra: number
+  fitted: boolean
+  onMeasure: (height: number) => void
   onOpen: () => void
 }) {
   const confirmed = items.filter((item) => item.status === 'confirmado').length
+  const empty = visible.length === 0 && !(type === 'AR' && layers.length > 0)
   return (
-    <article className={`${card} p-4`}>
+    <article className={`${card} flex min-w-0 flex-col p-4`}>
       <header className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <TypeBadge type={type} />
-          <h3 className="truncate text-sm font-semibold text-[#1a1a1a]">{typeTitle[type]}</h3>
-          <span className="text-xs text-[#8a8a88]">
+          <h3 className="truncate text-sm font-semibold text-gray-900">{typeTitle[type]}</h3>
+          <span className="text-xs text-gray-400">
             {confirmed}/{items.length + extra}
           </span>
         </div>
-        <button type="button" className="shrink-0 cursor-pointer text-sm font-medium text-[#1a1a1a] underline underline-offset-2" onClick={onOpen}>
+        <button type="button" className="shrink-0 cursor-pointer text-sm font-medium text-gray-900 underline underline-offset-2" onClick={onOpen}>
           Ver vista
         </button>
       </header>
-      {visible.length === 0 && !(type === 'AR' && layers.length > 0) ? (
-        <p className="text-sm text-[#8a8a88]">{querying ? 'Ningún ítem coincide con la búsqueda.' : 'Todavía no hay ítems de este tipo.'}</p>
-      ) : null}
-      {type === 'BR' && visible.length > 0 ? <RulePreview items={visible} /> : null}
-      {type === 'AR' && (visible.length > 0 || layers.length > 0) ? <LayerPreview items={visible} layers={layers} /> : null}
-      {type === 'DT' && visible.length > 0 ? <EntityPreview items={visible} /> : null}
-      {type === 'HR' && visible.length > 0 ? <QualityPreview items={visible} /> : null}
+      <FittedPreview
+        fitted={fitted && !empty}
+        stretch={type === 'HR'}
+        moreLabel={moreLabel(type, visible.length)}
+        onOpen={onOpen}
+        onMeasure={onMeasure}
+      >
+        {empty ? (
+          <p className="text-sm text-gray-400">{querying ? 'Ningún ítem coincide con la búsqueda.' : 'Todavía no hay ítems de este tipo.'}</p>
+        ) : null}
+        {type === 'BR' && visible.length > 0 ? <RulePreview items={visible} /> : null}
+        {type === 'AR' && !empty ? <LayerPreview items={visible} layers={layers} /> : null}
+        {type === 'DT' && visible.length > 0 ? <EntityPreview items={visible} /> : null}
+        {type === 'HR' && visible.length > 0 ? <QualityPreview items={visible} /> : null}
+      </FittedPreview>
     </article>
   )
 }
 
-function RulePreview({ items }: { items: BoardItem[] }) {
-  return (
-    <table className="w-full text-left text-sm">
-      <thead className="text-xs text-[#8a8a88]">
-        <tr>
-          <th className="pb-2 font-medium">ID</th>
-          <th className="pb-2 font-medium">Si</th>
-          <th className="pb-2 font-medium">Entonces</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <tr key={item.id} className="border-t border-[#f2f2f0] align-top">
-            <td className="py-2 pr-3 whitespace-nowrap">
-              <IdPill id={item.id} />
-            </td>
-            <td className="py-2 pr-3 text-[#1a1a1a]">{item.when}</td>
-            <td className="py-2 text-[#1a1a1a]">{item.then}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
+/** Cards share rows two by two. The diagram never scrolls; elsewhere the taller card yields. */
+const rowPartner: Record<ItemType, ItemType> = { BR: 'AR', AR: 'BR', DT: 'HR', HR: 'DT' }
+
+function fittedType(type: ItemType, heights: Partial<Record<ItemType, number>>): boolean {
+  if (type === 'DT') return false
+  if (type === 'HR') return true
+  const own = heights[type] ?? 0
+  const partner = heights[rowPartner[type]] ?? 0
+  return own > partner + 1
 }
 
-function LayerPreview({ items, layers }: { items: BoardItem[]; layers: string[] }) {
-  const used = new Set(items.map((item) => item.layer).filter((layer): layer is string => Boolean(layer)))
+function moreLabel(type: ItemType, count: number): string {
+  if (type === 'AR') return `Ver los ${count} ítems de arquitectura`
+  if (type === 'DT') return `Ver las ${count} estructuras`
+  return `Ver las ${count} reglas`
+}
+
+function RulePreview({ items }: { items: BoardItem[] }) {
   return (
-    <div>
-      {layers.length > 0 ? (
-        <div className="flex items-center gap-2">
-          {layers.map((layer, index) => {
-            const focused = index === Math.floor((layers.length - 1) / 2)
-            return (
-              <Fragment key={layer}>
-                {index > 0 ? <ChevronRight size={16} className="shrink-0 text-[#b0b0ae]" /> : null}
-                <span
-                  className={`flex h-12 min-w-0 flex-1 items-center justify-center rounded-xl px-3 text-sm font-medium ${
-                    focused
-                      ? 'border-2 border-[#1a1a1a] text-[#1a1a1a]'
-                      : used.has(layer)
-                        ? 'border border-[#e4e4e1] text-[#1a1a1a]'
-                        : 'border border-[#e4e4e1] text-[#8a8a88]'
-                  }`}
-                >
-                  {layer}
-                </span>
-              </Fragment>
-            )
-          })}
-        </div>
-      ) : (
-        <p className="text-sm text-[#8a8a88]">Sin capas en la configuración.</p>
-      )}
-      {items.some((item) => item.stance) ? (
-        <ul className="mt-3 flex flex-wrap gap-2">
-          {items
-            .filter((item) => item.stance)
-            .map((item) => (
-              <li
-                key={item.id}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${
-                  item.stance === 'usar' ? 'border-[#d9ead3] text-[#3f6212]' : 'border-[#f3d0d0] text-[#9f1239]'
-                }`}
-              >
-                {item.stance === 'usar' ? <Check size={13} /> : <X size={13} />}
-                {item.stance === 'usar' ? 'Usar' : 'Evitar'}: {item.title}
-              </li>
-            ))}
-        </ul>
-      ) : null}
+    <div className="@container">
+      <ul className="divide-y divide-gray-100 @md:hidden">
+        {items.map((item) => (
+          <li key={item.id} className="py-2.5 text-sm first:pt-0">
+            <IdPill id={item.id} />
+            <p className="mt-1.5 text-gray-900">
+              <span className="text-xs text-gray-400">Si </span>
+              {item.when}
+            </p>
+            <p className="mt-0.5 text-gray-900">
+              <span className="text-xs text-gray-400">Entonces </span>
+              {item.then}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full text-left text-sm @md:table">
+        <thead className="text-xs text-gray-400">
+          <tr>
+            <th className="pb-2 font-medium">ID</th>
+            <th className="pb-2 font-medium">Si</th>
+            <th className="pb-2 font-medium">Entonces</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id} className="border-t border-gray-100 align-top">
+              <td className="py-2 pr-3 whitespace-nowrap">
+                <IdPill id={item.id} />
+              </td>
+              <td className="py-2 pr-3 text-gray-900">{item.when}</td>
+              <td className="py-2 text-gray-900">{item.then}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
 
+function LayerPreview({ items, layers }: { items: BoardItem[]; layers: string[] }) {
+  if (layers.length === 0) return <p className="text-sm text-gray-400">Sin capas en la configuración.</p>
+  return <LayerStack layers={layers} items={items} collapsible />
+}
+
 function EntityPreview({ items }: { items: BoardItem[] }) {
-  const nodes = entityNodes(items)
   const pending = items.some((item) => item.status === 'propuesto')
+  const related = previewRelations(items).length > 0
   return (
     <div>
-      <div className="flex items-center gap-3">
-        {nodes.map((node) => (
-          <Fragment key={node.item.id}>
-            {node.link ? <span className="shrink-0 text-[13px] text-[#8a8a88]">{node.link}</span> : null}
-            <span
-              className={`flex h-12 min-w-0 flex-1 items-center justify-center rounded-xl px-3 text-sm font-medium text-[#1a1a1a] ${
-                node.item.status === 'propuesto'
-                  ? 'border border-dashed border-[#d4a04a] bg-[#fff8e8]'
-                  : 'border border-[#e4e4e1] bg-white'
-              }`}
-            >
-              {node.item.title}
-            </span>
-          </Fragment>
-        ))}
-      </div>
-      {pending ? <p className="mt-3 text-xs text-[#8a8a88]">Borde punteado: entidad propuesta, falta confirmarla.</p> : null}
+      <EntityPreviewDiagram items={items} />
+      {pending || related ? (
+        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
+          {related ? <span>1 y N: cuántos registros de cada entidad entran en la relación.</span> : null}
+          {pending ? <span>Borde punteado: entidad propuesta, falta confirmarla.</span> : null}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -378,41 +364,59 @@ function EntityPreview({ items }: { items: BoardItem[] }) {
 function QualityPreview({ items }: { items: BoardItem[] }) {
   const moments = ['commit', 'tarea', 'merge'].filter((moment) => items.some((item) => item.when === moment))
   return (
-    <div className="flex items-stretch gap-2">
-      {moments.map((moment) => (
-        <div key={moment} className="min-w-0 flex-1 rounded-xl border border-[#e4e4e1] px-3 py-2.5">
-          <p className="text-xs text-[#8a8a88]">{momentLabel[moment]}</p>
-          <ul className="mt-1">
+    <div className="@container flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-2 @2xl:flex-row">
+        {moments.map((moment) => (
+          <PreviewSection
+            key={moment}
+            icon={momentIcon[moment] ?? ListChecks}
+            label={momentLabel[moment] ?? moment}
+            count={items.filter((item) => item.when === moment).length}
+            className="last:flex-1 @2xl:flex-1 @2xl:basis-0"
+          >
             {items
               .filter((item) => item.when === moment)
-              .map((item) => (
-                <li key={item.id} className="text-sm font-semibold leading-5 text-[#1a1a1a]">
-                  {qualityPreviewLabel(item)}
-                </li>
-              ))}
-          </ul>
-        </div>
-      ))}
+              .map((item) => {
+                const label = qualityPreviewLabel(item)
+                return (
+                  <PreviewRow
+                    key={item.id}
+                    proposed={item.status === 'propuesto'}
+                    title={item.title}
+                    label={label}
+                    detail={item.command && item.command !== label ? item.command : null}
+                  />
+                )
+              })}
+          </PreviewSection>
+        ))}
+      </div>
     </div>
   )
+}
+
+const momentIcon: Record<string, LucideIcon> = {
+  commit: GitCommitHorizontal,
+  tarea: ListChecks,
+  merge: GitMerge,
 }
 
 function Activity({ entries }: { entries: ActivityEntry[] }) {
   return (
     <section className={`${card} px-4 py-3`}>
       <header className="flex items-center justify-between gap-3 py-1">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-[#1a1a1a]">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
           <History size={15} />
           Actividad reciente
         </h2>
-        <span className="text-xs text-[#8a8a88]">desde git log</span>
+        <span className="text-xs text-gray-400">desde git log</span>
       </header>
-      {entries.length === 0 ? <p className="border-t border-[#f2f2f0] py-3 text-sm text-[#8a8a88]">Git todavía no tiene cambios de contexto.</p> : null}
+      {entries.length === 0 ? <p className="border-t border-gray-100 py-3 text-sm text-gray-400">Git todavía no tiene cambios de contexto.</p> : null}
       <ul>
         {entries.map((entry) => (
-          <li key={`${entry.at}-${entry.summary}`} className="flex items-baseline justify-between gap-4 border-t border-[#f2f2f0] py-3 text-sm">
-            <span className="text-[#1a1a1a]">{entry.summary}</span>
-            <span className="shrink-0 text-xs text-[#8a8a88]">{relativeTime(entry.at)}</span>
+          <li key={`${entry.at}-${entry.summary}`} className="flex flex-col gap-0.5 border-t border-gray-100 py-3 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <span className="min-w-0 break-words text-gray-900">{entry.summary}</span>
+            <span className="shrink-0 text-xs text-gray-400">{relativeTime(entry.at)}</span>
           </li>
         ))}
       </ul>
@@ -421,23 +425,11 @@ function Activity({ entries }: { entries: ActivityEntry[] }) {
 }
 
 function IdPill({ id }: { id: string }) {
-  return <span className="inline-block rounded bg-[#f3f3f1] px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-[#5c5c5a]">{id}</span>
+  return <span className="inline-block rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-gray-600">{id}</span>
 }
 
 function TypeBadge({ type }: { type: ItemType }) {
-  return <span className="rounded bg-[#f3f3f1] px-1.5 py-0.5 text-[11px] font-semibold text-[#5c5c5a]">{type}</span>
-}
-
-function StatusTag({ tone }: { tone: 'propuesto' | 'error' }) {
-  return (
-    <span
-      className={`rounded px-1.5 py-0.5 text-xs font-medium ${
-        tone === 'error' ? 'bg-[#fde8e8] text-[#b42318]' : 'bg-[#fbf3dc] text-[#9a6b12]'
-      }`}
-    >
-      {tone === 'error' ? 'Con error' : 'Propuesto'}
-    </span>
-  )
+  return <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600">{type}</span>
 }
 
 function Legend({ swatch, label }: { swatch: string; label: string }) {
@@ -452,8 +444,8 @@ function Legend({ swatch, label }: { swatch: string; label: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs text-[#8a8a88]">{label}</dt>
-      <dd className="mt-0.5 font-medium text-[#1a1a1a]">{value}</dd>
+      <dt className="text-xs text-gray-400">{label}</dt>
+      <dd className="mt-0.5 font-medium text-gray-900">{value}</dd>
     </div>
   )
 }
@@ -462,83 +454,209 @@ function ErrorNotice({ message }: { message: string }) {
   return <p className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]">{message}</p>
 }
 
-type ReviewRow = {
-  key: string
-  id: string
-  title: string
-  meta: string
-  tone: 'propuesto' | 'error'
-  item?: BoardItem
+type ReviewActions = {
+  pendingId?: string | null
+  onConfirm?: (id: string) => void
+  onDiscard?: (id: string) => void
+  onOpenItem?: (id: string) => void
 }
 
-function reviewRows(data: BoardData, visible: BoardItem[], query: string): ReviewRow[] {
-  const rows: ReviewRow[] = []
+const PENDING_LIMIT = 5
 
-  for (const item of visible) {
-    const itemIssues = data.issues.filter((issue) => issueItemId(issue.file) === item.id)
-    if (itemIssues.length > 0) {
-      rows.push({
-        key: item.id,
-        id: item.id,
-        title: item.title,
-        meta: itemIssues.map(issueLine).join(' · '),
-        tone: 'error',
-        item,
-      })
-    } else if (item.status === 'propuesto') {
-      rows.push({
-        key: item.id,
-        id: item.id,
-        title: item.title,
-        meta: `${typeSingular[item.type]} · propuesto por tu agente · ${sourceFileLine(item.source)}`,
-        tone: 'propuesto',
-        item,
-      })
-    }
-  }
-
-  if (query.trim().length > 0) return rows
-
-  const known = new Set(data.items.map((item) => item.id))
-  const seen = new Set<string>()
-  for (const issue of data.issues) {
-    if (issue.code === 'missing-context') continue
-    const id = issueItemId(issue.file)
-    const key = id ?? issue.file
-    if ((id && known.has(id)) || seen.has(key)) continue
-    seen.add(key)
-    const related = data.issues.filter((entry) => (issueItemId(entry.file) ?? entry.file) === key)
-    rows.push({
-      key,
-      id: id ?? '—',
-      title: id ?? fileName(issue.file),
-      meta: related.map(issueLine).join(' · '),
-      tone: 'error',
-    })
-  }
-
-  return rows.sort((left, right) => {
-    if (left.tone !== right.tone) return left.tone === 'propuesto' ? -1 : 1
-    return left.id.localeCompare(right.id)
-  })
+/** Same rows as the Review screen: errors first, since they block generating the files. */
+function pendingRows(data: BoardData, query: string): AttentionRow[] {
+  return attention(data)
+    .filter((row) => matchesAttention(row, query))
+    .sort((left, right) => (left.tone === right.tone ? left.id.localeCompare(right.id) : left.tone === 'error' ? -1 : 1))
 }
 
-function entityNodes(items: BoardItem[]): { item: BoardItem; link?: string }[] {
-  const byId = new Map(items.map((item) => [item.id, item]))
-  const owner = items.find((item) => (item.relations?.length ?? 0) > 0)
-  if (!owner) return items.map((item) => ({ item }))
-  const linked = (owner.relations ?? [])
-    .map((relation) => ({ target: byId.get(relation.target), cardinality: relation.cardinality }))
-    .filter((entry): entry is { target: BoardItem; cardinality: string } => Boolean(entry.target))
-  const nodes: { item: BoardItem; link?: string }[] = []
-  if (linked[0]) nodes.push({ item: linked[0].target })
-  nodes.push({ item: owner, link: linked[0] ? cardinalityLabel(linked[0].cardinality) : undefined })
-  for (const extra of linked.slice(1)) {
-    nodes.push({ item: extra.target, link: extra.cardinality === '1-N' ? 'N:1' : cardinalityLabel(extra.cardinality) })
+function PendingReview({
+  rows,
+  data,
+  onReview,
+  pendingId,
+  onConfirm,
+  onDiscard,
+  onOpenItem,
+}: { rows: AttentionRow[]; data: BoardData; onReview: (id?: string) => void } & Required<ReviewActions>) {
+  const sources = proposedSources(rows)
+  const errors = rows.filter((row) => row.tone === 'error').length
+  const latest = rows
+    .map((row) => row.item?.modifiedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1)
+  const shown = rows.slice(0, PENDING_LIMIT)
+  const hidden = rows.length - shown.length
+  const facts = [
+    sources.length > 0 ? (
+      <span key="source">
+        De <code className="font-mono">{sources[0]}</code>
+        {sources.length > 1 ? ` y ${sources.length - 1} ${sources.length === 2 ? 'fuente más' : 'fuentes más'}` : ''}
+      </span>
+    ) : null,
+    latest ? <span key="time">{relativeTime(latest)}</span> : null,
+    errors > 0 ? <span key="errors">{errors} con error</span> : null,
+  ].filter(Boolean)
+
+  return (
+    <section id="revision" className={`${card} overflow-hidden`}>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+        <Clock size={20} className="shrink-0 self-start text-[#8a4b12] sm:mt-0.5" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-semibold text-gray-900">Pendientes de revisión</h2>
+            <span className="grid min-w-6 place-items-center rounded-full bg-[#fbefd0] px-2 py-0.5 text-xs font-semibold text-[#8a5a00]">
+              {rows.length}
+            </span>
+          </div>
+          {facts.length > 0 ? (
+            <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-gray-500">
+              {facts.map((fact, index) => (
+                <span key={index} className="inline-flex gap-1.5">
+                  {index > 0 ? <span aria-hidden="true">·</span> : null}
+                  {fact}
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="inline-flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 sm:w-auto text-sm font-medium text-white hover:bg-gray-800"
+          onClick={() => onReview(rows[0]?.id)}
+        >
+          Empezar revisión
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </header>
+      <ul className="border-t border-gray-100">
+        {shown.map((row) => (
+          <PendingRow
+            key={row.id}
+            row={row}
+            detail={row.tone === 'error' ? errorDetail(row, data) : null}
+            busy={pendingId === row.id || pendingId === '*'}
+            onReview={() => onReview(row.id)}
+            onConfirm={() => onConfirm(row.id)}
+            onDiscard={() => onDiscard(row.id)}
+            onOpenFile={() => (row.item || data.rejected?.some((item) => item.id === row.id) ? onOpenItem(row.id) : onReview(row.id))}
+          />
+        ))}
+      </ul>
+      {hidden > 0 ? (
+        <button
+          type="button"
+          className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-gray-100 px-5 py-3 text-sm font-medium text-gray-900 hover:bg-gray-50"
+          onClick={() => onReview(shown.at(-1)?.id)}
+        >
+          Ver {hidden === 1 ? 'el pendiente restante' : `los ${hidden} pendientes restantes`}
+          <ArrowRight size={14} aria-hidden="true" />
+        </button>
+      ) : null}
+    </section>
+  )
+}
+
+function PendingRow({
+  row,
+  detail,
+  busy,
+  onReview,
+  onConfirm,
+  onDiscard,
+  onOpenFile,
+}: {
+  row: AttentionRow
+  detail: ReactNode
+  busy: boolean
+  onReview: () => void
+  onConfirm: () => void
+  onDiscard: () => void
+  onOpenFile: () => void
+}) {
+  const error = row.tone === 'error'
+  const line = row.item ? /#L(\d+)/.exec(row.item.source)?.[1] : null
+  const confirmable = !error && Boolean(row.item)
+  return (
+    <li
+      className={`group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-100 px-5 py-3 last:border-b-0 ${
+        error ? 'bg-[#fcf1f0]' : 'hover:bg-gray-50 focus-within:bg-gray-50'
+      }`}
+    >
+      <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left" onClick={onReview}>
+        <span className={`mt-[7px] size-2.5 shrink-0 rounded-full ${error ? 'bg-[#b42318]' : 'bg-[#e8a33d]'}`} aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <IdPill id={row.id} />
+            <span className="text-[15px] font-semibold text-gray-900">{row.title}</span>
+            <span className="text-sm text-gray-400">{row.kind}</span>
+            <span className="sr-only">{error ? '· con error' : '· por revisar'}</span>
+          </span>
+          {detail ? <span className="mt-1 block text-sm text-[#a3271c]">{detail}</span> : null}
+        </span>
+      </button>
+      {error ? (
+        <button type="button" className={`${outlineButton} ml-auto`} onClick={onOpenFile}>
+          Abrir archivo
+        </button>
+      ) : (
+        <div className="ml-auto flex items-center gap-3">
+          {line ? <span className="font-mono text-sm text-gray-400">:{line}</span> : null}
+          {confirmable ? (
+            <div className="hidden items-center gap-2 group-focus-within:flex group-hover:flex pointer-coarse:flex">
+              <IconButton label={`Confirmar ${row.id}`} disabled={busy} onClick={onConfirm}>
+                <Check size={16} />
+              </IconButton>
+              <IconButton label={`Descartar ${row.id}`} disabled={busy} onClick={onDiscard}>
+                <X size={16} />
+              </IconButton>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            aria-label={`Revisar ${row.id}`}
+            className={`grid size-9 cursor-pointer place-items-center rounded-lg text-gray-500 hover:text-gray-900 ${
+              confirmable ? 'group-focus-within:hidden group-hover:hidden pointer-coarse:hidden' : ''
+            }`}
+            onClick={onReview}
+            tabIndex={-1}
+          >
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function IconButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label.split(' ')[0]}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-9 cursor-pointer place-items-center rounded-lg border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 disabled:cursor-wait disabled:opacity-50"
+    >
+      {children}
+    </button>
+  )
+}
+
+/** What is wrong, without the file name: the header already says where the items come from. */
+function errorDetail(row: AttentionRow, data: BoardData): ReactNode {
+  const rejected = data.rejected?.find((item) => item.id === row.id)
+  if (rejected?.field === 'when' && rejected.value) {
+    return (
+      <>
+        Momento inválido: <code className="font-mono">{rejected.value}</code> · usa commit, tarea o merge · línea {rejected.line}
+      </>
+    )
   }
-  const used = new Set(nodes.map((node) => node.item.id))
-  for (const item of items) if (!used.has(item.id)) nodes.push({ item })
-  return nodes
+  if (rejected) return `${rejected.message} · línea ${rejected.line}`
+  return row.meta
 }
 
 export function countBoard(data: BoardData): Counts {
@@ -570,20 +688,6 @@ export function flaggedIds(issues: ItemIssue[]): Set<string> {
 
 function issueItemId(file: string): string | null {
   return /([A-Z]{2}-\d{3})\.md$/.exec(file.replaceAll('\\', '/'))?.[1] ?? null
-}
-
-function issueLine(issue: ItemIssue): string {
-  return `${issue.message} · ${fileName(issue.file)}, línea ${issue.line}`
-}
-
-function fileName(file: string): string {
-  return file.replaceAll('\\', '/').split('/').pop() ?? file
-}
-
-function sourceFileLine(source: string): string {
-  const match = /^(?:sources\/)?(.+?)#L([1-9]\d*)$/.exec(source)
-  if (!match) return source
-  return `${match[1]}:${match[2]}`
 }
 
 function qualityPreviewLabel(item: BoardItem): string {

@@ -21,14 +21,14 @@ export function TypePill({ type }: { type: ItemType }) {
 }
 
 export const shellCard = 'rounded-2xl border border-border bg-card p-4 shadow-none'
-export const insetCard = 'rounded-xl border border-[#e1e1de] bg-white'
+export const insetCard = 'rounded-xl border border-gray-200 bg-white'
 
 export function StatusPill({ status, variant = 'soft' }: { status: ItemStatus; variant?: 'soft' | 'outline' }) {
   const review = status === 'propuesto'
   const label = review ? 'Por revisar' : 'Confirmado'
   if (variant === 'outline') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e4e4e4] bg-white py-1 pr-3 pl-2.5 text-[13px] text-[#1a1a1a]">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white py-1 pr-3 pl-2.5 text-[13px] text-gray-900">
         <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: review ? '#d97706' : '#16a34a' }} />
         {label}
       </span>

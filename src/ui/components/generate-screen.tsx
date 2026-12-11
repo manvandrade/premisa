@@ -1,6 +1,7 @@
 import { Check, Clock, Copy, FileText } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { diffCounts, diffLines } from '../../core/diff-lines'
+import { exportStaleness } from '../../core/export-staleness'
 import {
   exportItemCount,
   itemsForExport,
@@ -39,11 +40,11 @@ const DOC_LABEL: Record<ExportDoc, { title: string; path: string; detail: string
 
 const SPEC_COMMAND = '/speckit.specify @.context/brief.md'
 
-const card = 'rounded-xl border border-[#e7e7e4] bg-white'
+const card = 'rounded-xl border border-gray-200 bg-white'
 const outlineButton =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e4e4e1] bg-white px-3 py-2 text-sm font-medium text-[#1a1a1a] hover:bg-stone-50'
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50'
 const primaryButton =
-  'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#1a1a1a] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60'
 
 type ExportFiles = Record<ExportDoc, string | null>
 
@@ -94,6 +95,15 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
     ) as Record<ExportDoc, { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number }>
   }, [items, current, includeProposed, selected])
 
+  // Ids that are in a generated file today and would leave it on the next write.
+  const leaving = useMemo(() => {
+    const staleness = exportStaleness(data.items, current)
+    return Object.fromEntries(
+      DOCS.map((doc) => [doc, includeProposed ? staleness.byDoc[doc].leaving.filter((entry) => entry.reason === 'removed') : staleness.byDoc[doc].leaving]),
+    ) as Record<ExportDoc, { id: string; reason: 'proposed' | 'removed' }[]>
+  }, [data.items, current, includeProposed])
+  const backToReview = new Set(DOCS.flatMap((doc) => leaving[doc].filter((entry) => entry.reason === 'proposed').map((entry) => entry.id)))
+
   const selectedDocs = DOCS.filter((doc) => checked[doc])
   const blocked = selectedDocs.some((doc) => !plans[doc].ok) || items.some((item) => markerInExportItem(item) && (includeProposed || item.status === 'confirmado'))
   const active = plans[tab]
@@ -131,7 +141,7 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-[28px] font-semibold tracking-tight">Generar archivos</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -143,26 +153,27 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
 
   return (
     <div>
-      <h1 className="text-[28px] font-semibold tracking-tight">Generar archivos</h1>
-      <p className="mt-1 max-w-3xl text-sm leading-6 text-[#6f6f6d]">
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
+      <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-500">
         {includeProposed
           ? 'Se exportan los ítems confirmados y los propuestos.'
           : 'Se exportan solo los ítems confirmados.'}{' '}
         Si un archivo ya existe, premisa muestra las diferencias antes de escribir y solo toca lo que está entre sus marcas.
       </p>
 
-      {nothingToExport ? <p className="mt-4 text-sm text-[#6f6f6d]">Todavía no hay ítems para exportar.</p> : null}
+      {nothingToExport ? <p className="mt-4 text-sm text-gray-500">Todavía no hay ítems para exportar.</p> : null}
 
       {pending.length > 0 ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f3e6c4] bg-[#fff8ea] px-4 py-3">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-[#1a1a1a]">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-gray-900">
             <Clock size={16} className="text-[#c4a15a]" />
             <span>
               {pending.length} {pending.length === 1 ? 'ítem' : 'ítems'} sin confirmar {pending.length === 1 ? 'queda' : 'quedan'} fuera:
             </span>
             {pending.map((id) => (
-              <span key={id} className="rounded bg-[#f3f1ea] px-1.5 py-0.5 text-xs font-medium text-[#5c5c5a]">
-                {id}
+              <span key={id} className="inline-flex items-center gap-1">
+                <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium text-gray-600">{id}</span>
+                {backToReview.has(id) ? <span className="text-xs text-[#8a4b12]">volvió a revisión</span> : null}
               </span>
             ))}
           </p>
@@ -175,7 +186,7 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
         <section className={`${card} p-4`}>
           <h2 className="font-semibold">Destinos</h2>
-          <div className="mt-2 divide-y divide-[#f2f2f0]">
+          <div className="mt-2 divide-y divide-gray-100">
             {(['constitution', 'brief', 'agents'] as const).map((doc) => {
               const plan = plans[doc]
               const label = DOC_LABEL[doc]
@@ -194,24 +205,29 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
                       <span className="text-sm font-medium">{label.title}</span>
                       {plan.ok ? <DiffStat added={plan.added} removed={plan.removed} /> : <span className="text-xs text-[#b42318]">marcas rotas</span>}
                     </span>
-                    <span className="mt-0.5 block text-xs text-[#8a8a88]">{label.path}</span>
-                    <span className="block text-xs text-[#8a8a88]">
+                    <span className="mt-0.5 block text-xs text-gray-400">{label.path}</span>
+                    <span className="block text-xs text-gray-400">
                       {label.detail} · {plan.ok ? countLabel(plan.count) : '—'}
                     </span>
+                    {leaving[doc].map((entry) => (
+                      <span key={entry.id} className="mt-0.5 block text-xs text-[#8a4b12]">
+                        Sale {entry.id}: {entry.reason === 'proposed' ? 'volvió a revisión' : 'ya no existe'}
+                      </span>
+                    ))}
                   </span>
                 </button>
               )
             })}
           </div>
-          <div className="border-t border-[#f2f2f0] pt-3">
+          <div className="border-t border-gray-100 pt-3">
             <button
               type="button"
               role="switch"
               aria-checked={includeProposed}
-              className="flex cursor-pointer items-center gap-3 text-left text-sm text-[#1a1a1a]"
+              className="flex cursor-pointer items-center gap-3 text-left text-sm text-gray-900"
               onClick={() => setIncludeProposed((value) => !value)}
             >
-              <span className={`relative h-5 w-9 shrink-0 rounded-full ${includeProposed ? 'bg-[#1a1a1a]' : 'bg-[#d9d9d4]'}`}>
+              <span className={`relative h-5 w-9 shrink-0 rounded-full ${includeProposed ? 'bg-gray-900' : 'bg-gray-300'}`}>
                 <span className={`absolute top-0.5 size-4 rounded-full bg-white ${includeProposed ? 'left-4' : 'left-0.5'}`} />
               </span>
               Incluir propuestos
@@ -220,20 +236,20 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
         </section>
 
         <section className={`${card} flex min-w-0 flex-col`}>
-          <div className="flex items-end gap-5 border-b border-[#e7e7e4] px-4">
+          <div className="flex items-end gap-5 overflow-x-auto border-b border-gray-200 px-4">
             {DOCS.map((doc) => (
               <button
                 key={doc}
                 type="button"
-                className={`cursor-pointer border-b-2 pb-2 pt-3 text-sm ${tab === doc ? 'border-[#1a1a1a] font-medium text-[#1a1a1a]' : 'border-transparent text-[#6f6f6d]'}`}
+                className={`shrink-0 cursor-pointer border-b-2 pb-2 pt-3 text-sm whitespace-nowrap ${tab === doc ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500'}`}
                 onClick={() => setTab(doc)}
               >
                 {DOC_LABEL[doc].tab}
               </button>
             ))}
-            <span className="mb-2 ml-auto text-xs text-[#8a8a88]">Vista previa de cambios</span>
+            <span className="mb-2 ml-auto hidden shrink-0 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
           </div>
-          <div className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-[#1a1a1a]">
+          <div className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-gray-900">
             {active.ok ? (
               active.lines.map((line, index) => (
                 <div
@@ -248,10 +264,10 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
               <p className="px-4 text-sm text-[#b42318]">Las marcas de premisa en este archivo están rotas. No se puede escribir.</p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f2f2f0] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
             <div>
-              {notice ? <p className="mb-1 text-xs text-[#3f3f3d]">{notice}</p> : null}
-              <p className="text-xs text-[#8a8a88]">Lo que está fuera de las marcas premisa:start y premisa:end no se toca.</p>
+              {notice ? <p className="mb-1 text-xs text-gray-700">{notice}</p> : null}
+              <p className="text-xs text-gray-400">Lo que está fuera de las marcas premisa:start y premisa:end no se toca.</p>
             </div>
             <button type="button" className={`${primaryButton} shrink-0`} disabled={writing || selectedDocs.length === 0 || blocked} onClick={() => void writeFiles()}>
               <FileText size={15} />
@@ -263,9 +279,9 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
 
       <section className={`${card} mt-4 p-4`}>
         <h2 className="font-semibold">Después de escribir</h2>
-        <p className="mt-1 text-sm text-[#6f6f6d]">Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:</p>
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[#1a1a1a] px-4 py-3 text-sm text-white">
-          <code className="font-mono">{SPEC_COMMAND}</code>
+        <p className="mt-1 text-sm text-gray-500">Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:</p>
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white">
+          <code className="min-w-0 font-mono break-all">{SPEC_COMMAND}</code>
           <button
             type="button"
             aria-label={copied ? 'Copiado' : 'Copiar comando'}
@@ -282,14 +298,14 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
 
 function Box({ checked }: { checked: boolean }) {
   return (
-    <span className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${checked ? 'border-[#1a1a1a] bg-[#1a1a1a] text-white' : 'border-[#c8c8c4] bg-white'}`}>
+    <span className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${checked ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white'}`}>
       {checked ? <Check size={12} strokeWidth={3} /> : null}
     </span>
   )
 }
 
 function DiffStat({ added, removed }: { added: number; removed: number }) {
-  if (added === 0 && removed === 0) return <span className="text-xs text-[#8a8a88]">al día</span>
+  if (added === 0 && removed === 0) return <span className="text-xs text-gray-400">al día</span>
   return (
     <span className="shrink-0 text-xs font-medium tabular-nums">
       {added > 0 ? <span className="text-[#1f7a3a]">+{added}</span> : null}
@@ -310,7 +326,7 @@ function writeLabel(count: number): string {
 
 function writeError(error: unknown): string {
   if (error instanceof ApiError && error.code === 'missing-context') {
-    return 'Este proyecto todavía no tiene .context.'
+    return 'Este proyecto todavía no tiene .context'
   }
   if (error instanceof ApiError && error.code === 'invalid-markers') {
     return 'Las marcas de premisa en un archivo están rotas. No se escribió nada.'

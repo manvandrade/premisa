@@ -1,10 +1,31 @@
-import { ArrowUpRight, Check, Copy, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, Search, SquareCheck, X } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
-import { Fragment, useState } from 'react'
+import { LayerStack } from '@/components/layer-stack'
+import { EntityDiagram } from '@/components/entity-diagram'
+import { ENTITY_WIDTH, layoutEntities } from '@/lib/entity-layout'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { EmptyNotice, MissingContextNotice } from '@/components/notices'
-import { attention, reviewRowActions, type AttentionRow } from '@/lib/attention'
-import { cardinalityLabel, missingContext, relativeTime } from '@/lib/format'
-import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
+import {
+  attention,
+  groupRows,
+  matchesQuery,
+  proposedSources,
+  reviewRowActions,
+  reviewTypeLabel,
+  reviewTypeOrder,
+  rowType,
+  type AttentionRow,
+} from '@/lib/attention'
+import { sameLineGroups } from '../../core/review-checks'
+import { nextPendingId, reviewKeyAction } from '@/lib/review-keys'
+import { AmberNotice, button44, checkboxClass, primary44, Segmented, SelectionStrip } from '@/components/controls'
+import { RowMenu } from '@/components/row-menu'
+import { cardinalityLabel, missingContext } from '@/lib/format'
+import type { BoardData, BoardItem, ExportDocName, ItemType, RejectedItem } from '@/lib/types'
+
+/** Previous/next in the review detail: compact with a mouse, 44 px on touch screens. */
+const navButton =
+  'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-900 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:size-11'
 
 const typeTitle: Record<ItemType, string> = {
   BR: 'Reglas de negocio',
@@ -32,43 +53,126 @@ const momentHint: Record<string, string> = {
   merge: 'Antes de cada merge',
 }
 
-const card = 'rounded-xl border border-[#e7e7e4] bg-white'
+const card = 'rounded-xl border border-gray-200 bg-white'
 const outlineButton =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e4e4e1] bg-white px-3 py-2 text-sm font-medium text-[#1a1a1a] hover:bg-stone-50'
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50'
 const exportButton =
-  'cursor-pointer rounded-lg border border-[#e4e4e1] bg-white px-2.5 py-1 text-sm text-[#1a1a1a] hover:bg-[#fafaf8]'
-const primaryButton = 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-sm font-medium text-white disabled:opacity-60'
+  'cursor-pointer rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-sm text-gray-900 hover:bg-gray-50'
+const primaryButton = 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60'
 
 export function ReviewScreen({
   data,
   selectedId,
   pendingId,
   confirmError,
+  reviewed,
   onSelect,
   onOpenItem,
   onConfirm,
   onDiscard,
+  onEdit,
 }: {
   data: BoardData
   selectedId: string | null
   pendingId: string | null
   confirmError: string | null
+  reviewed: number
   onSelect: (id: string) => void
   onOpenItem: (id: string) => void
-  onConfirm: (id: string) => void
-  onDiscard: (id: string) => void
+  onConfirm: (ids: string[]) => Promise<boolean>
+  onDiscard: (ids: string[]) => Promise<boolean>
+  onEdit: (id: string) => void
 }) {
   const rows = attention(data)
-  const [filter, setFilter] = useState<'all' | 'propuesto' | 'error'>('all')
-  const visible = rows.filter((row) => filter === 'all' || row.tone === filter)
-  const selected = visible.find((row) => row.id === selectedId) ?? visible[0] ?? null
-  const proposed = rows.filter((row) => row.tone === 'propuesto').length
-  const errors = rows.filter((row) => row.tone === 'error').length
+  const [tab, setTab] = useState<ItemType | 'all'>('all')
+  const [query, setQuery] = useState('')
+  const [checked, setChecked] = useState<Set<string>>(() => new Set())
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
+  const [kept, setKept] = useState<Set<string>>(() => new Set())
+  const visible = rows.filter((row) => (tab === 'all' || rowType(row) === tab) && matchesQuery(row, query))
+  const groups = groupRows(visible)
+  const ordered = groups.flatMap((group) => group.rows)
+  const orderedIds = ordered.map((row) => row.id)
+  const selected = ordered.find((row) => row.id === selectedId) ?? ordered[0] ?? null
+  const index = selected ? ordered.indexOf(selected) : -1
+  const proposedRows = rows.filter((row) => row.tone === 'propuesto')
+  const pendingIds = new Set(ordered.filter((row) => row.tone === 'propuesto').map((row) => row.id))
+  const errors = rows.length - proposedRows.length
+  const sources = proposedSources(rows)
+  const sameLine = sameLineGroups(data.items)
+  const busy = pendingId !== null
+  const checkedRows = rows.filter((row) => checked.has(row.id) && row.item)
+  const checkedProposed = checkedRows.filter((row) => row.tone === 'propuesto').map((row) => row.id)
+  const visibleSelectable = ordered.filter((row) => row.item)
+  const allChecked = visibleSelectable.length > 0 && visibleSelectable.every((row) => checked.has(row.id))
+  const listRef = useRef<HTMLDivElement>(null)
+
+  function afterAct(row: AttentionRow, pendingOnly: boolean): string | null {
+    if (pendingOnly) return nextPendingId(orderedIds, pendingIds, row.id)
+    return ordered[index + 1]?.id ?? ordered[index - 1]?.id ?? null
+  }
+
+  async function act(row: AttentionRow, action: 'confirm' | 'discard') {
+    if (!row.item || busy) return
+    if (action === 'confirm' && row.tone !== 'propuesto') return
+    const next = afterAct(row, action === 'confirm')
+    const ok = action === 'confirm' ? await onConfirm([row.id]) : await onDiscard([row.id])
+    if (ok && next) onSelect(next)
+  }
+
+  async function bulk(ids: string[], action: 'confirm' | 'discard') {
+    if (ids.length === 0 || busy) return
+    const ok = action === 'confirm' ? await onConfirm(ids) : await onDiscard(ids)
+    if (ok) setChecked((current) => new Set([...current].filter((id) => !ids.includes(id))))
+  }
+
+  function toggle(id: string) {
+    setChecked((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleGroup(key: string) {
+    setCollapsed((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const keys = useRef({ orderedIds, selected, act, toggle, onEdit })
+  keys.current = { orderedIds, selected, act, toggle, onEdit }
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const state = keys.current
+      const action = reviewKeyAction(event, state.orderedIds, state.selected?.id ?? null)
+      if (!action) return
+      event.preventDefault()
+      const current = state.selected
+      if (action.type === 'select') onSelect(action.id)
+      else if (!current) return
+      else if (action.type === 'confirm') void state.act(current, 'confirm')
+      else if (action.type === 'discard') void state.act(current, 'discard')
+      else if (action.type === 'edit' && current.item) state.onEdit(current.id)
+      else if (action.type === 'toggle' && current.item) state.toggle(current.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onSelect])
+
+  useEffect(() => {
+    if (!selected) return
+    listRef.current?.querySelector(`[data-row="${selected.id}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [selected?.id])
 
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-[28px] font-semibold tracking-tight">Revisión</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Revisión</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -76,59 +180,205 @@ export function ReviewScreen({
     )
   }
 
+  const tabs = [
+    { value: 'all' as const, label: 'Todos', count: rows.length },
+    ...reviewTypeOrder.map((type) => ({ value: type, label: reviewTypeLabel[type], count: rows.filter((row) => rowType(row) === type).length })),
+  ]
+
   return (
-    <div>
-      <h1 className="text-[28px] font-semibold tracking-tight">Revisión</h1>
-      <p className="mt-1 max-w-xl text-sm text-[#6f6f6d]">
-        Todo lo que llega del agente o de un archivo nuevo entra como propuesto. Solo lo que confirmes se exporta.
-      </p>
-      {confirmError ? <p className="mt-3 text-sm text-[#991b1b]">{confirmError}</p> : null}
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <div>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <FilterChip active={filter === 'all'} onClick={() => setFilter('all')}>{`Todos ${rows.length}`}</FilterChip>
-            <FilterChip active={filter === 'propuesto'} onClick={() => setFilter('propuesto')}>{`Propuestos ${proposed}`}</FilterChip>
-            <FilterChip active={filter === 'error'} onClick={() => setFilter('error')}>{`Con error ${errors}`}</FilterChip>
-          </div>
-          <ul className="space-y-2">
-            {visible.length === 0 ? (
-              <li>
-                <EmptyNotice>{rows.length === 0 ? 'No hay ítems por revisar.' : 'No hay ítems en este filtro.'}</EmptyNotice>
-              </li>
+    <div className="flex flex-col lg:h-[calc(100dvh-6.375rem)]">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Revisión</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            {proposedRows.length} {proposedRows.length === 1 ? 'propuesto' : 'propuestos'}
+            {sources.length === 1 ? (
+              <>
+                {' desde '}
+                <code className="font-mono text-[13px] text-gray-700">{sources[0]}</code>
+              </>
+            ) : sources.length > 1 ? (
+              ` desde ${sources.length} fuentes`
             ) : null}
-            {visible.map((row) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  className={`w-full cursor-pointer rounded-xl border bg-white px-3 py-3 text-left ${
-                    selected?.id === row.id ? 'border-[#1a1a1a]' : 'border-[#e7e7e4] hover:bg-[#fafaf8]'
-                  }`}
-                  onClick={() => onSelect(row.id)}
-                >
-                  <span className="flex items-center gap-2">
-                    <IdPill id={row.id} />
-                    <span className="min-w-0 flex-1 font-semibold text-[#1a1a1a]">{row.title}</span>
-                    <StatusTag tone={row.tone} />
-                  </span>
-                  <span className="mt-1.5 block text-xs leading-4 text-[#8a8a88]">{row.meta}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {rows.length > 0 ? <p className="mt-3 text-xs text-[#8a8a88]">Detectados en .context/items/{detectedWhen(rows)}</p> : null}
+            {` · ${reviewed} ${reviewed === 1 ? 'revisado' : 'revisados'}`}
+            {errors > 0 ? ` · ${errors} con error` : ''}. Solo lo que confirmes se exporta.
+          </p>
         </div>
+        {proposedRows.length > 0 ? (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={button44}
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(`¿Descartar los ${proposedRows.length} ítems propuestos? Podrás deshacerlo durante unos segundos.`)) {
+                  void bulk(proposedRows.map((row) => row.id), 'discard')
+                }
+              }}
+            >
+              Descartar todo
+            </button>
+            <button type="button" className={primary44} disabled={busy} onClick={() => void bulk(proposedRows.map((row) => row.id), 'confirm')}>
+              <Check size={16} />
+              {pendingId === '*' ? 'Guardando…' : `Confirmar ${proposedRows.length}`}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {confirmError ? (
+        <p role="alert" className="mt-3 text-sm text-[#991b1b]">
+          {confirmError}
+        </p>
+      ) : null}
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <Segmented label="Filtrar por tipo" value={tab} options={tabs} onChange={setTab} />
+        <label className="flex h-11 w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm focus-within:border-gray-900 sm:w-80">
+          <Search size={16} className="text-gray-400" aria-hidden />
+          <span className="sr-only">Filtrar por texto o ID</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Filtrar por texto o ID"
+            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-gray-400"
+          />
+        </label>
+      </div>
+
+      <div className="mt-4 grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+        <section className={`${card} flex min-h-0 flex-col overflow-hidden max-lg:max-h-[70vh]`} aria-label="Ítems por revisar">
+          <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-gray-100 bg-gray-50 px-4 py-2">
+            <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                className={checkboxClass}
+                checked={allChecked}
+                ref={(element) => {
+                  if (element) element.indeterminate = !allChecked && checkedRows.length > 0
+                }}
+                disabled={visibleSelectable.length === 0}
+                onChange={() => setChecked(allChecked ? new Set() : new Set(visibleSelectable.map((row) => row.id)))}
+              />
+              <span aria-live="polite">
+                {checkedRows.length > 0 ? `${checkedRows.length} ${checkedRows.length === 1 ? 'seleccionado' : 'seleccionados'}` : 'Seleccionar todo'}
+              </span>
+            </label>
+            {checkedRows.length > 0 ? (
+              <div className="flex gap-2">
+                <button type="button" className={button44} disabled={busy} onClick={() => void bulk(checkedRows.map((row) => row.id), 'discard')}>
+                  Descartar
+                </button>
+                {checkedProposed.length > 0 ? (
+                  <button type="button" className={primary44} disabled={busy} onClick={() => void bulk(checkedProposed, 'confirm')}>
+                    Confirmar {checkedProposed.length}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+            {ordered.length === 0 ? (
+              <div className="p-4">
+                <EmptyNotice>{rows.length === 0 ? 'No hay ítems por revisar.' : 'Ningún ítem coincide con este filtro.'}</EmptyNotice>
+              </div>
+            ) : null}
+            {groups.map((group) => {
+              const key = group.type ?? 'otros'
+              const isCollapsed = collapsed.has(key)
+              const groupProposed = group.rows.filter((row) => row.tone === 'propuesto').map((row) => row.id)
+              const groupLabel = group.type ? reviewTypeLabel[group.type] : 'Otros'
+              return (
+                <div key={key} role="group" aria-label={groupLabel}>
+                  <div className="sticky top-0 z-10 flex min-h-11 items-center justify-between gap-2 border-b border-gray-100 bg-white px-4 text-sm">
+                    <button type="button" className="flex h-11 cursor-pointer items-center gap-2 font-medium" onClick={() => toggleGroup(key)} aria-expanded={!isCollapsed}>
+                      <ChevronDown size={16} className={`text-gray-500 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} aria-hidden />
+                      {groupLabel}
+                      <span className="font-normal text-gray-400">{group.rows.length}</span>
+                    </button>
+                    {groupProposed.length > 0 ? (
+                      <button
+                        type="button"
+                        className="h-11 cursor-pointer px-1 font-medium underline underline-offset-2 disabled:opacity-50"
+                        disabled={busy}
+                        onClick={() => void bulk(groupProposed, 'confirm')}
+                      >
+                        Confirmar {groupProposed.length}
+                      </button>
+                    ) : null}
+                  </div>
+                  {isCollapsed ? null : (
+                    <ul>
+                      {group.rows.map((row) => (
+                        <li
+                          key={row.id}
+                          data-row={row.id}
+                          className={`flex min-h-11 items-center gap-3 border-b border-gray-100 px-4 text-sm ${
+                            selected?.id === row.id ? 'bg-gray-100' : 'hover:bg-gray-50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            className={checkboxClass}
+                            aria-label={`Seleccionar ${row.id}`}
+                            checked={checked.has(row.id)}
+                            disabled={!row.item}
+                            onChange={() => toggle(row.id)}
+                          />
+                          <button
+                            type="button"
+                            aria-current={selected?.id === row.id ? 'true' : undefined}
+                            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+                            onClick={() => {
+                              onSelect(row.id)
+                              // List and detail are stacked below lg: bring the detail into view.
+                              if (window.matchMedia('(max-width: 1023.98px)').matches) {
+                                requestAnimationFrame(() => document.getElementById('review-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+                              }
+                            }}
+                          >
+                            <IdPill id={row.id} />
+                            <span className="min-w-0 flex-1 truncate text-gray-900">{row.title}</span>
+                            {row.tone === 'error' ? (
+                              <span className="shrink-0 text-xs font-medium text-[#b42318]">error :{row.line}</span>
+                            ) : (
+                              <span className="shrink-0 font-mono text-xs text-gray-400 tabular-nums">:{row.line}</span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <p className="border-t border-gray-100 px-4 py-3 text-xs text-gray-400 pointer-coarse:hidden">
+            Atajos: J/K moverse · C confirmar y seguir · X descartar · E editar · Espacio seleccionar
+          </p>
+        </section>
+
         {selected ? (
           <ReviewDetail
             data={data}
             row={selected}
+            position={index + 1}
+            total={ordered.length}
+            siblings={(sameLine[selected.id] ?? []).filter((id) => !kept.has(pairKey(selected.id, id)))}
             pendingId={pendingId}
+            onPrevious={index > 0 ? () => onSelect(ordered[index - 1]!.id) : undefined}
+            onNext={ordered[index + 1] ? () => onSelect(ordered[index + 1]!.id) : undefined}
+            onEdit={() => onEdit(selected.id)}
             onOpenItem={onOpenItem}
-            onConfirm={onConfirm}
-            onDiscard={onDiscard}
+            onConfirm={() => void act(selected, 'confirm')}
+            onDiscard={() => void act(selected, 'discard')}
+            onKeepApart={(ids) => setKept((current) => new Set([...current, ...ids.map((id) => pairKey(selected.id, id))]))}
+            onMerge={(ids) => void bulk(ids, 'discard')}
           />
         ) : (
-          <p className={`${card} p-6 text-sm text-[#6f6f6d]`}>
-            {rows.length === 0 ? 'No hay ítems por revisar. Los propuestos y los archivos con error aparecen acá.' : 'No hay ítems en este filtro.'}
+          <p className={`${card} p-6 text-sm text-gray-500`}>
+            {rows.length === 0 ? 'No hay ítems por revisar. Los propuestos y los archivos con error aparecen acá.' : 'Ningún ítem coincide con este filtro.'}
           </p>
         )}
       </div>
@@ -136,24 +386,47 @@ export function ReviewScreen({
   )
 }
 
+function pairKey(left: string, right: string): string {
+  return [left, right].sort().join('|')
+}
+
+const kindLabel: Record<string, string> = { capa: 'Capa', patron: 'Patrón' }
+
 function ReviewDetail({
   data,
   row,
+  position,
+  total,
+  siblings,
   pendingId,
+  onPrevious,
+  onNext,
+  onEdit,
   onOpenItem,
   onConfirm,
   onDiscard,
+  onKeepApart,
+  onMerge,
 }: {
   data: BoardData
   row: AttentionRow
+  position: number
+  total: number
+  siblings: string[]
   pendingId: string | null
+  onPrevious?: () => void
+  onNext?: () => void
+  onEdit: () => void
   onOpenItem: (id: string) => void
-  onConfirm: (id: string) => void
-  onDiscard: (id: string) => void
+  onConfirm: () => void
+  onDiscard: () => void
+  onKeepApart: (ids: string[]) => void
+  onMerge: (ids: string[]) => void
 }) {
   const item = row.item
   const actions = reviewRowActions(row)
-  const busy = pendingId === row.id
+  const busy = pendingId !== null
+  const confirming = pendingId === row.id
   const refs = item ? referenceIds(item) : []
   const missing = item ? missingRefs(data, item) : []
   const referenceLabel =
@@ -163,36 +436,48 @@ function ReviewDetail({
         ? `Referencias a ${joinSpanish(refs)} existen`
         : `Falta ${joinSpanish(missing)}`
   return (
-    <article className={`${card} min-w-0 p-5`}>
+    <article id="review-detail" className={`${card} @container min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5`} aria-label={`Detalle de ${row.id}`}>
       <header>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-sm text-[#6f6f6d]">
+        {/* Same layout for every item: meta and navigation on one row, title below, actions after. */}
+        <div className="flex items-center gap-3">
+          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
             <IdPill id={row.id} />
-            {row.kind}
+            <span className="truncate">{row.kind}</span>
             <StatusTag tone={row.tone} />
           </p>
-          {item ? (
-            <div className="flex gap-2">
-              {actions.discard ? (
-                <button type="button" className={outlineButton} disabled={busy} onClick={() => onDiscard(item.id)}>
-                  Descartar
-                </button>
-              ) : null}
-              {actions.edit ? (
-                <button type="button" className={outlineButton} onClick={() => onOpenItem(item.id)}>
-                  Editar
-                </button>
-              ) : null}
-              {actions.confirm ? (
-                <button type="button" className={primaryButton} disabled={busy} onClick={() => onConfirm(item.id)}>
-                  <Check size={15} />
-                  {busy ? 'Confirmando…' : 'Confirmar'}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="mr-1 font-mono text-xs whitespace-nowrap text-gray-500 tabular-nums" aria-live="polite">
+              {position} de {total}
+            </span>
+            <button type="button" className={navButton} aria-label="Ítem anterior (K)" disabled={!onPrevious} onClick={onPrevious}>
+              <ArrowUp size={16} />
+            </button>
+            <button type="button" className={navButton} aria-label="Ítem siguiente (J)" disabled={!onNext} onClick={onNext}>
+              <ArrowDown size={16} />
+            </button>
+          </div>
         </div>
-        <h2 className="mt-3 text-[28px] font-semibold tracking-tight text-[#1a1a1a]">{row.title}</h2>
+        <h2 className="mt-3 text-lg leading-snug font-semibold tracking-tight break-words text-gray-900 @xl:text-xl">{row.title}</h2>
+        {item ? (
+          <div className="mt-4 grid grid-cols-2 gap-2 @md:flex @md:flex-wrap @md:justify-end">
+            {actions.discard ? (
+              <button type="button" className={button44} disabled={busy} onClick={onDiscard}>
+                Descartar
+              </button>
+            ) : null}
+            {actions.edit ? (
+              <button type="button" className={button44} onClick={onEdit}>
+                Editar
+              </button>
+            ) : null}
+            {actions.confirm ? (
+              <button type="button" className={`${primary44} col-span-2 -order-1 justify-center @md:order-none`} disabled={busy} onClick={onConfirm}>
+                <Check size={16} />
+                {confirming ? 'Confirmando…' : 'Confirmar y seguir'}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </header>
 
       {row.tone === 'error' ? (
@@ -201,7 +486,7 @@ function ReviewDetail({
         </p>
       ) : item ? (
         <>
-          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-[#f6f6f4] px-3 py-2.5 text-sm text-[#3f7a32]">
+          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-gray-100 px-3 py-2.5 text-sm text-gray-700">
             <li className="inline-flex items-center gap-1.5"><Check size={14} /> Formato válido</li>
             <li className="inline-flex items-center gap-1.5">
               {duplicateTitle(data, item) ? <X size={14} className="text-[#b42318]" /> : <Check size={14} />}
@@ -212,24 +497,81 @@ function ReviewDetail({
               {referenceLabel}
             </li>
           </ul>
+
+          {item.reviewNote ? (
+            <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
+              <p className="font-medium text-gray-900">Volvió a revisión</p>
+              <p className="mt-0.5 whitespace-pre-line text-gray-600">{item.reviewNote}</p>
+            </div>
+          ) : null}
+
+          {siblings.length > 0 ? (
+            <div className="mt-4">
+              <AmberNotice
+                icon={<CircleAlert size={18} />}
+                actions={
+                  <>
+                    <button type="button" className={button44} onClick={() => onKeepApart(siblings)}>
+                      Mantener separadas
+                    </button>
+                    <button
+                      type="button"
+                      className={button44}
+                      disabled={busy}
+                      title={`Se queda ${row.id} y se descarta ${joinSpanish(siblings)}`}
+                      onClick={() => onMerge(siblings)}
+                    >
+                      Unir
+                    </button>
+                  </>
+                }
+              >
+                <span className="font-semibold">{joinSpanish([row.id, ...siblings])} salen de la misma línea.</span> ¿Son una sola regla?
+              </AmberNotice>
+            </div>
+          ) : null}
+
+          <div className="mt-5 text-sm">
+            <Detail label="Capa" value={item.layer} />
+            <Detail label="Clase" value={item.kind ? kindLabel[item.kind] : undefined} />
+            {item.stance ? (
+              <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
+                <span className="w-24 shrink-0 text-gray-400">Postura</span>
+                {item.stance === 'evitar' ? (
+                  <span className="inline-flex items-center gap-1.5 text-[#9f1239]"><X size={14} /> Evitar</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5"><Check size={14} /> Usar</span>
+                )}
+              </div>
+            ) : null}
+            <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order !== undefined ? ` · ${item.order}` : ''}` : undefined} />
+            <Detail label="Comando" value={item.command} />
+            <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
+              <span className="w-24 shrink-0 text-gray-400">Archivo</span>
+              <button type="button" className="cursor-pointer font-mono text-[13px] text-gray-700 underline-offset-2 hover:underline" onClick={() => onOpenItem(item.id)}>
+                .context/items/{item.id}.md
+              </button>
+            </div>
+          </div>
+
           {item.fields ? <FieldTable item={item} /> : null}
-          {item.when ? (
+          {item.when && item.then ? (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-[#e7e7e4] p-3">
-                <p className="text-xs text-[#8a8a88]">Si</p>
+              <div className="rounded-lg border border-gray-200 p-3">
+                <p className="text-xs text-gray-400">Si</p>
                 <p className="mt-1 font-medium">{item.when}</p>
               </div>
-              <div className="rounded-lg border border-[#e7e7e4] p-3">
-                <p className="text-xs text-[#8a8a88]">Entonces</p>
+              <div className="rounded-lg border border-gray-200 p-3">
+                <p className="text-xs text-gray-400">Entonces</p>
                 <p className="mt-1 font-medium">{item.then}</p>
               </div>
             </div>
           ) : null}
           {item.relations && item.relations.length > 0 ? (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-[#8a8a88]">Relaciones</span>
+              <span className="text-gray-400">Relaciones</span>
               {item.relations.map((relation) => (
-                <span key={relation.target} className="rounded-lg border border-[#e4e4e1] px-2.5 py-1 text-[#1a1a1a]">
+                <span key={relation.target} className="rounded-lg border border-gray-200 px-2.5 py-1 text-gray-900">
                   {titleOf(data, relation.target)} {cardinalityLabel(relation.cardinality)} {item.title}
                 </span>
               ))}
@@ -242,7 +584,32 @@ function ReviewDetail({
   )
 }
 
-export function TypeScreen({ data, type, onOpenItem }: { data: BoardData; type: ItemType; onOpenItem: (id: string) => void }) {
+type RowActions = {
+  busy: boolean
+  onOpenItem: (id: string) => void
+  onEdit: (id: string) => void
+  onReview: (id: string) => void
+  onSendBack: (ids: string[]) => Promise<boolean>
+}
+
+export function TypeScreen({
+  data,
+  type,
+  pendingId,
+  onOpenItem,
+  onEdit,
+  onReview,
+  onSendBack,
+}: {
+  data: BoardData
+  type: ItemType
+  pendingId: string | null
+  onOpenItem: (id: string) => void
+  onEdit: (id: string) => void
+  onReview: (id: string) => void
+  onSendBack: (ids: string[]) => Promise<boolean>
+}) {
+  const actions: RowActions = { busy: pendingId !== null, onOpenItem, onEdit, onReview, onSendBack }
   const items = data.items.filter((item) => item.type === type)
   const rejected = (data.rejected ?? []).filter((item) => item.type === type)
   const confirmed = items.filter((item) => item.status === 'confirmado').length
@@ -251,7 +618,7 @@ export function TypeScreen({ data, type, onOpenItem }: { data: BoardData; type: 
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-[28px] font-semibold tracking-tight">{typeTitle[type]}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{typeTitle[type]}</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -262,24 +629,26 @@ export function TypeScreen({ data, type, onOpenItem }: { data: BoardData; type: 
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">{typeTitle[type]}</h1>
-          {total > 0 ? <p className="mt-1 text-sm text-[#6f6f6d]">{typeIntro(type, total, confirmed, proposed, rejected.length)}</p> : null}
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{typeTitle[type]}</h1>
+          {total > 0 ? <p className="mt-1 text-sm text-gray-500">{typeIntro(type, total, confirmed, proposed, rejected.length)}</p> : null}
         </div>
       </div>
       <div className="mt-5 space-y-4">
         {type === 'BR' && items.length === 0 ? <EmptyPanel>Todavía no hay reglas de negocio.</EmptyPanel> : null}
-        {type === 'BR' && items.length > 0 ? <BusinessView items={items} onOpenItem={onOpenItem} /> : null}
-        {type === 'AR' ? <ArchitectureView data={data} items={items} onOpenItem={onOpenItem} /> : null}
+        {type === 'BR' && items.length > 0 ? <BusinessView items={items} actions={actions} /> : null}
+        {type === 'AR' ? <ArchitectureView data={data} items={items} actions={actions} /> : null}
         {type === 'DT' && items.length === 0 ? <EmptyPanel>Todavía no hay estructuras de datos.</EmptyPanel> : null}
-        {type === 'DT' && items.length > 0 ? <EntityView items={items} onOpenItem={onOpenItem} /> : null}
+        {type === 'DT' && items.length > 0 ? <EntityView items={items} actions={actions} /> : null}
         {type === 'HR' && total === 0 ? <EmptyPanel>Todavía no hay reglas de calidad.</EmptyPanel> : null}
-        {type === 'HR' && total > 0 ? <QualityView items={items} rejected={rejected} onOpenItem={onOpenItem} /> : null}
+        {type === 'HR' && total > 0 ? <QualityView items={items} rejected={rejected} actions={actions} /> : null}
       </div>
     </div>
   )
 }
 
-function BusinessView({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
+function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActions }) {
+  const { onOpenItem } = actions
+  const selection = useRowSelection(items)
   const [filter, setFilter] = useState<'all' | 'confirmado' | 'propuesto'>('all')
   const rows = items
     .filter((item) => filter === 'all' || item.status === filter)
@@ -290,37 +659,47 @@ function BusinessView({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (
       <section className={`${card} p-4`}>
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold">Tabla de decisión</h2>
-          <div className="flex gap-2">
-            <FilterChip active={filter === 'all'} onClick={() => setFilter('all')}>{`Todas ${items.length}`}</FilterChip>
-            <FilterChip active={filter === 'confirmado'} onClick={() => setFilter('confirmado')}>{`Confirmadas ${items.filter((item) => item.status === 'confirmado').length}`}</FilterChip>
-            <FilterChip active={filter === 'propuesto'} onClick={() => setFilter('propuesto')}>{`Propuestas ${items.filter((item) => item.status === 'propuesto').length}`}</FilterChip>
-          </div>
+          <Segmented
+            label="Filtrar reglas por estado"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: 'Todas', count: items.length },
+              { value: 'confirmado', label: 'Confirmadas', count: items.filter((item) => item.status === 'confirmado').length },
+              { value: 'propuesto', label: 'Propuestas', count: items.filter((item) => item.status === 'propuesto').length },
+            ]}
+          />
         </header>
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs text-[#8a8a88]">
+        <SendBackStrip selection={selection} items={items} noun={['regla seleccionada', 'reglas seleccionadas']} actions={actions} />
+        <table className="stack-table w-full text-left text-sm">
+          <thead className="text-xs text-gray-400">
             <tr>
+              <th className="w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={rows.map((item) => item.id)} label="Seleccionar todas las reglas" /></th>
               <th className="pb-2 font-medium">ID</th>
               <th className="pb-2 font-medium">Si</th>
               <th className="pb-2 font-medium">Entonces</th>
               <th className="pb-2 font-medium">Flujo</th>
               <th className="pb-2 font-medium">Estado</th>
+              <th className="w-12 pb-2"><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="border-t border-[#f2f2f0] py-3 text-[#6f6f6d]">
+                <td colSpan={7} className="border-t border-gray-100 py-3 text-gray-500">
                   Ninguna regla coincide con este filtro.
                 </td>
               </tr>
             ) : null}
             {rows.map((item) => (
-              <tr key={item.id} className="cursor-pointer border-t border-[#f2f2f0]" onClick={() => onOpenItem(item.id)}>
+              <tr key={item.id} className={`cursor-pointer border-t border-gray-100 ${selection.has(item.id) ? 'bg-gray-100' : ''}`} onClick={() => onOpenItem(item.id)}>
+                <td data-cell="select" className="py-1"><RowCheckbox selection={selection} id={item.id} /></td>
                 <td className="py-3 pr-3"><IdPill id={item.id} /></td>
-                <td className="py-3 pr-3">{item.when}</td>
-                <td className="py-3 pr-3">{item.then}</td>
-                <td className="py-3 pr-3 text-[#6f6f6d]">{item.flow ? `${item.flow} · ${item.order ?? ''}` : '—'}</td>
-                <td className="py-3"><ItemStatus item={item} /></td>
+                <td data-label="Si" className="py-3 pr-3">{item.when}</td>
+                <td data-label="Entonces" className="py-3 pr-3">{item.then}</td>
+                <td data-label="Flujo" className="py-3 pr-3 text-xs whitespace-nowrap text-gray-500">{item.flow ? `${item.flow} · paso ${item.order ?? '?'}` : 'Sin flujo'}</td>
+                <td data-label="Estado" className="py-3"><ItemStatus item={item} /></td>
+                <td data-cell="menu" className="py-1 text-right"><ItemRowMenu item={item} actions={actions} /></td>
               </tr>
             ))}
           </tbody>
@@ -333,77 +712,73 @@ function BusinessView({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (
   )
 }
 
-function ArchitectureView({ data, items, onOpenItem }: { data: BoardData; items: BoardItem[]; onOpenItem: (id: string) => void }) {
+function ArchitectureView({ data, items, actions }: { data: BoardData; items: BoardItem[]; actions: RowActions }) {
+  const { onOpenItem } = actions
   const patterns = items.filter((item) => item.kind === 'patron' || item.stance)
+  const selection = useRowSelection(patterns)
   return (
     <>
       <section className={`${card} p-4`}>
-        <h2 className="font-semibold">
+        <h2 className="font-semibold break-words">
           Capas{' '}
-          <span className="font-normal text-[#8a8a88]">
+          <span className="font-normal text-gray-400">
             {data.layers.length === 0 ? 'sin capas en la configuración' : `layers: [${data.layers.join(', ')}]`}
           </span>
         </h2>
-        {data.layers.length === 0 ? <p className="mt-4 text-sm text-[#6f6f6d]">Todavía no hay capas. Se declaran en Ajustes.</p> : null}
+        {data.layers.length === 0 ? <p className="mt-4 text-sm text-gray-500">Todavía no hay capas. Se declaran en Ajustes.</p> : null}
         {data.layers.length > 0 ? (
-          <ol className="mt-4 space-y-3">
-            {data.layers.map((layer, index) => {
-              const layerItems = items.filter((item) => item.layer === layer)
-              return (
-                <li key={layer}>
-                  {index > 0 ? <p className="pb-3 text-center text-[#b0b0ae]">↓</p> : null}
-                  <div className="rounded-xl border border-[#e7e7e4] p-4">
-                    <p className="text-xs text-[#8a8a88]">Capa {index + 1}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-3">
-                      <p className="text-lg font-semibold">{layer}</p>
-                      {layerItems.length === 0 ? <span className="text-sm text-[#8a8a88]">Sin ítems en esta capa.</span> : null}
-                      {layerItems.map((item) => (
-                        <button key={item.id} type="button" className="cursor-pointer rounded-lg border border-[#e4e4e1] px-3 py-2 text-left text-sm" onClick={() => onOpenItem(item.id)}>
-                          <IdPill id={item.id} /> <span className="ml-2">{item.title}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
+          <div className="mt-4">
+            <LayerStack layers={data.layers} items={items} showUnlayered={false} onOpenItem={onOpenItem} />
+          </div>
         ) : null}
       </section>
       <section className={`${card} p-4`}>
         <h2 className="mb-3 font-semibold">Patrones</h2>
-        {patterns.length === 0 ? <p className="text-sm text-[#6f6f6d]">Todavía no hay patrones.</p> : null}
+        {patterns.length === 0 ? <p className="text-sm text-gray-500">Todavía no hay patrones.</p> : null}
         {patterns.length > 0 ? (
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs text-[#8a8a88]">
+        <>
+        <SendBackStrip selection={selection} items={patterns} noun={['patrón seleccionado', 'patrones seleccionados']} actions={actions} />
+        <table className="stack-table w-full text-left text-sm">
+          <thead className="text-xs text-gray-400">
             <tr>
+              <th className="w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={patterns.map((item) => item.id)} label="Seleccionar todos los patrones" /></th>
               <th className="pb-2 font-medium">ID</th>
               <th className="pb-2 font-medium">Postura</th>
               <th className="pb-2 font-medium">Patrón</th>
               <th className="pb-2 font-medium">Por qué</th>
               <th className="pb-2 font-medium">Estado</th>
+              <th className="w-12 pb-2"><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
             {patterns.map((item) => (
-              <tr key={item.id} className="cursor-pointer border-t border-[#f2f2f0]" onClick={() => onOpenItem(item.id)}>
+              <tr key={item.id} className={`cursor-pointer border-t border-gray-100 ${selection.has(item.id) ? 'bg-gray-100' : ''}`} onClick={() => onOpenItem(item.id)}>
+                <td data-cell="select" className="py-1"><RowCheckbox selection={selection} id={item.id} /></td>
                 <td className="py-3"><IdPill id={item.id} /></td>
-                <td className="py-3">{item.stance === 'evitar' ? <span className="text-[#9f1239]">Evitar</span> : <span className="text-[#3f6212]">Usar</span>}</td>
-                <td className="py-3">{item.title}</td>
-                <td className="py-3 text-[#6f6f6d]">{item.body || '—'}</td>
-                <td className="py-3"><ItemStatus item={item} /></td>
+                <td data-label="Postura" className="py-3">
+                  {item.stance === 'evitar' ? (
+                    <span className="inline-flex items-center gap-1.5 text-[#9f1239]"><X size={14} /> Evitar</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5"><Check size={14} /> Usar</span>
+                  )}
+                </td>
+                <td data-label="Patrón" className="py-3 font-medium">{item.title}</td>
+                <td data-label="Por qué" className="py-3 text-gray-500">{item.body || '—'}</td>
+                <td data-label="Estado" className="py-3"><ItemStatus item={item} /></td>
+                <td data-cell="menu" className="py-1 text-right"><ItemRowMenu item={item} actions={actions} /></td>
               </tr>
             ))}
           </tbody>
         </table>
+        </>
         ) : null}
       </section>
     </>
   )
 }
 
-function EntityView({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
-  const nodes = entityNodes(items)
+function EntityView({ items, actions }: { items: BoardItem[]; actions: RowActions }) {
+  const { onOpenItem } = actions
   const [selectedId, setSelectedId] = useState(
     items.find((item) => item.status === 'confirmado' && item.fields?.some((field) => field.rule))?.id ?? items[0]?.id ?? '',
   )
@@ -412,9 +787,9 @@ function EntityView({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id
     <>
       <section className={`${card} p-4`}>
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-[#1a1a1a]">Entidades y relaciones</h2>
+          <h2 className="font-semibold text-gray-900">Entidades y relaciones</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-[#8a8a88]">Exportar</span>
+            <span className="text-sm text-gray-400">Exportar</span>
             <button type="button" className={exportButton} onClick={() => downloadText('entidades.svg', entitySvg(items), 'image/svg+xml')}>
               SVG
             </button>
@@ -426,59 +801,43 @@ function EntityView({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id
             </button>
           </div>
         </header>
-        <div className="flex items-stretch gap-3">
-          {nodes.map((node) => {
-            const proposed = node.item.status === 'propuesto'
-            return (
-              <Fragment key={node.item.id}>
-                {node.link ? <span className="self-center text-sm text-[#8a8a88]">{node.link}</span> : null}
-                <button
-                  type="button"
-                  className={`min-w-0 flex-1 cursor-pointer rounded-xl border p-3 text-left ${
-                    proposed ? 'border-dashed border-[#d4a04a] bg-[#fff8e8]' : 'border-[#e4e4e1] bg-white'
-                  }`}
-                  onClick={() => setSelectedId(node.item.id)}
-                >
-                  <span className="flex items-center gap-2">
-                    <IdPill id={node.item.id} />
-                    <span className="font-semibold text-[#1a1a1a]">{node.item.title}</span>
-                    {proposed ? <span className="ml-auto"><StatusTag tone="propuesto" /></span> : null}
-                  </span>
-                  <ul className="mt-3 space-y-1.5 text-sm">
-                    {(node.item.fields ?? []).map((field) => (
-                      <li key={field.name} className="flex justify-between gap-3">
-                        <span className="text-[#1a1a1a]">{field.name}</span>
-                        <span className="text-[#8a8a88]">{field.type}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </button>
-              </Fragment>
-            )
-          })}
-        </div>
+        <EntityDiagram items={items} selectedId={selected?.id ?? ''} onSelect={setSelectedId} />
       </section>
       {selected ? (
         <section className={`${card} p-4`}>
-          <header className="mb-3 flex items-center justify-between gap-3">
-            <p className="flex items-center gap-2">
+          <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="flex min-w-0 items-center gap-2">
               <IdPill id={selected.id} />
               <span className="font-semibold">{selected.title}</span>
               <ItemStatus item={selected} />
             </p>
-            <button type="button" className="cursor-pointer text-sm font-medium underline-offset-2 hover:underline" onClick={() => onOpenItem(selected.id)}>
-              Abrir ficha
-            </button>
+            <span className="flex flex-wrap items-center gap-3">
+              <button type="button" className="h-11 cursor-pointer px-1 text-sm font-medium underline underline-offset-2" onClick={() => onOpenItem(selected.id)}>
+                Abrir ficha
+              </button>
+              {selected.status === 'confirmado' ? (
+                <button type="button" className={button44} disabled={actions.busy} onClick={() => void actions.onSendBack([selected.id])}>
+                  <SquareCheck size={16} />
+                  Volver a revisión
+                </button>
+              ) : (
+                <button type="button" className={button44} onClick={() => actions.onReview(selected.id)}>
+                  Revisar
+                </button>
+              )}
+            </span>
           </header>
           <FieldTable item={selected} />
-          <p className="mt-3 text-xs text-[#8a8a88]">Fuente: .context/{selected.source.replace('#L', ':')}</p>
+          <p className="mt-3 text-xs text-gray-400">Fuente: .context/{selected.source.replace('#L', ':')}</p>
         </section>
       ) : null}
     </>
   )
 }
 
-function QualityView({ items, rejected, onOpenItem }: { items: BoardItem[]; rejected: RejectedItem[]; onOpenItem: (id: string) => void }) {
+function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejected: RejectedItem[]; actions: RowActions }) {
+  const { onOpenItem } = actions
+  const selection = useRowSelection(items)
   const moments = ['commit', 'tarea', 'merge']
   return (
     <>
@@ -490,9 +849,9 @@ function QualityView({ items, rejected, onOpenItem }: { items: BoardItem[]; reje
       ))}
       <section className={`${card} p-4`}>
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-[#1a1a1a]">Pipeline</h2>
+          <h2 className="font-semibold text-gray-900">Pipeline</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-[#8a8a88]">Exportar</span>
+            <span className="text-sm text-gray-400">Exportar</span>
             <button type="button" className={exportButton} onClick={() => downloadText('pipeline.svg', pipelineSvg(items), 'image/svg+xml')}>
               SVG
             </button>
@@ -504,27 +863,27 @@ function QualityView({ items, rejected, onOpenItem }: { items: BoardItem[]; reje
             </button>
           </div>
         </header>
-        <div className="flex items-stretch gap-3">
+        <div className="flex flex-col gap-3 md:flex-row md:items-stretch">
           {moments.map((moment, index) => (
             <Fragment key={moment}>
-              {index > 0 ? <span className="self-center text-lg text-[#b0b0ae]">→</span> : null}
-              <div className="min-w-0 flex-1 rounded-xl bg-[#f4f4f2] p-3">
-                <p className="font-semibold text-[#1a1a1a]">{momentTitle[moment]}</p>
-                <p className="mt-0.5 text-xs text-[#8a8a88]">{momentHint[moment]}</p>
+              {index > 0 ? <span className="rotate-90 self-center text-lg text-gray-400 md:rotate-0" aria-hidden="true">→</span> : null}
+              <div className="min-w-0 flex-1 rounded-xl bg-gray-100 p-3">
+                <p className="font-semibold text-gray-900">{momentTitle[moment]}</p>
+                <p className="mt-0.5 text-xs text-gray-400">{momentHint[moment]}</p>
                 <ul className="mt-3 space-y-2">
-                  {items.some((item) => item.when === moment) ? null : <li className="text-sm text-[#8a8a88]">Sin reglas en este momento.</li>}
+                  {items.some((item) => item.when === moment) ? null : <li className="text-sm text-gray-400">Sin reglas en este momento.</li>}
                   {items
                     .filter((item) => item.when === moment)
                     .map((item) => (
                       <li key={item.id}>
                         <button
                           type="button"
-                          className="w-full cursor-pointer overflow-hidden rounded-lg border border-[#e6e6e3] bg-white text-left"
+                          className="w-full cursor-pointer overflow-hidden rounded-lg border border-gray-200 bg-white text-left"
                           onClick={() => onOpenItem(item.id)}
                         >
-                          <span className="block bg-[#f3f3f1] px-3 py-1.5 text-xs text-[#6f6f6d]">{item.id}</span>
-                          <span className="block px-3 pt-2 text-sm font-semibold text-[#1a1a1a]">{item.title}</span>
-                          <span className="block px-3 pt-1 pb-2.5 font-mono text-xs text-[#8a8a88]">{item.command}</span>
+                          <span className="block bg-gray-100 px-3 py-1.5 text-xs text-gray-500">{item.id}</span>
+                          <span className="block px-3 pt-2 text-sm font-semibold text-gray-900">{item.title}</span>
+                          <span className="block px-3 pt-1 pb-2.5 font-mono text-xs text-gray-400">{item.command}</span>
                         </button>
                       </li>
                     ))}
@@ -536,40 +895,47 @@ function QualityView({ items, rejected, onOpenItem }: { items: BoardItem[]; reje
       </section>
       <section className={`${card} p-4`}>
         <h2 className="mb-3 font-semibold">Comandos</h2>
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs text-[#8a8a88]">
+        <SendBackStrip selection={selection} items={items} noun={['regla seleccionada', 'reglas seleccionadas']} actions={actions} />
+        <table className="stack-table w-full text-left text-sm">
+          <thead className="text-xs text-gray-400">
             <tr>
+              <th className="w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={items.map((item) => item.id)} label="Seleccionar todos los comandos" /></th>
               <th className="pb-2 font-medium">ID</th>
               <th className="pb-2 font-medium">Regla</th>
               <th className="pb-2 font-medium">Comando</th>
               <th className="pb-2 font-medium">Momento</th>
               <th className="pb-2 font-medium">Estado</th>
+              <th className="w-12 pb-2"><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
             {items.length === 0 && rejected.length === 0 ? (
               <tr>
-                <td colSpan={5} className="border-t border-[#f2f2f0] py-3 text-[#6f6f6d]">
+                <td colSpan={7} className="border-t border-gray-100 py-3 text-gray-500">
                   Todavía no hay reglas de calidad.
                 </td>
               </tr>
             ) : null}
             {items.map((item) => (
-              <tr key={item.id} className="cursor-pointer border-t border-[#f2f2f0]" onClick={() => onOpenItem(item.id)}>
+              <tr key={item.id} className={`cursor-pointer border-t border-gray-100 ${selection.has(item.id) ? 'bg-gray-100' : ''}`} onClick={() => onOpenItem(item.id)}>
+                <td data-cell="select" className="py-1"><RowCheckbox selection={selection} id={item.id} /></td>
                 <td className="py-3"><IdPill id={item.id} /></td>
-                <td className="py-3">{item.title}</td>
-                <td className="py-3 font-mono text-xs">{item.command}</td>
-                <td className="py-3">{item.when ? momentTitle[item.when] : '—'}</td>
-                <td className="py-3"><ItemStatus item={item} /></td>
+                <td data-label="Regla" className="py-3">{item.title}</td>
+                <td data-label="Comando" className="py-3 font-mono text-xs">{item.command}</td>
+                <td data-label="Momento" className="py-3">{item.when ? momentTitle[item.when] : '—'}</td>
+                <td data-label="Estado" className="py-3"><ItemStatus item={item} /></td>
+                <td data-cell="menu" className="py-1 text-right"><ItemRowMenu item={item} actions={actions} /></td>
               </tr>
             ))}
             {rejected.map((item) => (
-              <tr key={item.id} className="border-t border-[#f2f2f0]">
+              <tr key={item.id} className="border-t border-gray-100">
+                <td data-cell="select" className="py-1" />
                 <td className="py-3"><IdPill id={item.id} /></td>
-                <td className="py-3">{item.title}</td>
-                <td className="py-3 font-mono text-xs">{item.command ?? '—'}</td>
-                <td className="py-3">—</td>
-                <td className="py-3"><StatusTag tone="error" /></td>
+                <td data-label="Regla" className="py-3">{item.title}</td>
+                <td data-label="Comando" className="py-3 font-mono text-xs">{item.command ?? '—'}</td>
+                <td data-label="Momento" className="py-3">—</td>
+                <td data-label="Estado" className="py-3"><StatusTag tone="error" /></td>
+                <td className="py-1" />
               </tr>
             ))}
           </tbody>
@@ -606,14 +972,14 @@ function pipelineSvg(items: BoardItem[]): string {
       const rules = row.rules
         .map(
           (rule, ruleIndex) =>
-            `<text x="${x + 16}" y="${78 + ruleIndex * 36}" font-size="12" fill="#6f6f6d">${escapeXml(rule.id)}</text><text x="${x + 16}" y="${96 + ruleIndex * 36}" font-size="14" font-weight="600" fill="#1a1a1a">${escapeXml(rule.title)}</text><text x="${x + 16}" y="${114 + ruleIndex * 36}" font-size="12" fill="#8a8a88">${escapeXml(rule.command ?? '')}</text>`,
+            `<text x="${x + 16}" y="${78 + ruleIndex * 36}" font-size="12" fill="#6a7282">${escapeXml(rule.id)}</text><text x="${x + 16}" y="${96 + ruleIndex * 36}" font-size="14" font-weight="600" fill="#101828">${escapeXml(rule.title)}</text><text x="${x + 16}" y="${114 + ruleIndex * 36}" font-size="12" fill="#99a1af">${escapeXml(rule.command ?? '')}</text>`,
         )
         .join('')
       const arrow =
         index < rows.length - 1
-          ? `<text x="${x + width + 16}" y="84" font-size="18" fill="#b0b0ae">→</text>`
+          ? `<text x="${x + width + 16}" y="84" font-size="18" fill="#99a1af">→</text>`
           : ''
-      return `<rect x="${x}" y="8" width="${width}" height="${height}" rx="12" fill="#f4f4f2"/><text x="${x + 16}" y="36" font-size="16" font-weight="600" fill="#1a1a1a">${escapeXml(row.title)}</text><text x="${x + 16}" y="56" font-size="12" fill="#8a8a88">${escapeXml(row.hint)}</text>${rules}${arrow}`
+      return `<rect x="${x}" y="8" width="${width}" height="${height}" rx="12" fill="#f3f4f6"/><text x="${x + 16}" y="36" font-size="16" font-weight="600" fill="#101828">${escapeXml(row.title)}</text><text x="${x + 16}" y="56" font-size="12" fill="#99a1af">${escapeXml(row.hint)}</text>${rules}${arrow}`
     })
     .join('')
   const total = rows.length * width + (rows.length - 1) * gap
@@ -629,42 +995,47 @@ function downloadText(filename: string, text: string, type: string) {
 }
 
 function entityMermaid(items: BoardItem[]): string {
-  const nodes = entityNodes(items)
-  const boxes = nodes.map((node) => {
+  const layout = layoutEntities(items)
+  const boxes = layout.nodes.map((node) => {
     const fields = (node.item.fields ?? []).map((field) => `${field.name}: ${field.type}`).join('\\n')
     return `  ${node.item.id}["${node.item.id} ${node.item.title}\\n${fields}"]`
   })
-  const edges = nodes.slice(1).map((node, index) => `  ${nodes[index]?.item.id} -->|${node.link ?? ''}| ${node.item.id}`)
+  const edges = layout.edges.map((edge) => `  ${edge.source} -->|${edge.label}| ${edge.target}`)
   return ['flowchart LR', ...boxes, ...edges].join('\n')
 }
 
 function entitySvg(items: BoardItem[]): string {
-  const nodes = entityNodes(items)
-  const width = 240
-  const gap = 56
-  const height = 36 + Math.max(1, ...nodes.map((node) => node.item.fields?.length ?? 0)) * 22 + 24
-  const boxes = nodes
-    .map((node, index) => {
-      const x = index * (width + gap)
+  const layout = layoutEntities(items)
+  const margin = 16
+  const lines = layout.edges
+    .map((edge) => {
+      const path = edge.points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x + margin} ${point.y + margin}`).join(' ')
+      const x = edge.labelX + margin
+      const y = edge.labelY + margin
+      return `<path d="${path}" fill="none" stroke="#d1d5dc" stroke-width="1.25" marker-end="url(#arrow)"/><rect x="${x - 18}" y="${y - 10}" width="36" height="20" rx="4" fill="#ffffff"/><text x="${x}" y="${y + 4}" font-size="12" fill="#99a1af" text-anchor="middle">${escapeXml(edge.label)}</text>`
+    })
+    .join('')
+  const boxes = layout.nodes
+    .map((node) => {
+      const x = node.x + margin
+      const y = node.y + margin
       const proposed = node.item.status === 'propuesto'
       const fields = (node.item.fields ?? [])
         .map(
           (field, fieldIndex) =>
-            `<text x="${x + 16}" y="${72 + fieldIndex * 22}" font-size="13" fill="#1a1a1a">${escapeXml(field.name)}</text><text x="${x + width - 16}" y="${72 + fieldIndex * 22}" font-size="13" fill="#8a8a88" text-anchor="end">${escapeXml(field.type)}</text>`,
+            `<text x="${x + 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="#101828">${escapeXml(field.name)}</text><text x="${x + ENTITY_WIDTH - 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="#99a1af" text-anchor="end">${escapeXml(field.type)}</text>`,
         )
         .join('')
-      const link =
-        node.link && index > 0
-          ? `<text x="${x - gap / 2}" y="${height / 2}" font-size="13" fill="#8a8a88" text-anchor="middle">${escapeXml(node.link)}</text>`
-          : ''
-      const stroke = proposed ? '#d4a04a' : '#e4e4e1'
+      const stroke = proposed ? '#d4a04a' : '#e5e7eb'
       const fill = proposed ? '#fff8e8' : '#ffffff'
       const dash = proposed ? ' stroke-dasharray="4 3"' : ''
-      return `${link}<rect x="${x}" y="8" width="${width}" height="${height - 16}" rx="12" fill="${fill}" stroke="${stroke}"${dash}/><text x="${x + 16}" y="36" font-size="12" fill="#6f6f6d">${escapeXml(node.item.id)}</text><text x="${x + 72}" y="36" font-size="14" font-weight="600" fill="#1a1a1a">${escapeXml(node.item.title)}</text>${fields}`
+      return `<rect x="${x}" y="${y}" width="${ENTITY_WIDTH}" height="${node.height}" rx="12" fill="${fill}" stroke="${stroke}"${dash}/><text x="${x + 16}" y="${y + 30}" font-size="12" fill="#6a7282">${escapeXml(node.item.id)}</text><text x="${x + 72}" y="${y + 30}" font-size="14" font-weight="600" fill="#101828">${escapeXml(node.item.title)}</text>${fields}`
     })
     .join('')
-  const total = nodes.length * width + Math.max(0, nodes.length - 1) * gap
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${height}" viewBox="0 0 ${total} ${height}">${boxes}</svg>`
+  const width = layout.width + margin * 2
+  const height = layout.height + margin * 2
+  const marker = '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#99a1af"/></marker></defs>'
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${marker}${lines}${boxes}</svg>`
 }
 
 async function downloadPipelinePng(items: BoardItem[]) {
@@ -703,36 +1074,177 @@ function downloadBlob(filename: string, blob: Blob) {
   URL.revokeObjectURL(url)
 }
 
-export function ItemScreen({ data, id, onBack }: { data: BoardData; id: string; onBack: () => void }) {
+const EXPORT_PATH: Record<ExportDocName, string> = {
+  constitution: '.specify/memory/constitution.md',
+  brief: '.context/brief.md',
+  agents: 'AGENTS.md',
+}
+
+/** Destinations an item of this type is written to, following the enabled destinations. */
+function exportTargets(data: BoardData, type: ItemType): string[] {
+  const destinations = data.destinations ?? { speckit: true, agents: true }
+  if (type === 'BR' || type === 'DT') return destinations.speckit ? [EXPORT_PATH.brief] : []
+  return [...(destinations.speckit ? [EXPORT_PATH.constitution] : []), ...(destinations.agents ? [EXPORT_PATH.agents] : [])]
+}
+
+/** Generated files that cite this id inside their premisa block today. */
+function generatedFilesWith(data: BoardData, id: string): string[] {
+  const byDoc = data.exports?.byDoc
+  if (!byDoc) return []
+  return (Object.keys(EXPORT_PATH) as ExportDocName[]).filter((doc) => byDoc[doc]?.cited.includes(id)).map((doc) => EXPORT_PATH[doc])
+}
+
+export function ItemScreen({
+  data,
+  id,
+  pendingId,
+  editing,
+  onBack,
+  onEdit,
+  onEdited,
+  onReview,
+  onOpenType,
+  onSendBack,
+}: {
+  data: BoardData
+  id: string
+  pendingId: string | null
+  editing: boolean
+  onBack: () => void
+  onEdit: () => void
+  onEdited: () => void
+  onReview: (id: string) => void
+  onOpenType: (type: ItemType) => void
+  onSendBack: (note: string) => Promise<boolean>
+}) {
+  const [sendingBack, setSendingBack] = useState(false)
+  const [note, setNote] = useState('')
+  const fileRef = useRef<HTMLElement>(null)
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (editing) fileRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [editing, id])
+  useEffect(() => {
+    if (sendingBack) noteRef.current?.focus()
+  }, [sendingBack])
+  useEffect(() => {
+    setSendingBack(false)
+    setNote('')
+  }, [id])
   const item = data.items.find((entry) => entry.id === id)
   const rejected = (data.rejected ?? []).find((entry) => entry.id === id)
   const [copied, setCopied] = useState(false)
   if (!item && rejected) {
     return (
       <div>
-        <button type="button" className="cursor-pointer text-sm text-[#6f6f6d] underline-offset-2 hover:underline" onClick={onBack}>Volver</button>
-        <h1 className="mt-3 text-[28px] font-semibold">{rejected.title}</h1>
+        <button type="button" className="cursor-pointer text-sm text-gray-500 underline-offset-2 hover:underline" onClick={onBack}>Volver</button>
+        <h1 className="mt-3 text-2xl font-semibold break-words sm:text-[28px]">{rejected.title}</h1>
         <p className="mt-3 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]">
           {rejected.id} no se puede leer: en la línea {rejected.line}, {rejected.field}: {rejected.message}
         </p>
       </div>
     )
   }
-  if (!item) return <p className="text-sm text-[#6f6f6d]">Ese ítem no está en el contexto.</p>
+  if (!item) return <p className="text-sm text-gray-500">Ese ítem no está en el contexto.</p>
   return (
     <div>
-      <button type="button" className="cursor-pointer text-sm text-[#6f6f6d]" onClick={onBack}>{typeTitle[item.type]}</button>
-      <p className="mt-3 flex items-center gap-2 text-sm text-[#6f6f6d]">
-        <IdPill id={item.id} />
-        <ItemStatus item={item} />
-      </p>
-      <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{item.title}</h1>
+      <button type="button" className="cursor-pointer text-sm text-gray-500" onClick={onBack}>{typeTitle[item.type]}</button>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm text-gray-500">
+            <IdPill id={item.id} />
+            <ItemStatus item={item} />
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight break-words sm:text-[28px]">{item.title}</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button44} onClick={onEdit}>
+            Editar
+          </button>
+          {item.type === 'BR' || item.type === 'DT' ? (
+            <button type="button" className={button44} onClick={() => onOpenType(item.type)}>
+              Ver en el diagrama
+            </button>
+          ) : null}
+          {item.status === 'confirmado' ? (
+            <button
+              type="button"
+              className={`${button44} ${sendingBack ? 'border-gray-900' : ''}`}
+              aria-expanded={sendingBack}
+              aria-controls="send-back-panel"
+              onClick={() => setSendingBack((value) => !value)}
+            >
+              <SquareCheck size={16} />
+              Volver a revisión
+            </button>
+          ) : (
+            <button type="button" className={button44} onClick={() => onReview(item.id)}>
+              <SquareCheck size={16} />
+              Revisar
+            </button>
+          )}
+        </div>
+      </div>
+
+      {sendingBack && item.status === 'confirmado' ? (
+        <section id="send-back-panel" aria-labelledby="send-back-title" className="mt-5 rounded-xl border border-gray-900 bg-white p-6">
+          <h2 id="send-back-title" className="font-semibold text-gray-900">
+            Volver {item.id} a revisión
+          </h2>
+          <p className="mt-1 text-sm text-gray-500">Pasa a propuesto y aparece en Revisión. Puedes volver a confirmarla cuando quieras.</p>
+          {generatedFilesWith(data, item.id).length > 0 ? (
+            <div className="mt-4">
+              <AmberNotice icon={<CircleAlert size={18} />}>
+                Está en {joinSpanish(generatedFilesWith(data, item.id).map((file) => file))}. Al generar de nuevo, saldrá de{' '}
+                {generatedFilesWith(data, item.id).length === 1 ? 'ese archivo' : 'esos archivos'}.
+              </AmberNotice>
+            </div>
+          ) : null}
+          <label className="mt-4 block text-sm text-gray-900" htmlFor="review-note">
+            Motivo (opcional)
+          </label>
+          <textarea
+            id="review-note"
+            ref={noteRef}
+            value={note}
+            maxLength={2000}
+            rows={3}
+            placeholder="Ej.: la regla cambió con el nuevo plan de membresías"
+            className="mt-2 block w-full resize-y rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none placeholder:text-gray-400 focus:border-gray-900"
+            onChange={(event) => setNote(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setSendingBack(false)
+            }}
+          />
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" className={button44} onClick={() => setSendingBack(false)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className={primary44}
+              disabled={pendingId !== null}
+              onClick={() => {
+                void onSendBack(note).then((ok) => {
+                  if (ok) {
+                    setSendingBack(false)
+                    setNote('')
+                  }
+                })
+              }}
+            >
+              <SquareCheck size={16} />
+              Volver a revisión
+            </button>
+          </div>
+        </section>
+      ) : null}
       <div className="mt-5 grid items-start gap-4 lg:grid-cols-[1fr_280px]">
         <div className="space-y-4">
           {item.when ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className={`${card} p-4`}><p className="text-xs text-[#8a8a88]">Si</p><p className="mt-1 text-lg font-medium">{item.when}</p></div>
-              <div className={`${card} p-4`}><p className="text-xs text-[#8a8a88]">Entonces</p><p className="mt-1 text-lg font-medium">{item.then}</p></div>
+              <div className={`${card} p-4`}><p className="text-xs text-gray-400">Si</p><p className="mt-1 text-lg font-medium">{item.when}</p></div>
+              <div className={`${card} p-4`}><p className="text-xs text-gray-400">Entonces</p><p className="mt-1 text-lg font-medium">{item.then}</p></div>
             </div>
           ) : null}
           <section className={`${card} p-4 text-sm`}>
@@ -744,9 +1256,28 @@ export function ItemScreen({ data, id, onBack }: { data: BoardData; id: string; 
             <Detail label="Aplica a" value={item.appliesTo?.join(', ')} />
             <Detail label="Fuente" value={item.sourcePreview ? `.context/${item.sourcePreview.file}:${item.sourcePreview.focus}` : item.source} />
             <Detail label="Archivo" value={`.context/items/${item.id}.md`} />
+            <Detail label="Motivo de revisión" value={item.status === 'propuesto' ? item.reviewNote : undefined} />
+            <Detail
+              label="Se exporta a"
+              value={
+                item.status === 'confirmado'
+                  ? exportTargets(data, item.type).join(' · ') || undefined
+                  : 'Nada mientras esté propuesto'
+              }
+            />
           </section>
           {item.fields ? <section className={`${card} p-4`}><FieldTable item={item} /></section> : null}
-          <section className={`${card} p-4`}>
+          <section ref={fileRef} id="archivo" className={`${card} scroll-mt-20 p-4 ${editing ? 'border-gray-900' : ''}`}>
+            {editing ? (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-100 px-3 py-2 text-sm">
+                <span>
+                  Edita <code className="font-mono text-[13px]">.context/items/{item.id}.md</code> en tu editor. Premisa lo vuelve a leer al volver a esta pestaña.
+                </span>
+                <button type="button" className={button44} onClick={onEdited}>
+                  Listo
+                </button>
+              </div>
+            ) : null}
             <header className="mb-2 flex items-center justify-between">
               <h2 className="font-semibold">Archivo {item.id}.md</h2>
               <button
@@ -763,7 +1294,7 @@ export function ItemScreen({ data, id, onBack }: { data: BoardData; id: string; 
                 {copied ? 'Copiado' : 'Copiar'}
               </button>
             </header>
-            <pre className="overflow-x-auto rounded-lg bg-[#f7f7f6] p-3 text-xs leading-5 text-[#1a1a1a]">{item.document}</pre>
+            <pre className="overflow-x-auto rounded-lg bg-gray-100 p-3 text-xs leading-5 text-gray-900">{item.document}</pre>
             {item.body ? <p className="mt-3 text-sm">{item.body}</p> : null}
           </section>
         </div>
@@ -776,7 +1307,7 @@ export function ItemScreen({ data, id, onBack }: { data: BoardData; id: string; 
             {(item.relations ?? []).map((relation) => (
               <li key={relation.target}><IdPill id={relation.target} /> <span className="ml-1">{titleOf(data, relation.target)}</span></li>
             ))}
-            {(item.related ?? []).length === 0 && (item.relations ?? []).length === 0 ? <li className="text-[#8a8a88]">Sin relacionados.</li> : null}
+            {(item.related ?? []).length === 0 && (item.relations ?? []).length === 0 ? <li className="text-gray-400">Sin relacionados.</li> : null}
           </ul>
         </aside>
       </div>
@@ -793,7 +1324,7 @@ function FieldTable({ item }: { item: BoardItem }) {
     <div className="mt-4">
       <h3 className="mb-2 text-sm font-semibold">Campos</h3>
       <table className="w-full text-left text-sm">
-        <thead className="text-xs text-[#8a8a88]">
+        <thead className="text-xs text-gray-400">
           <tr>
             <th className="pb-2 font-medium">Nombre</th>
             <th className="pb-2 font-medium">Tipo</th>
@@ -802,10 +1333,10 @@ function FieldTable({ item }: { item: BoardItem }) {
         </thead>
         <tbody>
           {(item.fields ?? []).map((field) => (
-            <tr key={field.name} className="border-t border-[#f2f2f0]">
+            <tr key={field.name} className="border-t border-gray-100">
               <td className="py-2 font-mono text-xs">{field.name}</td>
               <td className="py-2">{field.type}</td>
-              <td className="py-2 text-[#6f6f6d]">{field.rule ?? '—'}</td>
+              <td className="py-2 text-gray-500">{field.rule ?? '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -821,18 +1352,18 @@ function SourceBlock({ item }: { item: BoardItem }) {
     <div className="mt-5">
       <div className="flex items-center justify-between gap-3 text-sm">
         <p>
-          <span className="font-semibold text-[#1a1a1a]">Fuente</span>
-          <span className="ml-2 text-[#6f6f6d]">.context/{preview.file}:{preview.focus}</span>
+          <span className="font-semibold text-gray-900">Fuente</span>
+          <span className="ml-2 text-gray-500">.context/{preview.file}:{preview.focus}</span>
         </p>
-        <a className="inline-flex cursor-pointer items-center gap-1 font-medium text-[#1a1a1a]" href={`#origen-${item.id}`}>
-          <ArrowUpRight size={14} />
-          Abrir origen
+        <a className="inline-flex cursor-pointer items-center gap-1 font-medium text-gray-900" href={`#origen-${item.id}`}>
+          <ExternalLink size={14} />
+          <span className="underline underline-offset-2">Abrir origen</span>
         </a>
       </div>
-      <pre id={`origen-${item.id}`} className="mt-3 overflow-x-auto rounded-lg bg-[#f7f7f5] py-2 font-mono text-[13px] leading-6 text-[#1a1a1a]">
+      <pre id={`origen-${item.id}`} className="mt-3 overflow-x-auto rounded-lg bg-gray-100 py-2 font-mono text-[13px] leading-6 text-gray-900">
         {preview.lines.map((line) => (
           <div key={line.number} className={line.number === preview.focus ? 'bg-[#f6e7a3]' : undefined}>
-            <span className="mr-4 inline-block w-6 text-right text-[#b0b0ae] tabular-nums">{line.number}</span>
+            <span className="mr-4 inline-block w-6 text-right text-gray-400 tabular-nums">{line.number}</span>
             {line.text}
           </div>
         ))}
@@ -844,23 +1375,15 @@ function SourceBlock({ item }: { item: BoardItem }) {
 function Detail({ label, value }: { label: string; value?: string }) {
   if (!value) return null
   return (
-    <div className="flex gap-3 border-t border-[#f2f2f0] py-2 first:border-t-0">
-      <span className="w-24 shrink-0 text-[#8a8a88]">{label}</span>
+    <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
+      <span className="w-24 shrink-0 text-gray-400">{label}</span>
       <span>{value}</span>
     </div>
   )
 }
 
-function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
-  return (
-    <button type="button" className={`cursor-pointer rounded-full px-3 py-1 text-sm ${active ? 'bg-[#1a1a1a] text-white' : 'bg-white text-[#1a1a1a] ring-1 ring-[#e4e4e1]'}`} onClick={onClick}>
-      {children}
-    </button>
-  )
-}
-
 function IdPill({ id }: { id: string }) {
-  return <span className="inline-block rounded bg-[#f3f3f1] px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-[#5c5c5a]">{id}</span>
+  return <span className="inline-block rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-gray-600">{id}</span>
 }
 
 function StatusTag({ tone }: { tone: 'propuesto' | 'error' }) {
@@ -873,23 +1396,7 @@ function StatusTag({ tone }: { tone: 'propuesto' | 'error' }) {
 
 function ItemStatus({ item }: { item: BoardItem }) {
   if (item.status === 'propuesto') return <StatusTag tone="propuesto" />
-  return <span className="inline-flex items-center gap-1 text-sm text-[#3f3f3d]"><Check size={14} /> Confirmado</span>
-}
-
-function entityNodes(items: BoardItem[]): { item: BoardItem; link?: string }[] {
-  const byId = new Map(items.map((item) => [item.id, item]))
-  const owner = items.find((item) => (item.relations?.length ?? 0) > 0)
-  if (!owner) return items.map((item) => ({ item }))
-  const linked = (owner.relations ?? [])
-    .map((relation) => ({ target: byId.get(relation.target), cardinality: relation.cardinality }))
-    .filter((entry): entry is { target: BoardItem; cardinality: string } => Boolean(entry.target))
-  const nodes: { item: BoardItem; link?: string }[] = []
-  if (linked[0]) nodes.push({ item: linked[0].target })
-  nodes.push({ item: owner, link: linked[0] ? cardinalityLabel(linked[0].cardinality) : undefined })
-  for (const extra of linked.slice(1)) nodes.push({ item: extra.target, link: extra.cardinality === '1-N' ? 'N:1' : cardinalityLabel(extra.cardinality) })
-  const used = new Set(nodes.map((node) => node.item.id))
-  for (const item of items) if (!used.has(item.id)) nodes.push({ item })
-  return nodes
+  return <span className="inline-flex items-center gap-1 text-sm text-gray-700"><Check size={14} /> Confirmado</span>
 }
 
 function EmptyPanel({ children }: { children: string }) {
@@ -915,14 +1422,6 @@ function titleOf(data: BoardData, id: string): string {
   return data.items.find((item) => item.id === id)?.title ?? id
 }
 
-function detectedWhen(rows: AttentionRow[]): string {
-  const times = rows.flatMap((row) => (row.item?.modifiedAt ? [row.item.modifiedAt] : []))
-  const latest = times.sort().at(-1)
-  if (!latest) return '.'
-  const when = relativeTime(latest)
-  return when ? ` ${when}.` : '.'
-}
-
 function referenceIds(item: BoardItem): string[] {
   const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? [])]
   return [...new Set(refs.filter((ref) => /^[A-Z]{2,4}-\d{3}$/.test(ref)))]
@@ -942,4 +1441,125 @@ function missingRefs(data: BoardData, item: BoardItem): string[] {
   const known = new Set(data.items.map((entry) => entry.id))
   const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? []).filter((value) => /^[A-Z]{2,4}-\d{3}$/.test(value))]
   return refs.filter((ref) => !known.has(ref))
+}
+
+type RowSelection = {
+  ids: Set<string>
+  has: (id: string) => boolean
+  toggle: (id: string) => void
+  set: (ids: string[]) => void
+  clear: () => void
+}
+
+function useRowSelection(items: BoardItem[]): RowSelection {
+  const [raw, setRaw] = useState<Set<string>>(() => new Set())
+  const known = new Set(items.map((item) => item.id))
+  const ids = new Set([...raw].filter((id) => known.has(id)))
+  return {
+    ids,
+    has: (id) => ids.has(id),
+    toggle: (id) =>
+      setRaw((current) => {
+        const next = new Set(current)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      }),
+    set: (next) => setRaw(new Set(next)),
+    clear: () => setRaw(new Set()),
+  }
+}
+
+function HeaderCheckbox({ selection, ids, label }: { selection: RowSelection; ids: string[]; label: string }) {
+  const all = ids.length > 0 && ids.every((id) => selection.has(id))
+  const some = ids.some((id) => selection.has(id))
+  return (
+    <label className="flex h-11 min-w-11 cursor-pointer items-center">
+      <span className="flex size-11 shrink-0 items-center justify-center">
+      <input
+        type="checkbox"
+        className={checkboxClass}
+        aria-label={label}
+        checked={all}
+        disabled={ids.length === 0}
+        ref={(element) => {
+          if (element) element.indeterminate = some && !all
+        }}
+        onChange={() => (all ? selection.clear() : selection.set(ids))}
+      />
+      </span>
+      {/* Only visible when the table is shown as cards and this checkbox stands alone. */}
+      <span className="stack-only text-sm font-normal text-gray-900" aria-hidden="true">
+        {all ? 'Quitar selección' : 'Seleccionar todas'}
+      </span>
+    </label>
+  )
+}
+
+function RowCheckbox({ selection, id }: { selection: RowSelection; id: string }) {
+  return (
+    <label className="flex size-11 cursor-pointer items-center justify-center" onClick={(event) => event.stopPropagation()}>
+      <input type="checkbox" className={checkboxClass} aria-label={`Seleccionar ${id}`} checked={selection.has(id)} onChange={() => selection.toggle(id)} />
+    </label>
+  )
+}
+
+function SendBackStrip({
+  selection,
+  items,
+  noun,
+  actions,
+}: {
+  selection: RowSelection
+  items: BoardItem[]
+  noun: [string, string]
+  actions: RowActions
+}) {
+  if (selection.ids.size === 0) return null
+  const confirmed = items.filter((item) => selection.has(item.id) && item.status === 'confirmado').map((item) => item.id)
+  return (
+    <div className="-mx-4 mb-2">
+      <SelectionStrip
+        actions={
+          <>
+            <button type="button" className={button44} onClick={selection.clear}>
+              Quitar selección
+            </button>
+            <button
+              type="button"
+              className={button44}
+              disabled={actions.busy || confirmed.length === 0}
+              title={confirmed.length === 0 ? 'Solo lo confirmado vuelve a revisión' : undefined}
+              onClick={() => {
+                void actions.onSendBack(confirmed).then((ok) => {
+                  if (ok) selection.clear()
+                })
+              }}
+            >
+              <SquareCheck size={16} />
+              Volver a revisión
+            </button>
+          </>
+        }
+      >
+        {selection.ids.size} {selection.ids.size === 1 ? noun[0] : noun[1]}
+      </SelectionStrip>
+    </div>
+  )
+}
+
+function ItemRowMenu({ item, actions }: { item: BoardItem; actions: RowActions }) {
+  return (
+    <RowMenu
+      label={`Acciones de ${item.id}`}
+      entries={[
+        { label: 'Abrir ficha', onSelect: () => actions.onOpenItem(item.id) },
+        { label: 'Editar', onSelect: () => actions.onEdit(item.id) },
+        'separator',
+        item.status === 'confirmado'
+          ? { label: 'Volver a revisión', icon: <SquareCheck size={16} />, disabled: actions.busy, onSelect: () => void actions.onSendBack([item.id]) }
+          : { label: 'Revisar', icon: <SquareCheck size={16} />, onSelect: () => actions.onReview(item.id) },
+      ]}
+    />
+  )
 }

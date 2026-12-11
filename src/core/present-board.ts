@@ -2,6 +2,8 @@ import { readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import matter from 'gray-matter'
 import { buildIndex } from './build-index'
+import { exportStaleness, type ExportStaleness } from './export-staleness'
+import { readExportFiles } from './write-exports'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
@@ -33,6 +35,7 @@ export type BoardViewItem = {
   fields?: { name: string; type: string; rule?: string }[]
   relations?: { target: string; cardinality: string }[]
   sourcePreview?: SourcePreview
+  reviewNote?: string
 }
 
 export type SourcePreview = {
@@ -70,6 +73,7 @@ export type BoardView = {
   rejected: RejectedItem[]
   activity: ActivityEntry[]
   reviewer: Reviewer
+  exports: ExportStaleness
   summary: {
     byType: Record<Item['type'], number>
     byStatus: Record<Item['status'], number>
@@ -95,6 +99,7 @@ export function presentBoard(root: string): BoardView {
     rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file))),
     activity: readActivity(root),
     reviewer: readReviewer(root),
+    exports: exportStaleness(items, readExportFiles(root)),
     summary: index.counts,
   }
 }
@@ -114,6 +119,7 @@ function toView(root: string, entry: LoadedItem): BoardViewItem {
     sourcePreview: previewSource(root, item.source),
   }
   if (item.related !== undefined) view.related = item.related
+  if (item.review_note !== undefined) view.reviewNote = item.review_note
 
   if (item.type === 'BR') {
     view.when = item.when

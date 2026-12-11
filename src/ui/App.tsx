@@ -3,7 +3,9 @@ import { AddContext } from '@/components/add-context'
 import { Board, countBoard } from '@/components/board'
 import { GenerateScreen, ItemScreen, ReviewScreen, SettingsScreen, TypeScreen } from '@/components/screens'
 import { Shell } from '@/components/shell'
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, apiFetch, discardItem, restoreItem, setStatus } from '@/lib/api'
+import { Toaster } from 'sonner'
+import { showUndoToast } from '@/components/undo-toast'
 import { missingContext } from '@/lib/format'
 import type { ScreenName, TypeProgress } from '@/components/sidebar'
 import type { BoardData, ItemType } from '@/lib/types'
@@ -53,6 +55,8 @@ export function App() {
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [focusId, setFocusId] = useState<string | null>(null)
+  const [reviewed, setReviewed] = useState(0)
+  const [editing, setEditing] = useState(false)
 
   const load = useCallback(async () => apiFetch<BoardData>('/api/board'), [])
 
@@ -93,51 +97,93 @@ export function App() {
     }
   }
 
-  async function confirm(id: string) {
-    setPendingId(id)
+  type ChangeSource = 'review' | 'other'
+
+  function failure(error: unknown, fallback: string): string {
+    if (error instanceof ApiError && error.status === 409) return 'Otro cambio llegó antes: recarga la lista y vuelve a intentarlo.'
+    if (error instanceof ApiError && error.status === 403) return 'El servidor solo acepta cambios desde la interfaz local.'
+    return fallback
+  }
+
+  /** Moves items between propuesto and confirmado, with an 8 s undo toast. */
+  async function changeStatus(
+    ids: string[],
+    status: 'propuesto' | 'confirmado',
+    options: { note?: string; source?: ChangeSource; undo?: boolean } = {},
+  ): Promise<boolean> {
+    if (ids.length === 0) return true
+    setPendingId(ids.length === 1 ? ids[0]! : '*')
     setConfirmError(null)
     try {
-      await apiFetch(`/api/items/${encodeURIComponent(id)}/confirm`, { method: 'POST' })
-      await reload()
-    } catch {
-      setConfirmError('No se pudo confirmar el ítem.')
+      await setStatus(ids, status, options.note)
+      const counted = options.source === 'review' && status === 'confirmado'
+      if (counted) setReviewed((count) => count + ids.length)
+      if (options.undo !== false) {
+        showUndoToast({
+          ids,
+          verb: status === 'confirmado' ? 'confirmado' : 'volvió a revisión',
+          onUndo: () => {
+            if (counted) setReviewed((count) => Math.max(0, count - ids.length))
+            void changeStatus(ids, status === 'confirmado' ? 'propuesto' : 'confirmado', { undo: false })
+          },
+        })
+      }
+      return true
+    } catch (error) {
+      setConfirmError(failure(error, status === 'confirmado' ? 'No se pudo confirmar.' : 'No se pudo volver a revisión.'))
+      return false
     } finally {
+      await reload()
       setPendingId(null)
     }
   }
 
-  async function confirmAll() {
-    const ids = data?.items.filter((item) => item.status === 'propuesto').map((item) => item.id) ?? []
-    if (ids.length === 0) return
-    setPendingId('*')
+  /** Discards proposed items; the server keeps their bytes briefly so "Deshacer" can restore them. */
+  async function discardMany(ids: string[]): Promise<boolean> {
+    if (ids.length === 0) return true
+    setPendingId(ids.length === 1 ? ids[0]! : '*')
     setConfirmError(null)
+    const done: string[] = []
     try {
       for (const id of ids) {
-        await apiFetch(`/api/items/${encodeURIComponent(id)}/confirm`, { method: 'POST' })
+        await discardItem(id)
+        done.push(id)
       }
-      await reload()
-    } catch {
-      setConfirmError('No se pudo confirmar el ítem.')
-      await reload()
-    } finally {
-      setPendingId(null)
-    }
-  }
-
-  async function discard(id: string) {
-    setPendingId(id)
-    setConfirmError(null)
-    try {
-      await apiFetch(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
-      await reload()
+      return true
     } catch (error) {
       setConfirmError(
         error instanceof ApiError && error.status === 409
           ? 'Un ítem confirmado no se descarta.'
-          : 'No se pudo descartar el ítem.',
+          : ids.length === 1
+            ? 'No se pudo descartar el ítem.'
+            : `Se descartaron ${done.length} de ${ids.length}. No se pudo descartar el resto.`,
       )
+      return false
     } finally {
+      if (done.length > 0) {
+        setReviewed((count) => count + done.length)
+        showUndoToast({
+          ids: done,
+          verb: 'descartado',
+          onUndo: () => {
+            setReviewed((count) => Math.max(0, count - done.length))
+            void restoreMany(done)
+          },
+        })
+      }
+      await reload()
       setPendingId(null)
+    }
+  }
+
+  async function restoreMany(ids: string[]) {
+    setConfirmError(null)
+    try {
+      for (const id of ids) await restoreItem(id)
+    } catch {
+      setConfirmError('Ya no se puede deshacer el descarte.')
+    } finally {
+      await reload()
     }
   }
 
@@ -149,7 +195,14 @@ export function App() {
   function openItem(id: string) {
     setReturnTo(screen === 'item' ? returnTo : screen)
     setItemId(id)
+    setEditing(false)
     setScreen('item')
+  }
+
+  /** There is no in-app editor: "Editar" opens the item file block in its ficha. */
+  function editItem(id: string) {
+    openItem(id)
+    setEditing(true)
   }
 
   const counts = data ? countBoard(data) : null
@@ -212,6 +265,10 @@ export function App() {
           onReview={openReview}
           onOpenType={(type) => setScreen(type)}
           onGenerate={() => setScreen('generate')}
+          pendingId={pendingId}
+          onConfirm={(id) => void changeStatus([id], 'confirmado')}
+          onDiscard={(id) => void discardMany([id])}
+          onOpenItem={openItem}
         />
       ) : null}
       {screen === 'add' ? (
@@ -229,18 +286,42 @@ export function App() {
           confirmError={confirmError}
           onSelect={setReviewId}
           onOpenItem={openItem}
-          onConfirm={(id) => void confirm(id)}
-          onDiscard={(id) => void discard(id)}
+          reviewed={reviewed}
+          onConfirm={(ids) => changeStatus(ids, 'confirmado', { source: 'review' })}
+          onDiscard={discardMany}
+          onEdit={editItem}
         />
       ) : null}
-      {data && isType(screen) ? <TypeScreen data={data} type={screen} onOpenItem={openItem} /> : null}
+      {data && isType(screen) ? (
+        <TypeScreen
+          data={data}
+          type={screen}
+          pendingId={pendingId}
+          onOpenItem={openItem}
+          onEdit={editItem}
+          onReview={openReview}
+          onSendBack={(ids) => changeStatus(ids, 'propuesto')}
+        />
+      ) : null}
       {data && screen === 'item' && itemId ? (
-        <ItemScreen data={data} id={itemId} onBack={() => setScreen(returnTo === 'item' ? 'board' : returnTo)} />
+        <ItemScreen
+          data={data}
+          id={itemId}
+          pendingId={pendingId}
+          editing={editing}
+          onBack={() => setScreen(returnTo === 'item' ? 'board' : returnTo)}
+          onEdit={() => setEditing(true)}
+          onEdited={() => setEditing(false)}
+          onReview={openReview}
+          onOpenType={(type) => setScreen(type)}
+          onSendBack={(note) => changeStatus([itemId], 'propuesto', { note })}
+        />
       ) : null}
       {data && screen === 'generate' ? <GenerateScreen data={data} onReview={() => openReview()} /> : null}
       {data && screen === 'settings' ? <SettingsScreen data={data} onSaved={() => void reload()} /> : null}
+      <Toaster position="bottom-right" offset={24} mobileOffset={16} toastOptions={{ unstyled: true }} />
       {!data && screen !== 'board' && screen !== 'add' ? (
-        <p className="text-sm text-[#6f6f6d]">{error ?? (loading ? 'Cargando contexto…' : 'No hay información del proyecto.')}</p>
+        <p className="text-sm text-gray-500">{error ?? (loading ? 'Cargando contexto…' : 'No hay información del proyecto.')}</p>
       ) : null}
     </Shell>
   )

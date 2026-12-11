@@ -14,6 +14,7 @@ const commonShape = {
   status: z.enum(['propuesto', 'confirmado'], 'Invalid status'),
   source: sourceSchema,
   related: z.array(idSchema).optional(),
+  review_note: z.string().optional(),
 }
 
 const businessRuleSchema = z

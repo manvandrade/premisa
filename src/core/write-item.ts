@@ -8,13 +8,13 @@ import { itemSchemaFor, type Item } from './item'
 import { validateItemFile, type FieldLines, type ValidateItemResult } from './validate-item-file'
 
 const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
-const PROPOSED_STATUS = /^(\s*status\s*:\s*)(["']?)propuesto\2(.*)$/
+const STATUS_LINE = /^(\s*status\s*:\s*)(["']?)(propuesto|confirmado)\2(.*)$/
 
 export const KEY_ORDER: Record<Item['type'], readonly string[]> = {
-  BR: ['id', 'type', 'title', 'status', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
-  AR: ['id', 'type', 'title', 'status', 'layer', 'kind', 'stance', 'related', 'source'],
-  DT: ['id', 'type', 'title', 'status', 'fields', 'relations', 'related', 'source'],
-  HR: ['id', 'type', 'title', 'status', 'command', 'when', 'related', 'source'],
+  BR: ['id', 'type', 'title', 'status', 'review_note', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
+  AR: ['id', 'type', 'title', 'status', 'review_note', 'layer', 'kind', 'stance', 'related', 'source'],
+  DT: ['id', 'type', 'title', 'status', 'review_note', 'fields', 'relations', 'related', 'source'],
+  HR: ['id', 'type', 'title', 'status', 'review_note', 'command', 'when', 'related', 'source'],
 }
 
 type ValidItem = Extract<ValidateItemResult, { ok: true }>
@@ -73,7 +73,7 @@ export function confirmItem(dir: string, id: string): ConfirmItemResult {
     return { ok: false, file, code: 'invalid-file', message: `Status line was not found for ${id}` }
   }
 
-  const next = replaceStatusLine(readFileSync(file, 'utf8'), fileLine)
+  const next = replaceStatusLine(readFileSync(file, 'utf8'), fileLine, 'propuesto', 'confirmado')
   if (next === undefined) {
     return { ok: false, file, code: 'invalid-file', message: `Status line ${fileLine} does not contain propuesto` }
   }
@@ -96,6 +96,76 @@ export function discardItem(dir: string, id: string): DiscardItemResult {
 
   unlinkSync(located.file)
   return { ok: true, file: located.file }
+}
+
+export type SetStatusCode = 'not-found' | 'invalid-id' | 'invalid-file' | 'unchanged' | 'invalid-note'
+
+export type SetStatusResult =
+  | { ok: true; file: string; previous: Item['status'] }
+  | { ok: false; file: string; code: SetStatusCode; message: string }
+
+type StatusPlan = { file: string; previous: Item['status']; next: string }
+
+function planStatus(
+  dir: string,
+  id: string,
+  status: Item['status'],
+  note?: string,
+): { ok: true; plan: StatusPlan } | Extract<SetStatusResult, { ok: false }> {
+  const located = locateItem(dir, id)
+  if (!located.ok) return located
+  const { file, item } = located
+  const previous = item.item.status
+  const reason = note?.trim() ?? ''
+
+  if (previous === status) return { ok: false, file, code: 'unchanged', message: `${id} is already ${status}` }
+  if (reason !== '' && status !== 'propuesto') {
+    return { ok: false, file, code: 'invalid-note', message: 'review_note is only written when an item goes back to propuesto' }
+  }
+
+  const statusLine = fieldFileLine(item.lines, 'status')
+  if (statusLine === undefined) return { ok: false, file, code: 'invalid-file', message: `Status line was not found for ${id}` }
+
+  const raw = readFileSync(file, 'utf8')
+  let next = replaceStatusLine(raw, statusLine, previous, status)
+  if (next === undefined) return { ok: false, file, code: 'invalid-file', message: `Status line ${statusLine} does not contain ${previous}` }
+
+  if (reason !== '') {
+    next = writeReviewNote(next, statusLine, fieldFileLine(item.lines, 'review_note'), reason)
+    if (next === undefined) return { ok: false, file, code: 'invalid-file', message: `review_note could not be written for ${id}` }
+  }
+  return { ok: true, plan: { file, previous, next } }
+}
+
+/**
+ * Moves an item between propuesto and confirmado. Only the status line changes,
+ * plus one review_note line when a reason is given on the way back to review,
+ * so an immediate undo restores the file byte for byte.
+ */
+export function setItemStatus(dir: string, id: string, status: Item['status'], note?: string): SetStatusResult {
+  const planned = planStatus(dir, id, status, note)
+  if (!planned.ok) return planned
+  writeFileAtomic(planned.plan.file, planned.plan.next)
+  return { ok: true, file: planned.plan.file, previous: planned.plan.previous }
+}
+
+export type SetStatusesResult =
+  | { ok: true; changed: string[] }
+  | { ok: false; id: string; file: string; code: SetStatusCode | 'duplicate-id'; message: string }
+
+/** Validates every item first; writes nothing if any of them cannot change. */
+export function setItemsStatus(dir: string, ids: readonly string[], status: Item['status'], note?: string): SetStatusesResult {
+  const plans: StatusPlan[] = []
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (seen.has(id)) return { ok: false, id, file: id, code: 'duplicate-id', message: `${id} appears twice` }
+    seen.add(id)
+    const planned = planStatus(dir, id, status, note)
+    if (!planned.ok) return { ...planned, id }
+    plans.push(planned.plan)
+  }
+  for (const plan of plans) writeFileAtomic(plan.file, plan.next)
+  return { ok: true, changed: [...ids] }
 }
 
 export function writeItem(dir: string, item: unknown, body = ''): WriteItemResult {
@@ -151,15 +221,41 @@ function itemPath(dir: string, id: string): string | undefined {
   return path.resolve(dir, '.context', 'items', `${id}.md`)
 }
 
-function replaceStatusLine(raw: string, fileLine: number): string | undefined {
+function replaceStatusLine(raw: string, fileLine: number, from: Item['status'], to: Item['status']): string | undefined {
   const range = lineRange(raw, fileLine)
   if (range === undefined) return undefined
 
-  const match = PROPOSED_STATUS.exec(raw.slice(range.start, range.end))
-  if (!match) return undefined
+  const match = STATUS_LINE.exec(raw.slice(range.start, range.end))
+  if (!match || match[3] !== from) return undefined
 
-  const next = `${match[1] ?? ''}${match[2] ?? ''}confirmado${match[2] ?? ''}${match[3] ?? ''}`
+  const next = `${match[1] ?? ''}${match[2] ?? ''}${to}${match[2] ?? ''}${match[4] ?? ''}`
   return raw.slice(0, range.start) + next + raw.slice(range.end)
+}
+
+/**
+ * Writes `review_note` on its own line. An existing note (and any indented
+ * continuation lines) is replaced in place; otherwise the line goes right
+ * below the status line. Nothing else in the frontmatter moves.
+ */
+function writeReviewNote(raw: string, statusLine: number, noteLine: number | undefined, note: string): string | undefined {
+  const newline = raw.includes('\r\n') ? '\r\n' : '\n'
+  const rendered = `review_note: ${JSON.stringify(note)}`
+  if (noteLine !== undefined) {
+    const range = lineRange(raw, noteLine)
+    if (range === undefined) return undefined
+    let end = range.end
+    let next = noteLine + 1
+    for (;;) {
+      const following = lineRange(raw, next)
+      if (following === undefined || !/^\s+\S/.test(raw.slice(following.start, following.end))) break
+      end = following.end
+      next += 1
+    }
+    return raw.slice(0, range.start) + rendered + raw.slice(end)
+  }
+  const range = lineRange(raw, statusLine)
+  if (range === undefined) return undefined
+  return raw.slice(0, range.end) + newline + rendered + raw.slice(range.end)
 }
 
 function lineRange(raw: string, fileLine: number): { start: number; end: number } | undefined {
