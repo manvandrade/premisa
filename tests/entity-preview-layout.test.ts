@@ -10,7 +10,7 @@ import {
 import type { BoardItem } from '../src/ui/lib/types'
 
 function entity(id: string, title: string, relations: { target: string; cardinality: string }[] = []): BoardItem {
-  return { id, title, type: 'DT', status: 'propuesto', source: 'sources/notas.md#L1', fields: [], relations } as BoardItem
+  return { id, title, type: 'DT', status: 'propuesto', source: 'sources/notas.md#L1', modifiedAt: '2026-12-01T00:00:00.000Z', traced: true, fields: [], relations } as BoardItem
 }
 
 const gym = [

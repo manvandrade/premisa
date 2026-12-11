@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Segmented } from '@/components/controls'
 import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { nextFreeId, type ItemType } from '../../core/next-id'
@@ -22,11 +24,9 @@ const outcomes: { type: ItemType; title: string; detail: string }[] = [
 const hrWhenOptions = ['commit', 'tarea', 'merge'] as const
 const kindOptions = ['capa', 'patron'] as const
 
-const labelClass = 'text-[11px] font-medium tracking-[0.12em] text-muted uppercase'
+const labelClass = 'text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase'
 const hintClass = 'mt-1 block text-xs text-gray-400'
 const inputClass = 'mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-foreground'
-const primaryClass = 'cursor-pointer rounded-lg bg-gray-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-50'
-const secondaryClass = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm hover:bg-gray-50'
 
 type FieldRow = { name: string; type: string }
 export function AddContext({
@@ -145,31 +145,24 @@ export function AddContext({
             Pega notas en texto o Markdown. Tu agente las convierte en ítems propuestos y tú decides cuáles confirmar.
           </p>
         </div>
-        <div className="inline-flex rounded-lg bg-gray-200 p-1 text-sm">
-          <button
-            type="button"
-            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'agent' ? 'bg-white font-medium text-gray-900 shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-gray-500'}`}
-            onClick={() => setMode('agent')}
-          >
-            Con tu agente
-          </button>
-          <button
-            type="button"
-            className={`cursor-pointer rounded-md px-3 py-1.5 ${mode === 'manual' ? 'bg-white font-medium text-gray-900 shadow-[0_1px_1px_rgba(0,0,0,0.06)]' : 'text-gray-500'}`}
-            onClick={() => setMode('manual')}
-          >
-            A mano
-          </button>
-        </div>
+        <Segmented
+          label="Cómo agregar contexto"
+          value={mode}
+          options={[
+            { value: 'agent', label: 'Con tu agente' },
+            { value: 'manual', label: 'A mano' },
+          ]}
+          onChange={setMode}
+        />
       </div>
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex flex-col gap-4">
           {ready === null ? null : ready === false ? (
             <section className="rounded-xl border border-gray-200 bg-white p-5">
               <p className="text-sm text-gray-900">Este proyecto todavía no tiene .context</p>
-              <button type="button" className={`${primaryClass} mt-4`} disabled={creating} onClick={() => void createFolder()}>
+              <Button className="mt-4" disabled={creating} onClick={() => void createFolder()}>
                 Crear carpeta
-              </button>
+              </Button>
               {createError ? (
                 <p role="status" className="mt-3 text-sm text-gray-700">
                   {createError}
@@ -244,10 +237,10 @@ function AgentFlow({
       <section className="rounded-xl border border-gray-200 bg-white p-5">
         <StepTitle number="2" title="Pásalas a tu agente" />
         <p className="mt-4 text-sm text-gray-700">Con las notas ya guardadas, copia las instrucciones y pégalas en el chat del agente.</p>
-        <button type="button" className={`${secondaryClass} mt-3`} onClick={onCopyPrompt}>
+        <Button variant="outline" className="mt-3" onClick={onCopyPrompt}>
           {copied ? <Check size={14} /> : <Copy size={14} />}
           {copied ? 'Copiado' : 'Copiar prompt'}
-        </button>
+        </Button>
         {agentNotice ? (
           <p role="status" className="mt-3 text-sm text-gray-700">
             {agentNotice}
@@ -264,9 +257,9 @@ function AgentFlow({
               Esperando archivos nuevos en .context/items/. Aparecerán en Revisión como propuestos.
             </span>
           </p>
-          <button type="button" className={secondaryClass} onClick={onReview}>
+          <Button variant="outline" onClick={onReview}>
             Ir a Revisión
-          </button>
+          </Button>
         </div>
       </section>
     </>
@@ -447,7 +440,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
 
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <p className="text-sm text-muted">Queda por revisar. Los campos opcionales se completan en el archivo.</p>
+      <p className="text-sm text-muted-foreground">Queda por revisar. Los campos opcionales se completan en el archivo.</p>
       {loadError ? <p className="text-sm text-warning">{loadError}</p> : null}
       <label className="block">
         <span className={labelClass}>Tipo</span>
@@ -507,9 +500,9 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           onSave={() => void saveNote()}
         />
       ) : (
-        <button type="button" className={secondaryClass} onClick={() => setAddingNote(true)}>
+        <Button variant="outline" onClick={() => setAddingNote(true)}>
           Nueva nota
-        </button>
+        </Button>
       )}
       <label className="block">
         <span className={labelClass}>Línea</span>
@@ -578,9 +571,9 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           ))
         : null}
       {type === 'DT' ? (
-        <button type="button" className={secondaryClass} onClick={() => setFields([...fields, { name: '', type: '' }])}>
+        <Button variant="outline" onClick={() => setFields([...fields, { name: '', type: '' }])}>
           Agregar campo
-        </button>
+        </Button>
       ) : null}
       {type === 'HR' ? (
         <>
@@ -612,9 +605,9 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           {error}
         </p>
       ) : null}
-      <button type="button" className={primaryClass} disabled={saving} onClick={() => void createItem()}>
+      <Button  disabled={saving} onClick={() => void createItem()}>
         Crear ítem
-      </button>
+      </Button>
     </div>
   )
 }
@@ -659,9 +652,9 @@ function NoteEditor({
           onChange={(event) => onContent(event.target.value)}
         />
       </label>
-      <button type="button" className={`${primaryClass} mt-4`} disabled={saving} onClick={onSave}>
+      <Button className="mt-4" disabled={saving} onClick={onSave}>
         Guardar notas
-      </button>
+      </Button>
       {notice ? (
         <p role="status" className="mt-3 text-sm text-gray-700">
           {notice}

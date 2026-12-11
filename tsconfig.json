@@ -10,7 +10,12 @@
     "noEmit": true,
     "types": [
       "node"
-    ]
+    ],
+    "paths": {
+      "@/*": [
+        "./src/ui/*"
+      ]
+    }
   },
   "include": [
     "src",

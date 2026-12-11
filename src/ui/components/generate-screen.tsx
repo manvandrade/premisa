@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { Check, Clock, Copy, FileText } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { diffCounts, diffLines } from '../../core/diff-lines'
@@ -41,10 +42,6 @@ const DOC_LABEL: Record<ExportDoc, { title: string; path: string; detail: string
 const SPEC_COMMAND = '/speckit.specify @.context/brief.md'
 
 const card = 'rounded-xl border border-gray-200 bg-white'
-const outlineButton =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50'
-const primaryButton =
-  'inline-flex cursor-pointer items-center gap-2 rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60'
 
 type ExportFiles = Record<ExportDoc, string | null>
 
@@ -177,9 +174,9 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
               </span>
             ))}
           </p>
-          <button type="button" className={`${outlineButton} shrink-0 bg-white`} onClick={onReview}>
+          <Button variant="outline" className="shrink-0 bg-white" onClick={onReview}>
             Revisarlos primero
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -269,10 +266,10 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
               {notice ? <p className="mb-1 text-xs text-gray-700">{notice}</p> : null}
               <p className="text-xs text-gray-400">Lo que está fuera de las marcas premisa:start y premisa:end no se toca.</p>
             </div>
-            <button type="button" className={`${primaryButton} shrink-0`} disabled={writing || selectedDocs.length === 0 || blocked} onClick={() => void writeFiles()}>
+            <Button className="shrink-0" disabled={writing || selectedDocs.length === 0 || blocked} onClick={() => void writeFiles()}>
               <FileText size={15} />
               {writing ? 'Escribiendo…' : writeLabel(selectedDocs.length)}
-            </button>
+            </Button>
           </div>
         </section>
       </div>

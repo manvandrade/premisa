@@ -1,5 +1,13 @@
 import { ChevronsUpDown, FileText, LayoutGrid, Plus, Settings, SquareCheck, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import type { ItemType } from '@/lib/types'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
@@ -119,28 +127,6 @@ function ProjectMenu({
   onNavigate: (screen: ScreenName) => void
 }) {
   const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  function go(next: ScreenName) {
-    setOpen(false)
-    onNavigate(next)
-  }
 
   const actions: { screen: ScreenName; label: string; icon: LucideIcon; badge?: number }[] = [
     { screen: 'board', label: 'Tablero', icon: LayoutGrid },
@@ -151,88 +137,74 @@ function ProjectMenu({
   ]
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-white px-2 py-1.5 text-left transition-colors ${
-          open ? 'border-gray-300' : 'border-gray-200 hover:border-gray-300'
-        }`}
-        aria-expanded={open}
-        aria-controls="project-menu"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <ProjectMark />
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[13px] font-semibold tracking-[-0.01em] text-gray-900">{project}</span>
-          <span className="block text-[11px] text-gray-400">premisa</span>
-        </span>
-        <ChevronsUpDown size={14} strokeWidth={2} className="shrink-0 text-gray-400" />
-      </button>
-      {open ? (
-        <div
-          id="project-menu"
-          role="dialog"
-          aria-label={project}
-          className="absolute top-[calc(100%+6px)] right-0 left-0 z-30 rounded-xl border border-gray-200 bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-white px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+            open ? 'border-gray-300' : 'border-gray-200 hover:border-gray-300'
+          }`}
         >
-          <div className="flex items-center gap-2.5 px-2 py-2">
-            <ProjectMark />
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[13px] font-semibold text-gray-900">{project}</span>
-              <span className="block text-[11px] text-gray-400">Proyecto abierto</span>
-            </span>
+          <ProjectMark />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-[13px] font-semibold tracking-[-0.01em] text-gray-900">{project}</span>
+            <span className="block text-[11px] text-gray-400">premisa</span>
+          </span>
+          <ChevronsUpDown size={14} strokeWidth={2} className="shrink-0 text-gray-400" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-xl p-1.5">
+        <DropdownMenuLabel className="flex items-center gap-2.5 px-2 py-2 font-normal">
+          <ProjectMark />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[13px] font-semibold text-gray-900">{project}</span>
+            <span className="block text-[11px] text-gray-400">Proyecto abierto</span>
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {snapshot?.missing ? (
+          <p className="px-2 py-2 text-[13px] text-gray-500">Este proyecto todavía no tiene .context</p>
+        ) : snapshot ? (
+          <div className="px-2 py-1.5">
+            <p className="text-[11px] font-medium text-gray-400">En .context</p>
+            <p className="mt-1 text-[13px] leading-5 text-gray-900">
+              {countLabel(snapshot.confirmed, 'confirmado', 'confirmados')}
+              <span className="text-gray-300"> · </span>
+              {snapshot.proposed} por revisar
+            </p>
+            {snapshot.errors > 0 ? (
+              <p className="text-[13px] leading-5 text-[#8a5a12]">{countLabel(snapshot.errors, 'archivo no carga', 'archivos no cargan')}</p>
+            ) : null}
+            {snapshot.layers.length > 0 ? (
+              <p className="mt-1.5 truncate text-[12px] text-gray-500">{snapshot.layers.join(' · ')}</p>
+            ) : (
+              <p className="mt-1.5 text-[12px] text-gray-400">Sin capas en la configuración.</p>
+            )}
           </div>
-          <div className="mx-1.5 my-1 border-t border-gray-100" />
-          {snapshot?.missing ? (
-            <p className="px-2 py-2 text-[13px] text-gray-500">Este proyecto todavía no tiene .context</p>
-          ) : snapshot ? (
-            <div className="px-2 py-1.5">
-              <p className="text-[11px] font-medium text-gray-400">En .context</p>
-              <p className="mt-1 text-[13px] leading-5 text-gray-900">
-                {countLabel(snapshot.confirmed, 'confirmado', 'confirmados')}
-                <span className="text-gray-300"> · </span>
-                {snapshot.proposed} por revisar
-              </p>
-              {snapshot.errors > 0 ? (
-                <p className="text-[13px] leading-5 text-[#8a5a12]">{countLabel(snapshot.errors, 'archivo no carga', 'archivos no cargan')}</p>
+        ) : (
+          <p className="px-2 py-2 text-[13px] text-gray-500">El contexto todavía no está cargado.</p>
+        )}
+        <DropdownMenuSeparator />
+        {actions.map((action) => {
+          const Icon = action.icon
+          return (
+            <DropdownMenuItem
+              key={action.screen}
+              className={`cursor-pointer rounded-lg px-2 text-[13px] text-gray-900 ${screen === action.screen ? 'bg-gray-100' : ''}`}
+              onSelect={() => onNavigate(action.screen)}
+            >
+              <Icon size={15} strokeWidth={2} className="text-gray-900" />
+              <span className="min-w-0 flex-1">{action.label}</span>
+              {action.badge && action.badge > 0 ? (
+                <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[11px] leading-none font-semibold text-gray-900">
+                  {action.badge}
+                </span>
               ) : null}
-              {snapshot.layers.length > 0 ? (
-                <p className="mt-1.5 truncate text-[12px] text-gray-500">{snapshot.layers.join(' · ')}</p>
-              ) : (
-                <p className="mt-1.5 text-[12px] text-gray-400">Sin capas en la configuración.</p>
-              )}
-            </div>
-          ) : (
-            <p className="px-2 py-2 text-[13px] text-gray-500">El contexto todavía no está cargado.</p>
-          )}
-          <div className="mx-1.5 my-1 border-t border-gray-100" />
-          <div className="flex flex-col gap-1">
-            {actions.map((action) => {
-              const Icon = action.icon
-              const active = screen === action.screen
-              return (
-                <button
-                  key={action.screen}
-                  type="button"
-                  className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-gray-900 hover:bg-gray-200 ${
-                    active ? 'bg-gray-100' : ''
-                  }`}
-                  onClick={() => go(action.screen)}
-                >
-                  <Icon size={15} strokeWidth={2} className="shrink-0 text-gray-900" />
-                  <span className="min-w-0 flex-1">{action.label}</span>
-                  {action.badge && action.badge > 0 ? (
-                    <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[11px] leading-none font-semibold text-gray-900">
-                      {action.badge}
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      ) : null}
-    </div>
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { ChevronDown, GripVertical, Plus, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { MissingContextNotice } from '@/components/notices'
@@ -75,9 +76,9 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
             Todo se guarda en .context/config.yml, dentro de tu repo. Los cambios se revisan en un PR como cualquier archivo.
           </p>
         </div>
-        <button type="button" className={primaryButton} disabled={saving} onClick={() => void save()}>
+        <Button  disabled={saving} onClick={() => void save()}>
           Guardar cambios
-        </button>
+        </Button>
       </header>
       {error ? <p className="mt-3 text-sm text-[#8a5a12]">{error}</p> : null}
 
@@ -215,4 +216,3 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   )
 }
 
-const primaryButton = 'cursor-pointer rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-60'

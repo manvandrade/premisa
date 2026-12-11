@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import {
   BaseEdge,
   Handle,
@@ -13,10 +14,10 @@ import {
 } from '@xyflow/react'
 import { useMemo, useRef, useState } from 'react'
 import type { BoardItem } from '@/lib/types'
+import { Segmented } from '@/components/controls'
+import { IdPill } from '@/components/item-badges'
 import '@xyflow/react/dist/style.css'
 
-const exportButton =
-  'cursor-pointer rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-sm text-gray-900 hover:bg-gray-50'
 
 const edgeStyle = { stroke: '#d1d5dc', strokeWidth: 1.25 }
 // Decision column, gap and outcome column at zoom 1, plus the canvas offset.
@@ -51,36 +52,21 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="font-semibold text-gray-900">Diagrama de decisión</h2>
           {flows.length > 0 ? (
-            <div className="inline-flex flex-wrap rounded-lg bg-gray-200 p-1 text-sm">
-              {flows.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={`cursor-pointer rounded-md px-3 py-1 ${
-                    activeFlow === name
-                      ? 'bg-white font-medium text-gray-900 shadow-[0_1px_1px_rgba(0,0,0,0.06)]'
-                      : 'text-gray-500'
-                  }`}
-                  onClick={() => setFlow(name)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
+            <Segmented label="Flujo" value={activeFlow ?? ''} options={flows.map((name) => ({ value: name, label: name }))} onChange={setFlow} />
           ) : null}
         </div>
         {graph ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-gray-400">Exportar</span>
-            <button type="button" className={exportButton} onClick={() => downloadText('decision.svg', graph.svg, 'image/svg+xml')}>
+            <Button variant="outline" size="sm" onClick={() => downloadText('decision.svg', graph.svg, 'image/svg+xml')}>
               SVG
-            </button>
-            <button type="button" className={exportButton} onClick={() => void downloadSvgPng('decision.png', graph.svg)}>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => void downloadSvgPng('decision.png', graph.svg)}>
               PNG
-            </button>
-            <button type="button" className={exportButton} onClick={() => downloadText('decision.mmd', graph.mermaid, 'text/plain')}>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => downloadText('decision.mmd', graph.mermaid, 'text/plain')}>
               Mermaid
-            </button>
+            </Button>
           </div>
         ) : null}
       </header>
@@ -122,7 +108,7 @@ function DecisionList({ items, flow, onOpen }: { items: BoardItem[]; flow: strin
           <div className="rounded-xl border border-gray-200 bg-white">
             <button type="button" className="block w-full cursor-pointer rounded-t-xl px-3 py-2.5 text-left hover:bg-gray-50" onClick={() => onOpen(item.id)}>
               <span className="flex items-center gap-2 text-xs text-gray-400">
-                <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">{item.id}</span>
+                <IdPill id={item.id} />
                 Paso {index + 1}
               </span>
               <span className="mt-1.5 block text-sm leading-5 font-medium text-gray-900">{asQuestion(item.when ?? item.title)}</span>
@@ -164,7 +150,7 @@ function DecisionNode({ data }: NodeProps) {
     >
       <Handle type="target" position={Position.Top} className="!size-1 !border-0 !bg-transparent" />
       <span className="flex items-center gap-2 text-xs text-gray-400">
-        <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">{id}</span>
+        <IdPill id={id} />
         Decisión
       </span>
       <span className="mt-1.5 block text-[15px] leading-5 font-medium text-gray-900">{question}</span>
