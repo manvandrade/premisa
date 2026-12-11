@@ -1,11 +1,10 @@
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { nextFreeId, type ItemType } from '../../core/next-id'
 import { ApiError, apiFetch } from '@/lib/api'
-import type { BoardItem } from '@/lib/types'
+import type { BoardItem, IdPrefixes } from '@/lib/types'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
-const phrase = 'ordena mis notas con premisa'
 const sampleNotes = `## Reservas
 Cada socio reserva clases desde la app.
 Una reserva guarda el socio, la clase y su estado:
@@ -24,23 +23,20 @@ const hrWhenOptions = ['commit', 'tarea', 'merge'] as const
 const kindOptions = ['capa', 'patron'] as const
 
 const labelClass = 'text-[11px] font-medium tracking-[0.12em] text-muted uppercase'
+const hintClass = 'mt-1 block text-xs text-[#8a8a88]'
 const inputClass = 'mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-foreground'
 const primaryClass = 'cursor-pointer rounded-lg bg-neutral-950 px-3 py-2 text-sm font-medium text-white disabled:opacity-50'
 const secondaryClass = 'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm hover:bg-stone-50'
 
 type FieldRow = { name: string; type: string }
-type Copied = 'phrase' | 'prompt' | null
-
 export function AddContext({
   items,
   onCreated,
   onReview,
-  onSettings,
 }: {
   items: BoardItem[]
   onCreated: () => void
   onReview: () => void
-  onSettings: () => void
 }) {
   const ids = items.map((item) => item.id)
   const [mode, setMode] = useState<'agent' | 'manual'>('agent')
@@ -48,85 +44,95 @@ export function AddContext({
   const [name, setName] = useState('notas-reservas')
   const [savedPath, setSavedPath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [agentNotice, setAgentNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [copied, setCopied] = useState<Copied>(null)
+  const [copied, setCopied] = useState(false)
   const [promptText, setPromptText] = useState<string | null>(null)
+  const [ready, setReady] = useState<boolean | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancel = false
+    const load = async () => {
+      try {
+        await apiFetch('/api/config')
+        if (!cancel) setReady(true)
+      } catch (error) {
+        if (cancel) return
+        setReady(!(error instanceof ApiError && error.message.startsWith('Config not found')))
+      }
+    }
+    void load()
+    return () => {
+      cancel = true
+    }
+  }, [])
 
   useEffect(() => {
     if (!copied) return
-    const timer = window.setTimeout(() => setCopied(null), 2000)
+    const timer = window.setTimeout(() => setCopied(false), 2000)
     return () => window.clearTimeout(timer)
   }, [copied])
 
   async function saveSource() {
-    const trimmed = name.trim()
-    if (trimmed.length === 0) {
-      setNotice('Indica el nombre de la fuente.')
-      return
-    }
-    if (content.trim().length === 0) {
-      setNotice('Pega las notas antes de guardar.')
-      return
-    }
     setSaving(true)
     setNotice(null)
+    setAgentNotice(null)
+    const saved = await postSource(name, content)
+    if (!saved.ok) {
+      setNotice(saved.message)
+      setSaving(false)
+      return
+    }
+    setSavedPath(saved.path)
+    setNotice(`Fuente guardada como ${saved.name}.`)
     try {
-      const saved = await apiFetch<{ name: string; path: string }>('/api/sources', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: trimmed, content }),
-      })
-      setSavedPath(saved.path)
-      setNotice(`Fuente guardada como ${saved.name}.`)
-      try {
-        setPromptText(await fetchPrompt(saved.path))
-      } catch {
-        setNotice(`Fuente guardada como ${saved.name}. No se pudo armar el prompt.`)
-      }
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        setNotice(`Ya existe una fuente llamada ${sourceSlug(error, trimmed)}. Usa otro nombre.`)
-      } else if (error instanceof ApiError && (error.status === 400 || error.status === 413)) {
-        setNotice(error.message)
-      } else {
-        setNotice('No se pudo guardar la fuente.')
-      }
+      setPromptText(await fetchPrompt(saved.path))
+    } catch {
+      setNotice(`Fuente guardada como ${saved.name}. No se pudo armar el prompt.`)
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function createFolder() {
+    setCreating(true)
+    setCreateError(null)
+    try {
+      await apiFetch('/api/context', { method: 'POST' })
+      setReady(true)
+    } catch (error) {
+      setCreateError(error instanceof ApiError ? error.message : 'No se pudo crear la carpeta.')
+    } finally {
+      setCreating(false)
     }
   }
 
   function clearSavedSource() {
     setSavedPath(null)
     setPromptText(null)
-    setCopied(null)
-  }
-
-  async function copyPhrase() {
-    setNotice(null)
-    const wrote = await writeClipboard(phrase)
-    if (wrote) setCopied('phrase')
-    else setNotice('No se pudo usar el portapapeles.')
+    setCopied(false)
   }
 
   async function copyPrompt() {
     if (!savedPath) {
-      setNotice('Guarda las notas antes de copiar las instrucciones.')
+      setAgentNotice('Guarda las notas antes de copiar las instrucciones.')
       return
     }
-    setNotice(null)
+    setAgentNotice(null)
     try {
       const text = promptText ?? (await fetchPrompt(savedPath))
       if (!text) {
-        setNotice('No se pudo armar el prompt.')
+        setAgentNotice('No se pudo armar el prompt.')
         return
       }
       setPromptText(text)
       const wrote = await writeClipboard(text)
-      if (wrote) setCopied('prompt')
-      else setNotice('No se pudo usar el portapapeles.')
+      if (wrote) setCopied(true)
+      else setAgentNotice('No se pudo usar el portapapeles.')
     } catch {
-      setNotice('No se pudo armar el prompt.')
+      setAgentNotice('No se pudo armar el prompt.')
     }
   }
 
@@ -158,13 +164,26 @@ export function AddContext({
       </div>
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex flex-col gap-4">
-          {mode === 'agent' ? (
+          {ready === null ? null : ready === false ? (
+            <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
+              <p className="text-sm text-[#1a1a1a]">Este proyecto todavía no tiene .context.</p>
+              <button type="button" className={`${primaryClass} mt-4`} disabled={creating} onClick={() => void createFolder()}>
+                Crear carpeta
+              </button>
+              {createError ? (
+                <p role="status" className="mt-3 text-sm text-[#3f3f3d]">
+                  {createError}
+                </p>
+              ) : null}
+            </section>
+          ) : mode === 'agent' ? (
             <AgentFlow
               name={name}
               content={content}
               saving={saving}
               copied={copied}
               notice={notice}
+              agentNotice={agentNotice}
               onName={(value) => {
                 setName(value)
                 clearSavedSource()
@@ -174,10 +193,8 @@ export function AddContext({
                 clearSavedSource()
               }}
               onSave={() => void saveSource()}
-              onCopyPhrase={() => void copyPhrase()}
               onCopyPrompt={() => void copyPrompt()}
               onReview={onReview}
-              onSettings={onSettings}
             />
           ) : (
             <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
@@ -198,86 +215,42 @@ function AgentFlow({
   saving,
   copied,
   notice,
+  agentNotice,
   onName,
   onContent,
   onSave,
-  onCopyPhrase,
   onCopyPrompt,
   onReview,
-  onSettings,
 }: {
   name: string
   content: string
   saving: boolean
-  copied: Copied
+  copied: boolean
   notice: string | null
+  agentNotice: string | null
   onName: (value: string) => void
   onContent: (value: string) => void
   onSave: () => void
-  onCopyPhrase: () => void
   onCopyPrompt: () => void
   onReview: () => void
-  onSettings: () => void
 }) {
   return (
     <>
       <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
         <StepTitle number="1" title="Pega tus notas" />
-        <label className="mt-4 block">
-          <span className="text-sm text-[#3f3f3d]">Nombre de la fuente</span>
-          <span className="mt-1.5 flex items-center rounded-lg border border-[#e4e4e1] bg-white px-3 focus-within:border-[#1a1a1a]">
-            <span className="shrink-0 text-sm text-[#8a8a88]">.context/sources/</span>
-            <input
-              className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-[#1a1a1a] outline-none"
-              value={name}
-              spellCheck={false}
-              onChange={(event) => onName(event.target.value.replace(/\.md$/i, ''))}
-            />
-            <span className="shrink-0 text-sm text-[#8a8a88]">.md</span>
-          </span>
-        </label>
-        <label className="mt-4 block">
-          <span className="text-sm text-[#3f3f3d]">Notas</span>
-          <textarea
-            className="mt-1.5 min-h-52 w-full rounded-lg border border-[#e4e4e1] px-3 py-2.5 text-sm leading-6 text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
-            value={content}
-            onChange={(event) => onContent(event.target.value)}
-          />
-        </label>
+        <NoteEditor name={name} content={content} saving={saving} notice={notice} onName={onName} onContent={onContent} onSave={onSave} />
       </section>
 
       <section className="rounded-xl border border-[#e7e7e4] bg-white p-5">
         <StepTitle number="2" title="Pásalas a tu agente" />
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#e7e7e4] px-3 py-2.5">
-          <p className="flex items-center gap-2 text-sm text-[#1a1a1a]">
-            <Check size={15} className="text-[#3f7a32]" />
-            Skill de premisa instalado en Claude Code y Copilot
-          </p>
-          <button type="button" className="shrink-0 cursor-pointer text-sm font-medium text-[#1a1a1a] underline underline-offset-2" onClick={onSettings}>
-            Ver en Ajustes
-          </button>
-        </div>
-        <p className="mt-4 text-sm text-[#3f3f3d]">Guarda la fuente y pídele a tu agente:</p>
-        <button
-          type="button"
-          className="mt-2 w-full cursor-pointer rounded-lg bg-[#1a1a1a] px-4 py-3 text-left text-sm font-medium text-white"
-          onClick={onCopyPhrase}
-        >
-          {phrase}
+        <p className="mt-4 text-sm text-[#3f3f3d]">Con las notas ya guardadas, copia las instrucciones y pégalas en el chat del agente.</p>
+        <button type="button" className={`${secondaryClass} mt-3`} onClick={onCopyPrompt}>
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+          {copied ? 'Copiado' : 'Copiar prompt'}
         </button>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" className={primaryClass} disabled={saving} onClick={onSave}>
-            Guardar fuente
-          </button>
-          <button type="button" className={secondaryClass} onClick={onCopyPrompt}>
-            {copied === 'prompt' ? <Check size={14} /> : <Copy size={14} />}
-            {copied === 'prompt' ? 'Copiado' : 'Copiar prompt'}
-          </button>
-          <p className="text-sm text-[#8a8a88]">Si tu agente no tiene el skill, pega el prompt a mano.</p>
-        </div>
-        {notice ? (
+        {agentNotice ? (
           <p role="status" className="mt-3 text-sm text-[#3f3f3d]">
-            {notice}
+            {agentNotice}
           </p>
         ) : null}
       </section>
@@ -333,9 +306,12 @@ function Outcomes() {
   )
 }
 
+const defaultPrefixes: IdPrefixes = { BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' }
+
 function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }) {
-  const [sources, setSources] = useState<string[]>([])
+  const [sources, setSources] = useState<string[] | null>(null)
   const [layers, setLayers] = useState<string[]>([])
+  const [prefixes, setPrefixes] = useState<IdPrefixes>(defaultPrefixes)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [type, setType] = useState<ItemType>('BR')
   const [id, setId] = useState('')
@@ -353,6 +329,11 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [addingNote, setAddingNote] = useState(false)
+  const [noteName, setNoteName] = useState('')
+  const [noteContent, setNoteContent] = useState('')
+  const [noteNotice, setNoteNotice] = useState<string | null>(null)
+  const [noteSaving, setNoteSaving] = useState(false)
 
   useEffect(() => {
     let cancel = false
@@ -360,11 +341,12 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       try {
         const [sourcesBody, configBody] = await Promise.all([
           apiFetch<{ sources: string[] }>('/api/sources'),
-          apiFetch<{ layers: string[] }>('/api/config'),
+          apiFetch<{ layers: string[]; idPrefixes?: IdPrefixes }>('/api/config'),
         ])
         if (cancel) return
         setSources(sourcesBody.sources)
         setLayers(configBody.layers)
+        if (configBody.idPrefixes) setPrefixes(configBody.idPrefixes)
         setSource((current) => current || sourcesBody.sources[0] || '')
         setLoadError(null)
       } catch {
@@ -379,13 +361,13 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
 
   useEffect(() => {
     if (idEdited) return
-    const next = nextFreeId(ids, type)
+    const next = nextFreeId(ids, type, prefixes[type])
     setId(next.ok ? next.id : '')
     if (!next.ok) setError('No quedan ids libres para este tipo.')
-  }, [ids, type, idEdited])
+  }, [ids, type, idEdited, prefixes])
 
   async function createItem() {
-    const payload = itemPayload({
+    const payload = itemPayload(prefixes, {
       type,
       id: id.trim(),
       title: title.trim(),
@@ -427,12 +409,49 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
     }
   }
 
+  async function saveNote() {
+    setNoteSaving(true)
+    setNoteNotice(null)
+    const saved = await postSource(noteName, noteContent)
+    if (!saved.ok) {
+      setNoteNotice(saved.message)
+      setNoteSaving(false)
+      return
+    }
+    const wasEmpty = (sources ?? []).length === 0
+    setSources((current) => [...(current ?? []), saved.name].sort())
+    setSource(saved.name)
+    if (wasEmpty) setLine('1')
+    setAddingNote(false)
+    setNoteName('')
+    setNoteContent('')
+    setNoteNotice(null)
+    setNoteSaving(false)
+  }
+
+  if (sources === null) return null
+
+  if (sources.length === 0) {
+    return (
+      <NoteEditor
+        name={noteName}
+        content={noteContent}
+        saving={noteSaving}
+        notice={noteNotice}
+        onName={setNoteName}
+        onContent={setNoteContent}
+        onSave={() => void saveNote()}
+      />
+    )
+  }
+
   return (
     <div className="mt-4 flex flex-col gap-3">
       <p className="text-sm text-muted">Queda por revisar. Los campos opcionales se completan en el archivo.</p>
       {loadError ? <p className="text-sm text-warning">{loadError}</p> : null}
       <label className="block">
         <span className={labelClass}>Tipo</span>
+        <span className={hintClass}>BR reglas, AR arquitectura, DT datos, HR calidad.</span>
         <select
           className={inputClass}
           value={type}
@@ -452,6 +471,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       </label>
       <label className="block">
         <span className={labelClass}>Id</span>
+        <span className={hintClass}>Se propone solo. Cámbialo únicamente si quieres otro número.</span>
         <input
           className={inputClass}
           value={id}
@@ -467,8 +487,8 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       </label>
       <label className="block">
         <span className={labelClass}>Fuente</span>
+        <span className={hintClass}>La nota ya guardada de donde sale esta idea.</span>
         <select className={inputClass} value={source} onChange={(event) => setSource(event.target.value)}>
-          {sources.length === 0 ? <option value="">No hay fuentes guardadas</option> : null}
           {sources.map((option) => (
             <option key={option} value={option}>
               {option}
@@ -476,20 +496,37 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           ))}
         </select>
       </label>
+      {addingNote ? (
+        <NoteEditor
+          name={noteName}
+          content={noteContent}
+          saving={noteSaving}
+          notice={noteNotice}
+          onName={setNoteName}
+          onContent={setNoteContent}
+          onSave={() => void saveNote()}
+        />
+      ) : (
+        <button type="button" className={secondaryClass} onClick={() => setAddingNote(true)}>
+          Nueva nota
+        </button>
+      )}
       <label className="block">
         <span className={labelClass}>Línea</span>
+        <span className={hintClass}>El renglón de esa nota donde está escrita la idea.</span>
         <input className={inputClass} inputMode="numeric" value={line} onChange={(event) => setLine(event.target.value)} />
       </label>
       {type === 'BR' ? (
         <>
-          <Field label="When" value={when} onChange={setWhen} />
-          <Field label="Then" value={thenValue} onChange={setThenValue} />
+          <Field label="When" hint="La situación. Por ejemplo: falta un dato obligatorio." value={when} onChange={setWhen} />
+          <Field label="Then" hint="Qué hay que hacer en esa situación." value={thenValue} onChange={setThenValue} />
         </>
       ) : null}
       {type === 'AR' ? (
         <>
           <label className="block">
             <span className={labelClass}>Capa</span>
+            <span className={hintClass}>En qué capa vive. Si no aplica, indica un kind.</span>
             <select className={inputClass} value={layer} onChange={(event) => setLayer(event.target.value)}>
               <option value="">Sin capa</option>
               {layers.map((option) => (
@@ -501,6 +538,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           </label>
           <label className="block">
             <span className={labelClass}>Kind</span>
+            <span className={hintClass}>capa o patron. Hace falta una capa o un kind.</span>
             <select className={inputClass} value={kind} onChange={(event) => setKind(event.target.value)}>
               <option value="">Sin kind</option>
               {kindOptions.map((option) => (
@@ -512,9 +550,10 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           </label>
         </>
       ) : null}
+      {type === 'DT' ? <p className="text-xs text-[#8a8a88]">Cada fila es un dato: su nombre y qué guarda.</p> : null}
       {type === 'DT'
         ? fields.map((field, index) => (
-            <div key={index} className="grid gap-2 sm:grid-cols-2">
+            <div key={index} className={`grid gap-2 ${fields.length > 1 ? 'sm:grid-cols-[1fr_1fr_auto]' : 'sm:grid-cols-2'}`}>
               <Field
                 label="Campo"
                 value={field.name}
@@ -525,6 +564,16 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
                 value={field.type}
                 onChange={(value) => setFields(replaceField(fields, index, { ...field, type: value }))}
               />
+              {fields.length > 1 ? (
+                <button
+                  type="button"
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center self-end text-[#8a8a88] hover:text-[#1a1a1a]"
+                  aria-label={field.name.trim() ? `Quitar ${field.name}` : `Quitar campo ${index + 1}`}
+                  onClick={() => setFields(fields.filter((_, fieldIndex) => fieldIndex !== index))}
+                >
+                  <X size={14} />
+                </button>
+              ) : null}
             </div>
           ))
         : null}
@@ -535,9 +584,10 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       ) : null}
       {type === 'HR' ? (
         <>
-          <Field label="Command" value={command} onChange={setCommand} />
+          <Field label="Command" hint="El comando que tiene que pasar. Por ejemplo: npm test." value={command} onChange={setCommand} />
           <label className="block">
             <span className={labelClass}>When</span>
+            <span className={hintClass}>Cuándo se corre: al commit, en la tarea o al merge.</span>
             <select
               className={inputClass}
               value={hrWhen}
@@ -569,10 +619,63 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
   )
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function NoteEditor({
+  name,
+  content,
+  saving,
+  notice,
+  onName,
+  onContent,
+  onSave,
+}: {
+  name: string
+  content: string
+  saving: boolean
+  notice: string | null
+  onName: (value: string) => void
+  onContent: (value: string) => void
+  onSave: () => void
+}) {
+  return (
+    <div className="mt-4">
+      <label className="block">
+        <span className="text-sm text-[#3f3f3d]">Nombre de la fuente</span>
+        <span className="mt-1.5 flex items-center rounded-lg border border-[#e4e4e1] bg-white px-3 focus-within:border-[#1a1a1a]">
+          <span className="shrink-0 text-sm text-[#8a8a88]">.context/sources/</span>
+          <input
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-[#1a1a1a] outline-none"
+            value={name}
+            spellCheck={false}
+            onChange={(event) => onName(event.target.value.replace(/\.md$/i, ''))}
+          />
+          <span className="shrink-0 text-sm text-[#8a8a88]">.md</span>
+        </span>
+      </label>
+      <label className="mt-4 block">
+        <span className="text-sm text-[#3f3f3d]">Notas</span>
+        <textarea
+          className="mt-1.5 min-h-52 w-full rounded-lg border border-[#e4e4e1] px-3 py-2.5 text-sm leading-6 text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+          value={content}
+          onChange={(event) => onContent(event.target.value)}
+        />
+      </label>
+      <button type="button" className={`${primaryClass} mt-4`} disabled={saving} onClick={onSave}>
+        Guardar notas
+      </button>
+      {notice ? (
+        <p role="status" className="mt-3 text-sm text-[#3f3f3d]">
+          {notice}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function Field({ label, hint, value, onChange }: { label: string; hint?: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
       <span className={labelClass}>{label}</span>
+      {hint ? <span className={hintClass}>{hint}</span> : null}
       <input className={inputClass} value={value} onChange={(event) => onChange(event.target.value)} />
     </label>
   )
@@ -582,7 +685,7 @@ function replaceField(fields: FieldRow[], index: number, next: FieldRow): FieldR
   return fields.map((field, fieldIndex) => (fieldIndex === index ? next : field))
 }
 
-function itemPayload(input: {
+function itemPayload(prefixes: IdPrefixes, input: {
   type: ItemType
   id: string
   title: string
@@ -596,7 +699,8 @@ function itemPayload(input: {
   command: string
   hrWhen: (typeof hrWhenOptions)[number]
 }): Record<string, unknown> | string {
-  if (!/^(BR|AR|DT|HR)-\d{3}$/.test(input.id)) return 'El id tiene que ser como BR-004.'
+  const code = prefixes[input.type]
+  if (!new RegExp(`^(?:${input.type}|${code})-\\d{3}$`).test(input.id)) return `El id tiene que ser como ${code}-004.`
   if (input.title.length === 0) return 'Indica el título.'
   if (input.source.length === 0) return 'Elige una fuente guardada.'
   if (!/^[1-9]\d*$/.test(input.line)) return 'La línea tiene que ser un número mayor que cero.'
@@ -642,6 +746,26 @@ function itemError(code: string | undefined): string {
   if (code === 'source-line') return 'La línea no está en la fuente.'
   if (code === 'invalid') return 'El ítem no es válido.'
   return 'No se pudo crear el ítem.'
+}
+
+async function postSource(name: string, content: string): Promise<{ ok: true; name: string; path: string } | { ok: false; message: string }> {
+  const trimmed = name.trim()
+  if (trimmed.length === 0) return { ok: false, message: 'Indica el nombre de la fuente.' }
+  if (content.trim().length === 0) return { ok: false, message: 'Pega las notas antes de guardar.' }
+  try {
+    const saved = await apiFetch<{ name: string; path: string }>('/api/sources', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: trimmed, content }),
+    })
+    return { ok: true, name: saved.name, path: saved.path }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      return { ok: false, message: `Ya existe una fuente llamada ${sourceSlug(error, trimmed)}. Usa otro nombre.` }
+    }
+    if (error instanceof ApiError && (error.status === 400 || error.status === 413)) return { ok: false, message: error.message }
+    return { ok: false, message: 'No se pudo guardar la fuente.' }
+  }
 }
 
 function sourceSlug(error: ApiError, fallback: string): string {

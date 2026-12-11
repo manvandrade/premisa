@@ -3,10 +3,15 @@ import { Hono, type Context } from 'hono'
 import { buildIndex } from '../core/build-index'
 import { inspectSourceRef, runCheck } from '../core/check'
 import { loadConfig } from '../core/config'
+import { readIdPrefixes, type IdPrefixes } from '../core/id-prefixes'
 import { buildExtractPrompt } from '../core/extract-prompt'
+import { initContext } from '../core/init-context'
 import { loadContext } from '../core/load-context'
 import { presentBoard } from '../core/present-board'
+import { saveSettings } from '../core/save-settings'
 import { listSources, saveSource } from '../core/save-source'
+import { EXPORT_DOCS, type ExportDoc } from '../core/render-export'
+import { readExportFiles, writeExports } from '../core/write-exports'
 import { confirmItem, discardItem, writeItem } from '../core/write-item'
 
 const SOURCE_PATH = /^sources\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
@@ -46,7 +51,44 @@ export function createApp(root: string): Hono {
   app.get('/api/config', (c) => {
     const loaded = loadConfig(root)
     if (!loaded.ok) return c.json({ code: 'invalid', message: loaded.message }, 400)
-    return c.json({ layers: loaded.config.layers })
+    return c.json({
+      layers: loaded.config.layers,
+      idPrefixes: readIdPrefixes(loaded.config as Record<string, unknown>),
+    })
+  })
+
+  app.get('/api/exports', (c) => {
+    return c.json(readExportFiles(root))
+  })
+
+  app.post('/api/exports', async (c) => {
+    const body = await readJson(c)
+    if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
+    const input = exportInput(body.value)
+    if (!input) return c.json({ code: 'invalid', message: 'Invalid export' }, 400)
+    const result = writeExports(root, input.files, input.includeProposed)
+    if (!result.ok) {
+      const status = result.code === 'missing-context' ? 404 : 400
+      return c.json(result, status)
+    }
+    return c.json({ written: result.written })
+  })
+
+  app.post('/api/context', (c) => {
+    const result = initContext(root)
+    if (result.ok) return c.json({ created: true }, 201)
+    const status = result.message.includes('already exists') ? 409 : 400
+    return c.json({ code: 'invalid', message: result.message }, status)
+  })
+
+  app.post('/api/config', async (c) => {
+    const body = await readJson(c)
+    if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
+    const settings = settingsInput(body.value)
+    if (!settings) return c.json({ code: 'invalid', message: 'Invalid config' }, 400)
+    const result = saveSettings(root, settings)
+    if (!result.ok) return c.json({ code: 'invalid', message: result.message }, 400)
+    return c.json({ saved: true })
   })
 
   app.post('/api/sources', async (c) => {
@@ -138,4 +180,57 @@ async function readJson(
 
 function field(value: Record<string, unknown>, key: string): unknown {
   return value[key]
+}
+
+function exportInput(value: Record<string, unknown>): { files: ExportDoc[]; includeProposed: boolean } | null {
+  if (!Array.isArray(value.files) || value.files.length === 0) return null
+  if (value.includeProposed !== undefined && typeof value.includeProposed !== 'boolean') return null
+  const files: ExportDoc[] = []
+  for (const entry of value.files) {
+    if (!isExportDoc(entry) || files.includes(entry)) continue
+    files.push(entry)
+  }
+  if (files.length !== value.files.length) return null
+  return { files, includeProposed: value.includeProposed === true }
+}
+
+function isExportDoc(value: unknown): value is ExportDoc {
+  return typeof value === 'string' && (EXPORT_DOCS as readonly string[]).includes(value)
+}
+
+function settingsInput(value: Record<string, unknown>): {
+  name: string
+  language: string
+  layers: string[]
+  destinations: { speckit: boolean; agents: boolean }
+  idPrefixes?: IdPrefixes
+} | null {
+  const destinations = value.destinations
+  if (typeof value.name !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.layers)) return null
+  if (!destinations || typeof destinations !== 'object' || Array.isArray(destinations)) return null
+  const record = destinations as Record<string, unknown>
+  if (typeof record.speckit !== 'boolean' || typeof record.agents !== 'boolean') return null
+  if (!value.layers.every((layer) => typeof layer === 'string')) return null
+  const idPrefixes = readPostedPrefixes(value.idPrefixes)
+  if (idPrefixes === null) return null
+  return {
+    name: value.name,
+    language: value.language,
+    layers: value.layers,
+    destinations: { speckit: record.speckit, agents: record.agents },
+    ...(idPrefixes ? { idPrefixes } : {}),
+  }
+}
+
+function readPostedPrefixes(value: unknown): IdPrefixes | undefined | null {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  const types = ['BR', 'AR', 'DT', 'HR'] as const
+  const prefixes = {} as IdPrefixes
+  for (const type of types) {
+    if (typeof record[type] !== 'string') return null
+    prefixes[type] = record[type]
+  }
+  return prefixes
 }

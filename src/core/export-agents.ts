@@ -4,11 +4,11 @@ import { runCheck, type Issue } from './check'
 import type { Item } from './item'
 import { loadContext } from './load-context'
 import { validateItemFile } from './validate-item-file'
+import { END_MARKER, START_MARKER, mergePremisaBlock as mergeAgentsMd, type MergeBlockResult } from './premisa-block'
 import { KEY_ORDER, writeFileAtomic } from './write-item'
 
 export const AGENTS_MD_TYPES = ['AR', 'HR'] as const
-export const START_MARKER = '<!-- premisa:start -->'
-export const END_MARKER = '<!-- premisa:end -->'
+export { END_MARKER, START_MARKER, mergeAgentsMd }
 
 const EMPTY_BLOCK = 'Sin ítems confirmados todavía'
 
@@ -17,7 +17,7 @@ export type AgentsEntry = {
   body: string
 }
 
-export type MergeAgentsResult = { ok: true; content: string } | { ok: false; code: 'invalid-markers' }
+export type MergeAgentsResult = MergeBlockResult
 
 export type ExportAgentsResult =
   | { ok: true; changed: false }
@@ -53,20 +53,6 @@ export function renderAgentsBlock(entries: readonly AgentsEntry[]): string {
   }
   lines.push(END_MARKER)
   return `${lines.join('\n')}\n`
-}
-
-export function mergeAgentsMd(existing: string | null, block: string): MergeAgentsResult {
-  if (existing === null || existing.length === 0) return { ok: true, content: withNewline(block, '\n') }
-
-  const newline = existing.includes('\r\n') ? '\r\n' : '\n'
-  const rendered = withNewline(block, newline)
-  const span = findMarkerSpan(existing)
-  if (span === 'invalid') return { ok: false, code: 'invalid-markers' }
-  if (span === 'none') {
-    const base = existing.endsWith('\n') ? existing : existing + newline
-    return { ok: true, content: base + newline + rendered }
-  }
-  return { ok: true, content: existing.slice(0, span.start) + rendered + existing.slice(span.end) }
 }
 
 export function exportAgents(root: string): ExportAgentsResult {
@@ -146,28 +132,3 @@ function compareIds(left: string, right: string): number {
   return 0
 }
 
-function withNewline(text: string, newline: '\n' | '\r\n'): string {
-  const lf = text.replace(/\r\n/g, '\n')
-  return newline === '\n' ? lf : lf.replace(/\n/g, '\r\n')
-}
-
-function findMarkerSpan(raw: string): 'none' | 'invalid' | { start: number; end: number } {
-  const starts: Array<{ start: number; end: number }> = []
-  const ends: Array<{ start: number; end: number }> = []
-  let offset = 0
-  while (offset <= raw.length) {
-    const next = raw.indexOf('\n', offset)
-    const lineEnd = next === -1 ? raw.length : next
-    const trimmed = raw.slice(offset, lineEnd).replace(/\r$/, '').trim()
-    const exclusiveEnd = next === -1 ? raw.length : next + 1
-    if (trimmed === START_MARKER) starts.push({ start: offset, end: exclusiveEnd })
-    else if (trimmed === END_MARKER) ends.push({ start: offset, end: exclusiveEnd })
-    if (next === -1) break
-    offset = next + 1
-  }
-
-  if (starts.length === 0 && ends.length === 0) return 'none'
-  if (starts.length !== 1 || ends.length !== 1) return 'invalid'
-  if (ends[0].start < starts[0].start) return 'invalid'
-  return { start: starts[0].start, end: ends[0].end }
-}

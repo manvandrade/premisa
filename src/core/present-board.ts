@@ -4,9 +4,11 @@ import matter from 'gray-matter'
 import { buildIndex } from './build-index'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
+import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
 import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
 import { readActivity, type ActivityEntry } from './read-activity'
+import { readReviewer, type Reviewer } from './read-reviewer'
 
 export type BoardViewItem = {
   id: string
@@ -50,14 +52,24 @@ export type RejectedItem = {
   command?: string
 }
 
+export type Destinations = {
+  speckit: boolean
+  agents: boolean
+}
+
+export type { IdPrefixes }
+
 export type BoardView = {
   project: string
   layers: string[]
   language: string
+  destinations: Destinations
+  idPrefixes: IdPrefixes
   items: BoardViewItem[]
   issues: Issue[]
   rejected: RejectedItem[]
   activity: ActivityEntry[]
+  reviewer: Reviewer
   summary: {
     byType: Record<Item['type'], number>
     byStatus: Record<Item['status'], number>
@@ -76,10 +88,13 @@ export function presentBoard(root: string): BoardView {
     project: config.ok ? configuredName(config.config as Record<string, unknown>, projectName(root)) : projectName(root),
     layers: config.ok ? config.config.layers : [],
     language: config.ok ? configuredLanguage(config.config as Record<string, unknown>) : 'es',
+    destinations: config.ok ? configuredDestinations(config.config as Record<string, unknown>) : { speckit: true, agents: true },
+    idPrefixes: config.ok ? readIdPrefixes(config.config as Record<string, unknown>) : { ...DEFAULT_ID_PREFIXES },
     items,
     issues: check.issues,
     rejected: rejectedItems(check.issues.filter((issue) => !knownFiles.has(issue.file))),
     activity: readActivity(root),
+    reviewer: readReviewer(root),
     summary: index.counts,
   }
 }
@@ -220,6 +235,13 @@ function configuredName(config: Record<string, unknown>, fallback: string): stri
 
 function configuredLanguage(config: Record<string, unknown>): string {
   return typeof config.language === 'string' && config.language.trim().length > 0 ? config.language.trim() : 'es'
+}
+
+function configuredDestinations(config: Record<string, unknown>): Destinations {
+  const raw = config.destinations
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { speckit: true, agents: true }
+  const record = raw as Record<string, unknown>
+  return { speckit: record.speckit !== false, agents: record.agents !== false }
 }
 
 function projectName(root: string): string {

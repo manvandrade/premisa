@@ -73,7 +73,7 @@ describe('premisa api', () => {
     }
 
     expect(response.status).toBe(200)
-    expect(body.project).toBe('Project')
+    expect(body.project).toBe('Test Project')
     expect(body.layers).toEqual(['Frontend', 'API', 'MongoDB'])
     expect(body.items.map((item) => item.id)).toEqual([
       'AR-001',
@@ -97,6 +97,34 @@ describe('premisa api', () => {
     expect(body.items.find((item) => item.id === 'DT-001')?.fields).toHaveLength(4)
     expect(body.items.every((item) => item.traced)).toBe(true)
     expect(body.summary.byStatus).toEqual({ propuesto: 2, confirmado: 13 })
+  })
+
+  it('saves settings into config.yml', async () => {
+    const app = createApp(copyProject('test-project'))
+    const response = await app.request('/api/config', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Box Hyrox',
+        language: 'es',
+        layers: ['Frontend', 'API'],
+        destinations: { speckit: true, agents: false },
+        idPrefixes: { BR: 'RN', AR: 'AR', DT: 'DT', HR: 'HR' },
+      }),
+    })
+    const board = await app.request('/api/board')
+    const body = (await board.json()) as {
+      project: string
+      layers: string[]
+      destinations: { speckit: boolean; agents: boolean }
+      idPrefixes: { BR: string; AR: string; DT: string; HR: string }
+    }
+
+    expect(response.status).toBe(200)
+    expect(body.project).toBe('Box Hyrox')
+    expect(body.layers).toEqual(['Frontend', 'API'])
+    expect(body.destinations).toEqual({ speckit: true, agents: false })
+    expect(body.idPrefixes).toEqual({ BR: 'RN', AR: 'AR', DT: 'DT', HR: 'HR' })
   })
 
   it('discards a proposed item and refuses a confirmed one', async () => {
@@ -359,7 +387,29 @@ describe('premisa api', () => {
 
     const config = await app.request('/api/config')
     expect(config.status).toBe(200)
-    expect(await config.json()).toEqual({ layers: ['Frontend', 'API', 'MongoDB'] })
+    expect(await config.json()).toEqual({
+      layers: ['Frontend', 'API', 'MongoDB'],
+      idPrefixes: { BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' },
+    })
+  })
+
+  it('creates .context and refuses to replace it', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'premisa-init-'))
+    const app = createApp(dir)
+
+    const created = await app.request('/api/context', { method: 'POST' })
+    expect(created.status).toBe(201)
+    expect(existsSync(path.join(dir, '.context', 'items'))).toBe(true)
+    expect(existsSync(path.join(dir, '.context', 'sources'))).toBe(true)
+    expect(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')).toBe('layers: []\n')
+
+    writeFileSync(path.join(dir, '.context', 'config.yml'), 'layers:\n  - API\n')
+    const again = await app.request('/api/context', { method: 'POST' })
+    const body = (await again.json()) as { message: string }
+
+    expect(again.status).toBe(409)
+    expect(body.message).toContain('already exists')
+    expect(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')).toBe('layers:\n  - API\n')
   })
 
   it('rejects an unreadable config', async () => {
@@ -429,5 +479,93 @@ describe('premisa api', () => {
     })
     expect(large.status).toBe(413)
     expect(await large.json()).toMatchObject({ code: 'too-large' })
+  })
+
+  it('reads empty exports and writes only the marked block of the chosen files', async () => {
+    const dir = copyProject('test-project')
+    const app = createApp(dir)
+    writeFileSync(path.join(dir, 'AGENTS.md'), 'Usa pnpm. No subas archivos .env.\n\n<!-- premisa:start -->\n- viejo\n<!-- premisa:end -->\n')
+
+    const before = await app.request('/api/exports')
+    expect(before.status).toBe(200)
+    expect(await before.json()).toMatchObject({
+      agents: expect.stringContaining('viejo'),
+      constitution: null,
+      brief: null,
+    })
+
+    const written = await app.request('/api/exports', {
+      method: 'POST',
+      body: JSON.stringify({ files: ['agents', 'constitution', 'brief'], includeProposed: false }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(written.status).toBe(200)
+    expect(await written.json()).toEqual({ written: ['agents', 'constitution', 'brief'] })
+
+    const agents = readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
+    expect(agents).toContain('Usa pnpm. No subas archivos .env.')
+    expect(agents).toContain('- [AR-001] Frontend: solo presentación: no aplica reglas de negocio.')
+    expect(agents).toContain('- [HR-001] Antes de cada commit: `pnpm lint`. Lint sin errores.')
+    expect(agents).not.toContain('viejo')
+    expect(agents).not.toContain('Cancelación tardía')
+    expect(agents).not.toContain('HR-004')
+
+    const brief = readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')
+    expect(brief).toContain('- [BR-001] Choque de horario: rechazar por choque de horario.')
+    expect(brief).toContain('- [DT-001] Socio: id, nombre, email, membresia_vence.')
+    expect(brief).not.toContain('Cancelación tardía')
+    expect(brief).not.toContain('Reserva')
+
+    const constitution = readFileSync(path.join(dir, '.specify', 'memory', 'constitution.md'), 'utf8')
+    expect(constitution.startsWith('# Constitution\n')).toBe(true)
+    expect(constitution).toContain('## Arquitectura')
+    expect(constitution).toContain('## Calidad')
+
+    const again = await app.request('/api/exports', {
+      method: 'POST',
+      body: JSON.stringify({ files: ['agents'], includeProposed: false }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(again.status).toBe(200)
+    expect(await again.json()).toEqual({ written: [] })
+    expect(readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')).toBe(agents)
+  })
+
+  it('can include proposed items and refuses broken markers without writing', async () => {
+    const dir = copyProject('test-project')
+    const app = createApp(dir)
+
+    const proposed = await app.request('/api/exports', {
+      method: 'POST',
+      body: JSON.stringify({ files: ['brief'], includeProposed: true }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(proposed.status).toBe(200)
+    const brief = readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')
+    expect(brief).toContain('Cancelación tardía')
+    expect(brief).toContain('- [DT-003] Reserva:')
+    expect(existsSync(path.join(dir, 'AGENTS.md'))).toBe(false)
+
+    const brokenDir = copyProject('test-project')
+    const broken = createApp(brokenDir)
+    const agentsFile = path.join(brokenDir, 'AGENTS.md')
+    writeFileSync(agentsFile, '<!-- premisa:start -->\n')
+    const refused = await broken.request('/api/exports', {
+      method: 'POST',
+      body: JSON.stringify({ files: ['agents', 'constitution'], includeProposed: false }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(refused.status).toBe(400)
+    expect(await refused.json()).toMatchObject({ code: 'invalid-markers', file: 'agents' })
+    expect(readFileSync(agentsFile, 'utf8')).toBe('<!-- premisa:start -->\n')
+    expect(existsSync(path.join(brokenDir, '.specify', 'memory', 'constitution.md'))).toBe(false)
+
+    const invalid = await app.request('/api/exports', {
+      method: 'POST',
+      body: JSON.stringify({ files: ['../AGENTS.md'], includeProposed: false }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({ code: 'invalid' })
   })
 })

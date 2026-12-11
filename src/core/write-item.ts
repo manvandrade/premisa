@@ -2,10 +2,12 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Document } from 'yaml'
-import { itemSchema, type Item } from './item'
+import { loadConfig } from './config'
+import { DEFAULT_ID_PREFIXES, readIdPrefixes } from './id-prefixes'
+import { itemSchemaFor, type Item } from './item'
 import { validateItemFile, type FieldLines, type ValidateItemResult } from './validate-item-file'
 
-const ID_PATTERN = /^(BR|AR|DT|HR)-\d{3}$/
+const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
 const PROPOSED_STATUS = /^(\s*status\s*:\s*)(["']?)propuesto\2(.*)$/
 
 export const KEY_ORDER: Record<Item['type'], readonly string[]> = {
@@ -97,7 +99,9 @@ export function discardItem(dir: string, id: string): DiscardItemResult {
 }
 
 export function writeItem(dir: string, item: unknown, body = ''): WriteItemResult {
-  const parsed = itemSchema.safeParse(item)
+  const loaded = loadConfig(dir)
+  const prefixes = loaded.ok ? readIdPrefixes(loaded.config as Record<string, unknown>) : DEFAULT_ID_PREFIXES
+  const parsed = itemSchemaFor(prefixes).safeParse(item)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     const field = issue === undefined || issue.path.length === 0 ? 'item' : issue.path.map(String).join('.')

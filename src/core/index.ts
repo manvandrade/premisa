@@ -52,3 +52,4 @@ export {
 } from './write-item'
 export { presentBoard, type BoardView, type BoardViewItem, type RejectedItem, type SourcePreview } from './present-board'
 export { parseActivity, readActivity, type ActivityEntry } from './read-activity'
+export { readReviewer, type Reviewer } from './read-reviewer'
