@@ -66,4 +66,11 @@ describe('presentBoard', () => {
     ])
     expect(board.items.every((item) => Number.isFinite(Date.parse(item.modifiedAt)))).toBe(true)
   })
+
+  it('keeps a missing context as an issue and not as a rejected item', () => {
+    const board = presentBoard(path.join(fixtures, 'missing-context'))
+    expect(board.items).toEqual([])
+    expect(board.rejected).toEqual([])
+    expect(board.issues.some((issue) => issue.code === 'missing-context')).toBe(true)
+  })
 })

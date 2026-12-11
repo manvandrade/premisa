@@ -92,7 +92,7 @@ export function presentBoard(root: string): BoardView {
     idPrefixes: config.ok ? readIdPrefixes(config.config as Record<string, unknown>) : { ...DEFAULT_ID_PREFIXES },
     items,
     issues: check.issues,
-    rejected: rejectedItems(check.issues.filter((issue) => !knownFiles.has(issue.file))),
+    rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file))),
     activity: readActivity(root),
     reviewer: readReviewer(root),
     summary: index.counts,
@@ -109,7 +109,7 @@ function toView(root: string, entry: LoadedItem): BoardViewItem {
     source: item.source,
     modifiedAt: statSync(entry.file).mtime.toISOString(),
     traced: inspectSourceRef(root, item.source).ok,
-    body: readBody(entry.file),
+    body: entry.body.trim(),
     document: readDocument(entry.file),
     sourcePreview: previewSource(root, item.source),
   }
@@ -188,14 +188,6 @@ function readLoose(file: string): { id?: string; type?: string; title?: string; 
     }
   } catch {
     return {}
-  }
-}
-
-function readBody(file: string): string {
-  try {
-    return matter(readFileSync(file, 'utf8')).content.trim()
-  } catch {
-    return ''
   }
 }
 

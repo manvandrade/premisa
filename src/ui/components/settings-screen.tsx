@@ -1,6 +1,8 @@
 import { ChevronDown, GripVertical, Plus, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import { MissingContextNotice } from '@/components/notices'
 import { ApiError, apiFetch } from '@/lib/api'
+import { missingContext } from '@/lib/format'
 import type { BoardData, Destinations, IdPrefixes, ItemType } from '@/lib/types'
 
 const prefixLabels: { type: ItemType; label: string }[] = [
@@ -53,6 +55,17 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
     })
   }
 
+  if (missingContext(data.issues)) {
+    return (
+      <div>
+        <h1 className="text-[28px] font-semibold tracking-tight text-[#1a1a1a]">Ajustes</h1>
+        <div className="mt-5">
+          <MissingContextNotice />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div>
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -96,6 +109,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
 
         <Row label="Capas de arquitectura" hint="Arrastra para cambiar el orden. La vista de Arquitectura dibuja una franja por capa." align="start">
           <div className="flex flex-col gap-2">
+            {layers.length === 0 ? <p className="text-sm text-[#6f6f6d]">Todavía no hay capas.</p> : null}
             {layers.map((layer, index) => (
               <div
                 key={layer.id}

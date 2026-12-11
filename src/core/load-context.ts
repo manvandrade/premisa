@@ -6,6 +6,7 @@ import { validateItemFile, type FieldLines, type ItemError } from './validate-it
 export type LoadedItem = {
   file: string
   item: Item
+  body: string
   lines: FieldLines
 }
 
@@ -41,7 +42,7 @@ export function loadContext(root: string): LoadContextResult {
   for (const name of names) {
     const file = path.join(itemsDir, name)
     const result = validateItemFile(file)
-    if (result.ok) items.push({ file, item: result.item, lines: result.lines })
+    if (result.ok) items.push({ file, item: result.item, body: result.body, lines: result.lines })
     else errors.push(...result.errors)
   }
 

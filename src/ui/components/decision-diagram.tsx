@@ -85,7 +85,7 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
           />
         </div>
       ) : (
-        <p className="text-sm text-[#8a8a88]">Este flujo no tiene reglas.</p>
+        <p className="text-sm text-[#8a8a88]">Todavía no hay reglas con flujo y orden.</p>
       )}
       <p className="mt-4 text-xs text-[#8a8a88]">Se dibuja desde los metadatos de cada regla. Clic en un nodo para abrir su ficha.</p>
     </>

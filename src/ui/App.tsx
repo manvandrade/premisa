@@ -4,6 +4,7 @@ import { Board, countBoard } from '@/components/board'
 import { GenerateScreen, ItemScreen, ReviewScreen, SettingsScreen, TypeScreen } from '@/components/screens'
 import { Shell } from '@/components/shell'
 import { ApiError, apiFetch } from '@/lib/api'
+import { missingContext } from '@/lib/format'
 import type { ScreenName, TypeProgress } from '@/components/sidebar'
 import type { BoardData, ItemType } from '@/lib/types'
 
@@ -182,7 +183,13 @@ export function App() {
       reviewCount={counts?.waiting ?? 0}
       snapshot={
         data && counts
-          ? { confirmed: counts.confirmed, proposed: counts.proposed, errors: counts.errors, layers: data.layers }
+          ? {
+              confirmed: counts.confirmed,
+              proposed: counts.proposed,
+              errors: counts.errors,
+              layers: data.layers,
+              missing: missingContext(data.issues),
+            }
           : null
       }
       reviewer={data?.reviewer ?? null}
@@ -232,6 +239,9 @@ export function App() {
       ) : null}
       {data && screen === 'generate' ? <GenerateScreen data={data} onReview={() => openReview()} /> : null}
       {data && screen === 'settings' ? <SettingsScreen data={data} onSaved={() => void reload()} /> : null}
+      {!data && screen !== 'board' && screen !== 'add' ? (
+        <p className="text-sm text-[#6f6f6d]">{error ?? (loading ? 'Cargando contexto…' : 'No hay información del proyecto.')}</p>
+      ) : null}
     </Shell>
   )
 }
