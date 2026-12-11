@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { IdPill, TypeBadge } from '@/components/item-badges'
 import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, History, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -26,7 +27,6 @@ const momentLabel: Record<string, string> = {
   merge: 'Merge',
 }
 
-const card = 'rounded-xl border border-gray-200 bg-white'
 
 export function Board({
   data,
@@ -145,7 +145,7 @@ function BoardContent({
     <>
       {confirmError ? <ErrorNotice message={confirmError} /> : null}
 
-      <section className={`${card} grid gap-x-6 gap-y-4 px-4 py-4 sm:px-5 lg:flex lg:flex-wrap lg:items-center`}>
+      <Card asChild className="grid gap-x-6 gap-y-4 px-4 py-4 sm:px-5 lg:flex lg:flex-wrap lg:items-center"><section>
         <div className="min-w-[88px]">
           <p className="text-[32px] leading-none font-semibold tracking-tight text-gray-900">
             {counts.confirmed}/{counts.total}
@@ -178,7 +178,7 @@ function BoardContent({
             </dd>
           </div>
         </dl>
-      </section>
+      </section></Card>
 
       {review.length > 0 ? <PendingReview rows={review} data={data} onReview={onReview} {...actions} /> : null}
 
@@ -249,7 +249,7 @@ function TypeCard({
   const confirmed = items.filter((item) => item.status === 'confirmado').length
   const empty = visible.length === 0 && !(type === 'AR' && layers.length > 0)
   return (
-    <article className={`${card} flex min-w-0 flex-col p-4`}>
+    <Card asChild className="flex min-w-0 flex-col p-4"><article>
       <header className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <TypeBadge type={type} />
@@ -277,7 +277,7 @@ function TypeCard({
         {type === 'DT' && visible.length > 0 ? <EntityPreview items={visible} /> : null}
         {type === 'HR' && visible.length > 0 ? <QualityPreview items={visible} /> : null}
       </FittedPreview>
-    </article>
+    </article></Card>
   )
 }
 
@@ -403,7 +403,7 @@ const momentIcon: Record<string, LucideIcon> = {
 
 function Activity({ entries }: { entries: ActivityEntry[] }) {
   return (
-    <section className={`${card} px-4 py-3`}>
+    <Card asChild className="px-4 py-3"><section>
       <header className="flex items-center justify-between gap-3 py-1">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
           <History size={15} />
@@ -420,7 +420,7 @@ function Activity({ entries }: { entries: ActivityEntry[] }) {
           </li>
         ))}
       </ul>
-    </section>
+    </section></Card>
   )
 }
 
@@ -494,7 +494,7 @@ function PendingReview({
   ].filter(Boolean)
 
   return (
-    <section id="revision" className={`${card} overflow-hidden`}>
+    <Card asChild className="overflow-hidden"><section id="revision">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
         <Clock size={20} className="shrink-0 self-start text-[#8a4b12] sm:mt-0.5" aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -544,7 +544,7 @@ function PendingReview({
           <ArrowRight size={14} aria-hidden="true" />
         </button>
       ) : null}
-    </section>
+    </section></Card>
   )
 }
 
@@ -579,7 +579,7 @@ function PendingRow({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <IdPill id={row.id} />
-            <span className="text-[15px] font-semibold text-gray-900">{row.title}</span>
+            <span className="text-[14px] font-semibold text-gray-900">{row.title}</span>
             <span className="text-sm text-gray-400">{row.kind}</span>
             <span className="sr-only">{error ? '· con error' : '· por revisar'}</span>
           </span>

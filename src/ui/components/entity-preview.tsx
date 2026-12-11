@@ -12,6 +12,7 @@ import {
   type PreviewSide,
 } from '@/lib/entity-preview-layout'
 import type { BoardItem } from '@/lib/types'
+import { TruncatedText } from '@/components/truncated-text'
 import '@xyflow/react/dist/style.css'
 
 type EntityData = { item: BoardItem; ports: PreviewPort[] }
@@ -140,9 +141,7 @@ function EntityLabel({ item }: { item: BoardItem }) {
   const fields = item.fields?.length ?? 0
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-sm font-semibold text-gray-900" title={item.title}>
-        {item.title}
-      </span>
+      <TruncatedText text={item.title} className="truncate text-sm font-semibold text-gray-900" />
       <span className="truncate text-xs text-gray-400">
         {item.id} · {fields} {fields === 1 ? 'campo' : 'campos'}
       </span>

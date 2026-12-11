@@ -1,8 +1,8 @@
 import { Badge } from '@/components/ui/badge'
 import type { ItemType } from '@/lib/types'
 
-export function IdPill({ id }: { id: string }) {
-  return <Badge variant="id">{id}</Badge>
+export function IdPill({ id, className }: { id: string; className?: string }) {
+  return <Badge variant="id" className={className}>{id}</Badge>
 }
 
 export function TypeBadge({ type }: { type: ItemType }) {

@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { IdPill, StatusTag } from '@/components/item-badges'
 import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, Search, SquareCheck, X } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
@@ -52,7 +53,6 @@ const momentHint: Record<string, string> = {
   merge: 'Antes de cada merge',
 }
 
-const card = 'rounded-xl border border-gray-200 bg-white'
 
 export function ReviewScreen({
   data,
@@ -240,7 +240,7 @@ export function ReviewScreen({
       </div>
 
       <div className="mt-4 grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-        <section className={`${card} flex min-h-0 flex-col overflow-hidden max-lg:max-h-[70vh]`} aria-label="Ítems por revisar">
+        <Card asChild className="flex min-h-0 flex-col overflow-hidden max-lg:max-h-[70vh]"><section aria-label="Ítems por revisar">
           <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-gray-100 bg-gray-50 px-4 py-2">
             <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm font-medium">
               <input
@@ -350,7 +350,7 @@ export function ReviewScreen({
           <p className="border-t border-gray-100 px-4 py-3 text-xs text-gray-400 pointer-coarse:hidden">
             Atajos: J/K moverse · C confirmar y seguir · X descartar · E editar · Espacio seleccionar
           </p>
-        </section>
+        </section></Card>
 
         {selected ? (
           <ReviewDetail
@@ -370,9 +370,9 @@ export function ReviewScreen({
             onMerge={(ids) => void bulk(ids, 'discard')}
           />
         ) : (
-          <p className={`${card} p-6 text-sm text-gray-500`}>
+          <Card asChild className="p-6 text-sm text-gray-500"><p>
             {rows.length === 0 ? 'No hay ítems por revisar. Los propuestos y los archivos con error aparecen acá.' : 'Ningún ítem coincide con este filtro.'}
-          </p>
+          </p></Card>
         )}
       </div>
     </div>
@@ -429,7 +429,7 @@ function ReviewDetail({
         ? `Referencias a ${joinSpanish(refs)} existen`
         : `Falta ${joinSpanish(missing)}`
   return (
-    <article id="review-detail" className={`${card} @container min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5`} aria-label={`Detalle de ${row.id}`}>
+    <Card asChild className="@container min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5"><article id="review-detail" aria-label={`Detalle de ${row.id}`}>
       <header>
         {/* Same layout for every item: meta and navigation on one row, title below, actions after. */}
         <div className="flex items-center gap-3">
@@ -572,7 +572,7 @@ function ReviewDetail({
           <SourceBlock item={item} />
         </>
       ) : null}
-    </article>
+    </article></Card>
   )
 }
 
@@ -648,7 +648,7 @@ function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActi
 
   return (
     <>
-      <section className={`${card} p-4`}>
+      <Card asChild className="p-4"><section>
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold">Tabla de decisión</h2>
           <Segmented
@@ -696,10 +696,10 @@ function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActi
             ))}
           </tbody>
         </table>
-      </section>
-      <section className={`${card} p-4`}>
+      </section></Card>
+      <Card asChild className="p-4"><section>
         <DecisionDiagram items={items} onOpenItem={onOpenItem} />
-      </section>
+      </section></Card>
     </>
   )
 }
@@ -710,7 +710,7 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
   const selection = useRowSelection(patterns)
   return (
     <>
-      <section className={`${card} p-4`}>
+      <Card asChild className="p-4"><section>
         <h2 className="font-semibold break-words">
           Capas{' '}
           <span className="font-normal text-gray-400">
@@ -723,8 +723,8 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
             <LayerStack layers={data.layers} items={items} showUnlayered={false} onOpenItem={onOpenItem} />
           </div>
         ) : null}
-      </section>
-      <section className={`${card} p-4`}>
+      </section></Card>
+      <Card asChild className="p-4"><section>
         <h2 className="mb-3 font-semibold">Patrones</h2>
         {patterns.length === 0 ? <p className="text-sm text-gray-500">Todavía no hay patrones.</p> : null}
         {patterns.length > 0 ? (
@@ -764,7 +764,7 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
         </table>
         </>
         ) : null}
-      </section>
+      </section></Card>
     </>
   )
 }
@@ -777,7 +777,7 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
   const selected = items.find((item) => item.id === selectedId) ?? items[0]
   return (
     <>
-      <section className={`${card} p-4`}>
+      <Card asChild className="p-4"><section>
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-gray-900">Entidades y relaciones</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -794,9 +794,9 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
           </div>
         </header>
         <EntityDiagram items={items} selectedId={selected?.id ?? ''} onSelect={setSelectedId} />
-      </section>
+      </section></Card>
       {selected ? (
-        <section className={`${card} p-4`}>
+        <Card asChild className="p-4"><section>
           <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <p className="flex min-w-0 items-center gap-2">
               <IdPill id={selected.id} />
@@ -821,7 +821,7 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
           </header>
           <FieldTable item={selected} />
           <p className="mt-3 text-xs text-gray-400">Fuente: .context/{selected.source.replace('#L', ':')}</p>
-        </section>
+        </section></Card>
       ) : null}
     </>
   )
@@ -839,7 +839,7 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
           <Button variant="outline" onClick={() => onOpenItem(item.id)}>Abrir archivo</Button>
         </p>
       ))}
-      <section className={`${card} p-4`}>
+      <Card asChild className="p-4"><section>
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-gray-900">Pipeline</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -884,8 +884,8 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
             </Fragment>
           ))}
         </div>
-      </section>
-      <section className={`${card} p-4`}>
+      </section></Card>
+      <Card asChild className="p-4"><section>
         <h2 className="mb-3 font-semibold">Comandos</h2>
         <SendBackStrip selection={selection} items={items} noun={['regla seleccionada', 'reglas seleccionadas']} actions={actions} />
         <table className="stack-table w-full text-left text-sm">
@@ -932,7 +932,7 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
             ))}
           </tbody>
         </table>
-      </section>
+      </section></Card>
     </>
   )
 }
@@ -1233,11 +1233,11 @@ export function ItemScreen({
         <div className="space-y-4">
           {item.when ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className={`${card} p-4`}><p className="text-xs text-gray-400">Si</p><p className="mt-1 text-lg font-medium">{item.when}</p></div>
-              <div className={`${card} p-4`}><p className="text-xs text-gray-400">Entonces</p><p className="mt-1 text-lg font-medium">{item.then}</p></div>
+              <Card className="p-4"><p className="text-xs text-gray-400">Si</p><p className="mt-1 text-lg font-medium">{item.when}</p></Card>
+              <Card className="p-4"><p className="text-xs text-gray-400">Entonces</p><p className="mt-1 text-lg font-medium">{item.then}</p></Card>
             </div>
           ) : null}
-          <section className={`${card} p-4 text-sm`}>
+          <Card asChild className="p-4 text-sm"><section>
             <h2 className="mb-3 font-semibold">Detalles</h2>
             <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order ? ` · paso ${item.order}` : ''}` : undefined} />
             <Detail label="Capa" value={item.layer} />
@@ -1255,9 +1255,9 @@ export function ItemScreen({
                   : 'Nada mientras esté propuesto'
               }
             />
-          </section>
-          {item.fields ? <section className={`${card} p-4`}><FieldTable item={item} /></section> : null}
-          <section ref={fileRef} id="archivo" className={`${card} scroll-mt-20 p-4 ${editing ? 'border-gray-900' : ''}`}>
+          </section></Card>
+          {item.fields ? <Card asChild className="p-4"><section><FieldTable item={item} /></section></Card> : null}
+          <Card asChild className={`scroll-mt-20 p-4 ${editing ? 'border-gray-900' : ''}`}><section ref={fileRef} id="archivo">
             {editing ? (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-100 px-3 py-2 text-sm">
                 <span>
@@ -1285,9 +1285,9 @@ export function ItemScreen({
             </header>
             <pre className="overflow-x-auto rounded-lg bg-gray-100 p-3 text-xs leading-5 text-gray-900">{item.document}</pre>
             {item.body ? <p className="mt-3 text-sm">{item.body}</p> : null}
-          </section>
+          </section></Card>
         </div>
-        <aside className={`${card} p-4`}>
+        <Card asChild className="p-4"><aside>
           <h2 className="mb-2 text-sm font-semibold">Relacionados</h2>
           <ul className="space-y-2 text-sm">
             {(item.related ?? []).map((related) => (
@@ -1298,7 +1298,7 @@ export function ItemScreen({
             ))}
             {(item.related ?? []).length === 0 && (item.relations ?? []).length === 0 ? <li className="text-gray-400">Sin relacionados.</li> : null}
           </ul>
-        </aside>
+        </aside></Card>
       </div>
     </div>
   )
@@ -1380,9 +1380,9 @@ function ItemStatus({ item }: { item: BoardItem }) {
 
 function EmptyPanel({ children }: { children: string }) {
   return (
-    <section className={`${card} px-4 py-6`}>
+    <Card asChild className="px-4 py-6"><section>
       <EmptyNotice>{children}</EmptyNotice>
-    </section>
+    </section></Card>
   )
 }
 
