@@ -43,3 +43,7 @@ export function matchesQuery(item: Pick<BoardItem, 'id' | 'title' | 'source' | '
 export function cardinalityLabel(value: string): string {
   return value.replace('-', ':')
 }
+
+export function missingContext(issues: { code: string }[] | undefined): boolean {
+  return issues?.some((issue) => issue.code === 'missing-context') ?? false
+}

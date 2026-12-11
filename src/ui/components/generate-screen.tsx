@@ -9,7 +9,9 @@ import {
   type ExportDoc,
   type ExportItem,
 } from '../../core/render-export'
+import { MissingContextNotice } from '@/components/notices'
 import { ApiError, apiFetch } from '@/lib/api'
+import { missingContext } from '@/lib/format'
 import type { BoardData, BoardItem } from '@/lib/types'
 
 const DOCS: ExportDoc[] = ['agents', 'constitution', 'brief']
@@ -126,6 +128,19 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
     })
   }
 
+  if (missingContext(data.issues)) {
+    return (
+      <div>
+        <h1 className="text-[28px] font-semibold tracking-tight">Generar archivos</h1>
+        <div className="mt-5">
+          <MissingContextNotice />
+        </div>
+      </div>
+    )
+  }
+
+  const nothingToExport = data.items.length === 0 && (data.rejected ?? []).length === 0
+
   return (
     <div>
       <h1 className="text-[28px] font-semibold tracking-tight">Generar archivos</h1>
@@ -135,6 +150,8 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
           : 'Se exportan solo los ítems confirmados.'}{' '}
         Si un archivo ya existe, premisa muestra las diferencias antes de escribir y solo toca lo que está entre sus marcas.
       </p>
+
+      {nothingToExport ? <p className="mt-4 text-sm text-[#6f6f6d]">Todavía no hay ítems para exportar.</p> : null}
 
       {pending.length > 0 ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f3e6c4] bg-[#fff8ea] px-4 py-3">
@@ -292,6 +309,9 @@ function writeLabel(count: number): string {
 }
 
 function writeError(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'missing-context') {
+    return 'Este proyecto todavía no tiene .context.'
+  }
   if (error instanceof ApiError && error.code === 'invalid-markers') {
     return 'Las marcas de premisa en un archivo están rotas. No se escribió nada.'
   }
@@ -307,12 +327,20 @@ function toExportItem(item: BoardItem): ExportItem {
     type: item.type,
     status: item.status,
     title: item.title,
+    source: item.source,
+    body: item.body ?? '',
     when: item.when,
     then: item.then,
+    appliesTo: item.appliesTo,
+    flow: item.flow,
+    order: item.order,
+    related: item.related,
     layer: item.layer,
+    kind: item.kind,
     stance: item.stance,
     command: item.command,
-    fields: item.fields?.map((field) => ({ name: field.name })),
+    fields: item.fields,
+    relations: item.relations,
   }
 }
 

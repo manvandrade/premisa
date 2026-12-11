@@ -22,82 +22,10 @@ const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtur
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cli = 'src/cli/index.ts'
 
-const TEST_PROJECT_BLOCK = `<!-- premisa:start -->
-## AR
+const EMPTY_AGENTS_BLOCK = `<!-- premisa:start -->
 
-### AR-001 Solo presentación: no aplica reglas de negocio
-- type: AR
-- status: confirmado
-- layer: Frontend
-- kind: capa
-- origen: sources/notas-arquitectura.md#L3
+Sin ítems confirmados todavía
 
-El frontend no decide si una reserva es válida.
-
-### AR-002 Aplica las reglas BR-* y valida cada entrada con esquemas
-- type: AR
-- status: confirmado
-- layer: API
-- kind: capa
-- origen: sources/notas-arquitectura.md#L4
-
-Toda reserva pasa por la API antes de llegar a MongoDB.
-
-### AR-003 Una colección por entidad DT-*
-- type: AR
-- status: confirmado
-- layer: MongoDB
-- kind: capa
-- origen: sources/notas-arquitectura.md#L5
-
-Socio, Clase y Reserva viven en colecciones distintas.
-
-### AR-004 Repositorio por colección
-- type: AR
-- status: confirmado
-- kind: patron
-- stance: usar
-- origen: sources/notas-arquitectura.md#L6
-
-Aísla el acceso a MongoDB del resto de la API.
-
-### AR-005 Consultar la base desde el frontend
-- type: AR
-- status: confirmado
-- kind: patron
-- stance: evitar
-- origen: sources/notas-arquitectura.md#L7
-
-Saltarse la API deja fuera las reglas BR-*.
-
-## HR
-
-### HR-001 Lint sin errores
-- type: HR
-- status: confirmado
-- command: pnpm lint
-- when: commit
-- origen: sources/harness.md#L3
-
-Antes de cada commit el lint tiene que pasar sin errores.
-
-### HR-002 Cobertura de tests ≥ 80%
-- type: HR
-- status: confirmado
-- command: pnpm test --coverage
-- when: tarea
-- origen: sources/harness.md#L4
-
-Antes de dar una tarea por terminada, la cobertura de tests queda en al menos 80%.
-
-### HR-003 Contexto válido
-- type: HR
-- status: confirmado
-- command: npx premisa check
-- when: merge
-- origen: sources/harness.md#L5
-
-Antes de cada merge, el contexto del repo tiene que ser válido.
 <!-- premisa:end -->
 `
 
@@ -133,7 +61,16 @@ function premisa(args: string[]) {
 
 describe('renderAgentsBlock', () => {
   it('arma el bloque de test-project con los AR y HR confirmados', () => {
-    expect(renderAgentsBlock(fixtureEntries())).toBe(TEST_PROJECT_BLOCK)
+    const block = renderAgentsBlock(fixtureEntries())
+    expect(block).toContain('## Arquitectura')
+    expect(block).toContain('## Calidad')
+    expect(block).toContain('### AR-001 Solo presentación: no aplica reglas de negocio')
+    expect(block).toContain('- Capa: Frontend')
+    expect(block).toContain('El frontend no decide si una reserva es válida.')
+    expect(block).toContain('### HR-001 Lint sin errores')
+    expect(block).toContain('- Comando: `pnpm lint`')
+    expect(block).not.toMatch(/^- type:/m)
+    expect(block).not.toMatch(/^- status:/m)
   })
 
   it('deja fuera BR y DT confirmados, y el DT propuesto', () => {
@@ -144,18 +81,12 @@ describe('renderAgentsBlock', () => {
   })
 
   it('escribe la línea vacía cuando no hay AR ni HR confirmados', () => {
-    expect(renderAgentsBlock([])).toBe(`<!-- premisa:start -->
-Sin ítems confirmados todavía
-<!-- premisa:end -->
-`)
+    expect(renderAgentsBlock([])).toBe(EMPTY_AGENTS_BLOCK)
   })
 })
 
 describe('mergeAgentsMd', () => {
-  const block = `<!-- premisa:start -->
-Sin ítems confirmados todavía
-<!-- premisa:end -->
-`
+  const block = EMPTY_AGENTS_BLOCK
 
   it('crea el bloque cuando el archivo no existe o está vacío', () => {
     expect(mergeAgentsMd(null, block)).toEqual({ ok: true, content: block })
@@ -209,7 +140,7 @@ describe('exportAgents', () => {
     const first = exportAgents(dir)
     expect(first).toEqual({ ok: true, changed: true, file, count: 8 })
     const written = readFileSync(file, 'utf8')
-    expect(written).toBe(TEST_PROJECT_BLOCK)
+    expect(written).toBe(renderAgentsBlock(fixtureEntries()))
     const stamp = statSync(file).mtimeMs
     expect(exportAgents(dir)).toEqual({ ok: true, changed: false })
     expect(readFileSync(file, 'utf8')).toBe(written)

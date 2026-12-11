@@ -1,7 +1,9 @@
 import { ArrowUpRight, Check, Copy, X } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
 import { Fragment, useState } from 'react'
-import { cardinalityLabel, relativeTime } from '@/lib/format'
+import { EmptyNotice, MissingContextNotice } from '@/components/notices'
+import { attention, reviewRowActions, type AttentionRow } from '@/lib/attention'
+import { cardinalityLabel, missingContext, relativeTime } from '@/lib/format'
 import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
 
 const typeTitle: Record<ItemType, string> = {
@@ -63,6 +65,17 @@ export function ReviewScreen({
   const proposed = rows.filter((row) => row.tone === 'propuesto').length
   const errors = rows.filter((row) => row.tone === 'error').length
 
+  if (missingContext(data.issues)) {
+    return (
+      <div>
+        <h1 className="text-[28px] font-semibold tracking-tight">Revisión</h1>
+        <div className="mt-5">
+          <MissingContextNotice />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div>
       <h1 className="text-[28px] font-semibold tracking-tight">Revisión</h1>
@@ -78,6 +91,11 @@ export function ReviewScreen({
             <FilterChip active={filter === 'error'} onClick={() => setFilter('error')}>{`Con error ${errors}`}</FilterChip>
           </div>
           <ul className="space-y-2">
+            {visible.length === 0 ? (
+              <li>
+                <EmptyNotice>{rows.length === 0 ? 'No hay ítems por revisar.' : 'No hay ítems en este filtro.'}</EmptyNotice>
+              </li>
+            ) : null}
             {visible.map((row) => (
               <li key={row.id}>
                 <button
@@ -97,7 +115,7 @@ export function ReviewScreen({
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-[#8a8a88]">Detectados en .context/items/{detectedWhen(rows)}</p>
+          {rows.length > 0 ? <p className="mt-3 text-xs text-[#8a8a88]">Detectados en .context/items/{detectedWhen(rows)}</p> : null}
         </div>
         {selected ? (
           <ReviewDetail
@@ -109,7 +127,9 @@ export function ReviewScreen({
             onDiscard={onDiscard}
           />
         ) : (
-          <p className={`${card} p-6 text-sm text-[#6f6f6d]`}>No hay ítems en este filtro.</p>
+          <p className={`${card} p-6 text-sm text-[#6f6f6d]`}>
+            {rows.length === 0 ? 'No hay ítems por revisar. Los propuestos y los archivos con error aparecen acá.' : 'No hay ítems en este filtro.'}
+          </p>
         )}
       </div>
     </div>
@@ -132,6 +152,7 @@ function ReviewDetail({
   onDiscard: (id: string) => void
 }) {
   const item = row.item
+  const actions = reviewRowActions(row)
   const busy = pendingId === row.id
   const refs = item ? referenceIds(item) : []
   const missing = item ? missingRefs(data, item) : []
@@ -152,16 +173,22 @@ function ReviewDetail({
           </p>
           {item ? (
             <div className="flex gap-2">
-              <button type="button" className={outlineButton} disabled={busy} onClick={() => onDiscard(item.id)}>
-                Descartar
-              </button>
-              <button type="button" className={outlineButton} onClick={() => onOpenItem(item.id)}>
-                Editar
-              </button>
-              <button type="button" className={primaryButton} disabled={busy} onClick={() => onConfirm(item.id)}>
-                <Check size={15} />
-                {busy ? 'Confirmando…' : 'Confirmar'}
-              </button>
+              {actions.discard ? (
+                <button type="button" className={outlineButton} disabled={busy} onClick={() => onDiscard(item.id)}>
+                  Descartar
+                </button>
+              ) : null}
+              {actions.edit ? (
+                <button type="button" className={outlineButton} onClick={() => onOpenItem(item.id)}>
+                  Editar
+                </button>
+              ) : null}
+              {actions.confirm ? (
+                <button type="button" className={primaryButton} disabled={busy} onClick={() => onConfirm(item.id)}>
+                  <Check size={15} />
+                  {busy ? 'Confirmando…' : 'Confirmar'}
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -220,19 +247,33 @@ export function TypeScreen({ data, type, onOpenItem }: { data: BoardData; type: 
   const rejected = (data.rejected ?? []).filter((item) => item.type === type)
   const confirmed = items.filter((item) => item.status === 'confirmado').length
   const proposed = items.filter((item) => item.status === 'propuesto').length
+  const total = items.length + rejected.length
+  if (missingContext(data.issues)) {
+    return (
+      <div>
+        <h1 className="text-[28px] font-semibold tracking-tight">{typeTitle[type]}</h1>
+        <div className="mt-5">
+          <MissingContextNotice />
+        </div>
+      </div>
+    )
+  }
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight">{typeTitle[type]}</h1>
-          <p className="mt-1 text-sm text-[#6f6f6d]">{typeIntro(type, items.length + rejected.length, confirmed, proposed, rejected.length)}</p>
+          {total > 0 ? <p className="mt-1 text-sm text-[#6f6f6d]">{typeIntro(type, total, confirmed, proposed, rejected.length)}</p> : null}
         </div>
       </div>
       <div className="mt-5 space-y-4">
-        {type === 'BR' ? <BusinessView items={items} onOpenItem={onOpenItem} /> : null}
+        {type === 'BR' && items.length === 0 ? <EmptyPanel>Todavía no hay reglas de negocio.</EmptyPanel> : null}
+        {type === 'BR' && items.length > 0 ? <BusinessView items={items} onOpenItem={onOpenItem} /> : null}
         {type === 'AR' ? <ArchitectureView data={data} items={items} onOpenItem={onOpenItem} /> : null}
-        {type === 'DT' ? <EntityView items={items} onOpenItem={onOpenItem} /> : null}
-        {type === 'HR' ? <QualityView items={items} rejected={rejected} onOpenItem={onOpenItem} /> : null}
+        {type === 'DT' && items.length === 0 ? <EmptyPanel>Todavía no hay estructuras de datos.</EmptyPanel> : null}
+        {type === 'DT' && items.length > 0 ? <EntityView items={items} onOpenItem={onOpenItem} /> : null}
+        {type === 'HR' && total === 0 ? <EmptyPanel>Todavía no hay reglas de calidad.</EmptyPanel> : null}
+        {type === 'HR' && total > 0 ? <QualityView items={items} rejected={rejected} onOpenItem={onOpenItem} /> : null}
       </div>
     </div>
   )
@@ -266,6 +307,13 @@ function BusinessView({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="border-t border-[#f2f2f0] py-3 text-[#6f6f6d]">
+                  Ninguna regla coincide con este filtro.
+                </td>
+              </tr>
+            ) : null}
             {rows.map((item) => (
               <tr key={item.id} className="cursor-pointer border-t border-[#f2f2f0]" onClick={() => onOpenItem(item.id)}>
                 <td className="py-3 pr-3"><IdPill id={item.id} /></td>
@@ -290,30 +338,42 @@ function ArchitectureView({ data, items, onOpenItem }: { data: BoardData; items:
   return (
     <>
       <section className={`${card} p-4`}>
-        <h2 className="font-semibold">Capas <span className="font-normal text-[#8a8a88]">layers: [{data.layers.join(', ')}]</span></h2>
-        <ol className="mt-4 space-y-3">
-          {data.layers.map((layer, index) => (
-            <li key={layer}>
-              {index > 0 ? <p className="pb-3 text-center text-[#b0b0ae]">↓</p> : null}
-              <div className="rounded-xl border border-[#e7e7e4] p-4">
-                <p className="text-xs text-[#8a8a88]">Capa {index + 1}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-3">
-                  <p className="text-lg font-semibold">{layer}</p>
-                  {items
-                    .filter((item) => item.layer === layer)
-                    .map((item) => (
-                      <button key={item.id} type="button" className="cursor-pointer rounded-lg border border-[#e4e4e1] px-3 py-2 text-left text-sm" onClick={() => onOpenItem(item.id)}>
-                        <IdPill id={item.id} /> <span className="ml-2">{item.title}</span>
-                      </button>
-                    ))}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <h2 className="font-semibold">
+          Capas{' '}
+          <span className="font-normal text-[#8a8a88]">
+            {data.layers.length === 0 ? 'sin capas en la configuración' : `layers: [${data.layers.join(', ')}]`}
+          </span>
+        </h2>
+        {data.layers.length === 0 ? <p className="mt-4 text-sm text-[#6f6f6d]">Todavía no hay capas. Se declaran en Ajustes.</p> : null}
+        {data.layers.length > 0 ? (
+          <ol className="mt-4 space-y-3">
+            {data.layers.map((layer, index) => {
+              const layerItems = items.filter((item) => item.layer === layer)
+              return (
+                <li key={layer}>
+                  {index > 0 ? <p className="pb-3 text-center text-[#b0b0ae]">↓</p> : null}
+                  <div className="rounded-xl border border-[#e7e7e4] p-4">
+                    <p className="text-xs text-[#8a8a88]">Capa {index + 1}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-3">
+                      <p className="text-lg font-semibold">{layer}</p>
+                      {layerItems.length === 0 ? <span className="text-sm text-[#8a8a88]">Sin ítems en esta capa.</span> : null}
+                      {layerItems.map((item) => (
+                        <button key={item.id} type="button" className="cursor-pointer rounded-lg border border-[#e4e4e1] px-3 py-2 text-left text-sm" onClick={() => onOpenItem(item.id)}>
+                          <IdPill id={item.id} /> <span className="ml-2">{item.title}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        ) : null}
       </section>
       <section className={`${card} p-4`}>
         <h2 className="mb-3 font-semibold">Patrones</h2>
+        {patterns.length === 0 ? <p className="text-sm text-[#6f6f6d]">Todavía no hay patrones.</p> : null}
+        {patterns.length > 0 ? (
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-[#8a8a88]">
             <tr>
@@ -336,6 +396,7 @@ function ArchitectureView({ data, items, onOpenItem }: { data: BoardData; items:
             ))}
           </tbody>
         </table>
+        ) : null}
       </section>
     </>
   )
@@ -451,6 +512,7 @@ function QualityView({ items, rejected, onOpenItem }: { items: BoardItem[]; reje
                 <p className="font-semibold text-[#1a1a1a]">{momentTitle[moment]}</p>
                 <p className="mt-0.5 text-xs text-[#8a8a88]">{momentHint[moment]}</p>
                 <ul className="mt-3 space-y-2">
+                  {items.some((item) => item.when === moment) ? null : <li className="text-sm text-[#8a8a88]">Sin reglas en este momento.</li>}
                   {items
                     .filter((item) => item.when === moment)
                     .map((item) => (
@@ -485,6 +547,13 @@ function QualityView({ items, rejected, onOpenItem }: { items: BoardItem[]; reje
             </tr>
           </thead>
           <tbody>
+            {items.length === 0 && rejected.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="border-t border-[#f2f2f0] py-3 text-[#6f6f6d]">
+                  Todavía no hay reglas de calidad.
+                </td>
+              </tr>
+            ) : null}
             {items.map((item) => (
               <tr key={item.id} className="cursor-pointer border-t border-[#f2f2f0]" onClick={() => onOpenItem(item.id)}>
                 <td className="py-3"><IdPill id={item.id} /></td>
@@ -807,48 +876,6 @@ function ItemStatus({ item }: { item: BoardItem }) {
   return <span className="inline-flex items-center gap-1 text-sm text-[#3f3f3d]"><Check size={14} /> Confirmado</span>
 }
 
-type AttentionRow = {
-  id: string
-  title: string
-  tone: 'propuesto' | 'error'
-  kind: string
-  meta: string
-  line: number
-  message: string
-  item?: BoardItem
-}
-
-function attention(data: BoardData): AttentionRow[] {
-  const rows: AttentionRow[] = []
-  const flagged = new Set((data.issues ?? []).map((issue) => /([A-Z]{2}-\d{3})\.md$/.exec(issue.file)?.[1]).filter((id): id is string => Boolean(id)))
-  for (const item of data.items) {
-    if (flagged.has(item.id)) continue
-    if (item.status !== 'propuesto') continue
-    rows.push({
-      id: item.id,
-      title: item.title,
-      tone: 'propuesto',
-      kind: typeSingular[item.type],
-      meta: `${typeSingular[item.type]} · ${sourceFile(item)}`,
-      line: item.sourcePreview?.focus ?? 1,
-      message: '',
-      item,
-    })
-  }
-  for (const rejected of data.rejected ?? []) {
-    rows.push({
-      id: rejected.id,
-      title: rejected.title,
-      tone: 'error',
-      kind: rejected.type ? typeSingular[rejected.type] : 'Archivo',
-      meta: errorMeta(rejected),
-      line: rejected.line,
-      message: rejected.message,
-    })
-  }
-  return rows.sort((left, right) => left.id.localeCompare(right.id))
-}
-
 function entityNodes(items: BoardItem[]): { item: BoardItem; link?: string }[] {
   const byId = new Map(items.map((item) => [item.id, item]))
   const owner = items.find((item) => (item.relations?.length ?? 0) > 0)
@@ -863,6 +890,14 @@ function entityNodes(items: BoardItem[]): { item: BoardItem; link?: string }[] {
   const used = new Set(nodes.map((node) => node.item.id))
   for (const item of items) if (!used.has(item.id)) nodes.push({ item })
   return nodes
+}
+
+function EmptyPanel({ children }: { children: string }) {
+  return (
+    <section className={`${card} px-4 py-6`}>
+      <EmptyNotice>{children}</EmptyNotice>
+    </section>
+  )
 }
 
 function typeIntro(type: ItemType, total: number, confirmed: number, proposed: number, errors: number): string {
@@ -880,21 +915,12 @@ function titleOf(data: BoardData, id: string): string {
   return data.items.find((item) => item.id === id)?.title ?? id
 }
 
-function sourceFile(item: BoardItem): string {
-  return item.source.replace(/^sources\//, '').replace('#L', ':')
-}
-
 function detectedWhen(rows: AttentionRow[]): string {
   const times = rows.flatMap((row) => (row.item?.modifiedAt ? [row.item.modifiedAt] : []))
   const latest = times.sort().at(-1)
   if (!latest) return '.'
   const when = relativeTime(latest)
   return when ? ` ${when}.` : '.'
-}
-
-function errorMeta(rejected: RejectedItem): string {
-  if (rejected.field === 'when' && rejected.value) return `${rejected.field}: ${rejected.value} no es válido · línea ${rejected.line}`
-  return `${rejected.field}: ${rejected.message} · línea ${rejected.line}`
 }
 
 function referenceIds(item: BoardItem): string[] {

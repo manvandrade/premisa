@@ -1,6 +1,7 @@
 import { Check, ChevronRight, History, Plus, X } from 'lucide-react'
 import { Fragment } from 'react'
-import { cardinalityLabel, matchesQuery, relativeTime } from '@/lib/format'
+import { cardinalityLabel, matchesQuery, missingContext, relativeTime } from '@/lib/format'
+import { MissingContextNotice } from '@/components/notices'
 import type { ActivityEntry, BoardData, BoardItem, ItemIssue, ItemType } from '@/lib/types'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
@@ -51,15 +52,18 @@ export function Board({
   onGenerate: () => void
 }) {
   const counts = data ? countBoard(data) : null
+  const missing = data ? missingContext(data.issues) : false
 
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[28px] font-semibold tracking-tight text-[#1a1a1a]">{data?.project ?? 'Tablero'}</h1>
-          {counts ? (
+          {counts && !missing ? (
             <p className="mt-1 text-sm text-[#6f6f6d]">
-              {counts.confirmed} de {counts.total} {counts.total === 1 ? 'ítem confirmado' : 'ítems confirmados'}.
+              {counts.total === 0
+                ? 'Todavía no hay ítems en .context.'
+                : `${counts.confirmed} de ${counts.total} ${counts.total === 1 ? 'ítem confirmado' : 'ítems confirmados'}.`}
               {counts.waiting > 0
                 ? ` ${counts.waiting} ${counts.waiting === 1 ? 'espera' : 'esperan'} revisión antes de generar los archivos.`
                 : ''}
@@ -80,7 +84,8 @@ export function Board({
       <div className="mt-5 space-y-4">
         {error ? <ErrorNotice message={error} /> : null}
         {!error && loading ? <p className="text-sm text-[#6f6f6d]">Cargando contexto…</p> : null}
-        {!error && data && counts ? (
+        {!error && data && missing ? <MissingContextNotice /> : null}
+        {!error && data && counts && !missing ? (
           <BoardContent
             data={data}
             counts={counts}
@@ -259,7 +264,7 @@ function TypeCard({
         </button>
       </header>
       {visible.length === 0 && !(type === 'AR' && layers.length > 0) ? (
-        <p className="text-sm text-[#8a8a88]">{querying ? 'Ningún ítem coincide.' : 'Sin ítems.'}</p>
+        <p className="text-sm text-[#8a8a88]">{querying ? 'Ningún ítem coincide con la búsqueda.' : 'Todavía no hay ítems de este tipo.'}</p>
       ) : null}
       {type === 'BR' && visible.length > 0 ? <RulePreview items={visible} /> : null}
       {type === 'AR' && (visible.length > 0 || layers.length > 0) ? <LayerPreview items={visible} layers={layers} /> : null}
@@ -497,6 +502,7 @@ function reviewRows(data: BoardData, visible: BoardItem[], query: string): Revie
   const known = new Set(data.items.map((item) => item.id))
   const seen = new Set<string>()
   for (const issue of data.issues) {
+    if (issue.code === 'missing-context') continue
     const id = issueItemId(issue.file)
     const key = id ?? issue.file
     if ((id && known.has(id)) || seen.has(key)) continue

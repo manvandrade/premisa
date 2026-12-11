@@ -20,6 +20,7 @@ export type ProjectSnapshot = {
   proposed: number
   errors: number
   layers: string[]
+  missing: boolean
 }
 
 export function Sidebar({
@@ -182,7 +183,9 @@ function ProjectMenu({
             </span>
           </div>
           <div className="mx-1.5 my-1 border-t border-[#f0f0ec]" />
-          {snapshot ? (
+          {snapshot?.missing ? (
+            <p className="px-2 py-2 text-[13px] text-[#6f6f6d]">Este proyecto todavía no tiene .context.</p>
+          ) : snapshot ? (
             <div className="px-2 py-1.5">
               <p className="text-[11px] font-medium text-[#9b9b96]">En .context</p>
               <p className="mt-1 text-[13px] leading-5 text-[#1a1a1a]">
@@ -195,7 +198,9 @@ function ProjectMenu({
               ) : null}
               {snapshot.layers.length > 0 ? (
                 <p className="mt-1.5 truncate text-[12px] text-[#6f6f6d]">{snapshot.layers.join(' · ')}</p>
-              ) : null}
+              ) : (
+                <p className="mt-1.5 text-[12px] text-[#8a8a86]">Sin capas en la configuración.</p>
+              )}
             </div>
           ) : (
             <p className="px-2 py-2 text-[13px] text-[#6f6f6d]">El contexto todavía no está cargado.</p>

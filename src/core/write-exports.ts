@@ -1,14 +1,13 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { Item } from './item'
 import { loadContext } from './load-context'
 import {
   EXPORT_DOCS,
   EXPORT_PATHS,
+  itemToExport,
   markerInExportItem,
   renderExportFile,
   type ExportDoc,
-  type ExportItem,
 } from './render-export'
 import { writeFileAtomic } from './write-item'
 
@@ -35,7 +34,7 @@ export function writeExports(root: string, docs: readonly ExportDoc[], includePr
     return { ok: false, code: 'missing-context', message: 'Context not found' }
   }
 
-  const items = loaded.items.map((entry) => exportItemFrom(entry.item))
+  const items = loaded.items.map((entry) => itemToExport(entry.item, entry.body))
   const tainted = items.find((item) => (includeProposed || item.status === 'confirmado') && markerInExportItem(item))
   if (tainted) {
     return { ok: false, code: 'marker-in-content', id: tainted.id, message: 'Item contains premisa markers' }
@@ -72,21 +71,3 @@ function exportFilePath(root: string, doc: ExportDoc): string {
   return resolved
 }
 
-function exportItemFrom(item: Item): ExportItem {
-  if (item.type === 'AR') {
-    return { id: item.id, type: item.type, status: item.status, title: item.title, layer: item.layer, stance: item.stance }
-  }
-  if (item.type === 'HR') {
-    return { id: item.id, type: item.type, status: item.status, title: item.title, command: item.command, when: item.when }
-  }
-  if (item.type === 'BR') {
-    return { id: item.id, type: item.type, status: item.status, title: item.title, when: item.when, then: item.then }
-  }
-  return {
-    id: item.id,
-    type: item.type,
-    status: item.status,
-    title: item.title,
-    fields: item.fields.map((field) => ({ name: field.name })),
-  }
-}
