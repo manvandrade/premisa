@@ -12,14 +12,14 @@ import {
   writeExports,
   type MergeBlockResult,
 } from '../src/core/index'
-import { itemToExport } from '../src/core/render-export'
+import { itemToExport, renderExportBlock } from '../src/core/render-export'
 
 type AgentsEntry = { item: Parameters<typeof itemToExport>[0]; body: string }
 
 const agentsAdapter = findAdapter(defaultRegistry, 'agents')!
 
 function renderAgentsBlock(entries: readonly AgentsEntry[]): string {
-  return agentsAdapter.renderBlock(entries.map((entry) => itemToExport(entry.item, entry.body)), false, {})
+  return renderExportBlock(agentsAdapter, entries.map((entry) => itemToExport(entry.item, entry.body)), false, {})
 }
 
 /** What writeExports puts in a new AGENTS.md: the file heading, then the block. */
@@ -41,6 +41,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cli = 'src/cli/index.ts'
 
 const EMPTY_AGENTS_BLOCK = `<!-- premisa:start -->
+<!-- ítems: ninguno -->
 
 Contexto de producto y reglas de negocio: ver \`.context/brief.md\`
 
@@ -82,7 +83,7 @@ function premisa(args: string[]) {
 describe('agents adapter block', () => {
   it('arma el bloque de test-project con la línea al brief y los HR confirmados', () => {
     const block = renderAgentsBlock(fixtureEntries())
-    expect(block.startsWith('<!-- premisa:start -->\n\nContexto de producto y reglas de negocio: ver `.context/brief.md`\n\n## Calidad')).toBe(true)
+    expect(block.startsWith('<!-- premisa:start -->\n<!-- ítems: HR-001, HR-002, HR-003 -->\n\nContexto de producto y reglas de negocio: ver `.context/brief.md`\n\n## Calidad')).toBe(true)
     expect(block).not.toContain('## Arquitectura')
     expect(block).toContain('### HR-001 Lint sin errores')
     expect(block).toContain('- Comando: `pnpm lint`')

@@ -97,6 +97,11 @@ export const briefAdapter: ExportAdapter = {
   help: 'Las reglas recomendadas de negocio, arquitectura y datos, más producto, glosario y decisiones clave. Las obligatorias solo se citan por su ID.',
   tab: 'brief.md',
   includes: isShould,
+  // Its own items, plus the constitution ids it references and the glossary and decision entries.
+  includedIds: (items, includeProposed) =>
+    itemsForExport(items, includeProposed)
+      .filter((item) => isShould(item) || isMust(item) || (item.type === 'DT' && item.definition) || (item.type === 'AR' && item.decision))
+      .map((item) => item.id),
   renderBlock: (items, includeProposed, context) => {
     const exported = itemsForExport(items, includeProposed)
     return renderSectionsBlock(sections, items.filter(isShould), includeProposed, {

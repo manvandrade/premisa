@@ -283,6 +283,9 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
                         {label.detail} · {plan.ok ? countLabel(plan.count) : '—'}
                       </span>
                     </span>
+                    {data.exports?.byDoc[doc]?.edited && stateOf(doc) === 'stale' ? (
+                      <span className="mt-1 block text-xs text-amber-800">Alguien editó el bloque de premisa a mano. Al escribir, esos cambios se reemplazan.</span>
+                    ) : null}
                     {leaving[doc].map((entry) => (
                       <span key={entry.id} className="mt-0.5 block text-xs text-diff-del-text">
                         Sale {entry.id}: {leavingText[entry.reason]}

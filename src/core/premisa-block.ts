@@ -42,3 +42,10 @@ function findMarkerSpan(raw: string): 'none' | 'invalid' | { start: number; end:
   if (ends[0].start < starts[0].start) return 'invalid'
   return { start: starts[0].start, end: ends[0].end }
 }
+
+/** The marked block, start marker to end marker inclusive, with LF line ends; null when the markers are missing or invalid. */
+export function extractPremisaBlock(content: string): string | null {
+  const span = findMarkerSpan(content)
+  if (span === 'none' || span === 'invalid') return null
+  return withNewline(content.slice(span.start, span.end), '\n')
+}

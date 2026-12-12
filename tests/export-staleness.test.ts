@@ -48,6 +48,7 @@ describe('exportStaleness', () => {
       // Without severity every BR, AR and DT reads as should, so the brief also expects AR-001.
       entering: ['AR-001', 'BR-002'],
       leaving: [{ id: 'BR-003', reason: 'proposed' }],
+      edited: false,
     })
     expect(result.byDoc.agents).toEqual({
       generated: true,
@@ -55,8 +56,9 @@ describe('exportStaleness', () => {
       cited: ['AR-001'],
       entering: [],
       leaving: [{ id: 'AR-001', reason: 'moved' }],
+      edited: false,
     })
-    expect(result.byDoc.constitution).toEqual({ generated: false, stale: false, cited: [], entering: [], leaving: [] })
+    expect(result.byDoc.constitution).toEqual({ generated: false, stale: false, cited: [], entering: [], leaving: [], edited: false })
     expect(result.stale).toBe(true)
   })
 

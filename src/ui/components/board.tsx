@@ -65,7 +65,7 @@ export function Board({
           {counts && !missing ? (
             <p className="mt-1 text-sm text-gray-500">
               {counts.total === 0
-                ? 'Todavía no hay ítems en .context.'
+                ? 'Todavía no hay ítems en .context'
                 : `${counts.confirmed} de ${counts.total} ${counts.total === 1 ? 'ítem confirmado' : 'ítems confirmados'}.`}
               {counts.waiting > 0
                 ? ` ${counts.waiting} ${counts.waiting === 1 ? 'espera' : 'esperan'} revisión antes de generar los archivos.`

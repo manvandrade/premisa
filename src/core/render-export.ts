@@ -183,13 +183,48 @@ export function renderSectionsBlock(
   return `${lines.join('\n')}\n`
 }
 
+const HEADER = /^<!-- ítems: (.+) -->$/
+const NO_IDS = 'ninguno'
+
+/** Ids a file includes: the adapter's own list, or the exported items it holds. Sorted, without repeats. */
+export function includedIds(adapter: ExportAdapter, items: readonly ExportItem[], includeProposed: boolean, context: ExportContext = {}): string[] {
+  const ids = adapter.includedIds
+    ? adapter.includedIds(items, includeProposed, context)
+    : itemsForExport(items.filter((item) => adapter.includes(item)), includeProposed).map((item) => item.id)
+  return [...new Set(ids)].sort(compareIds)
+}
+
+/**
+ * The adapter's block with the traceability header right after the start marker:
+ * `<!-- ítems: AR-001, BR-002 -->`. Every adapter gets it; none has to write it.
+ */
 export function renderExportBlock(
   adapter: ExportAdapter,
   items: readonly ExportItem[],
   includeProposed: boolean,
   context: ExportContext = {},
 ): string {
-  return adapter.renderBlock(items, includeProposed, context)
+  const block = adapter.renderBlock(items, includeProposed, context)
+  const ids = includedIds(adapter, items, includeProposed, context)
+  const header = `<!-- ítems: ${ids.length > 0 ? ids.join(', ') : NO_IDS} -->`
+  const start = `${START_MARKER}\n`
+  return block.startsWith(start) ? `${start}${header}\n${block.slice(start.length)}` : block
+}
+
+/** Ids listed in the header inside the premisa block; [] when there is none. */
+export function headerIds(content: string): string[] {
+  let inside = false
+  for (const raw of content.split('\n')) {
+    const line = raw.replace(/\r$/, '').trim()
+    if (line === START_MARKER) inside = true
+    else if (line === END_MARKER) return []
+    else if (inside) {
+      const match = HEADER.exec(line)
+      if (!match) return []
+      return match[1] === NO_IDS ? [] : match[1]!.split(',').map((id) => id.trim())
+    }
+  }
+  return []
 }
 
 /** The adapter's block merged into the file between premisa markers; text outside them is kept. */
