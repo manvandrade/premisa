@@ -13,12 +13,19 @@ import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
 import { readActivity, type ActivityEntry } from './read-activity'
 import { readReviewer, type Reviewer } from './read-reviewer'
+import { itemSeverity, type Scope, type Severity } from './severity'
 
 export type BoardViewItem = {
   id: string
   type: Item['type']
   title: string
   status: Item['status']
+  /** Resolved: an item without severity reads as should. */
+  severity: Severity
+  /** The file has no severity key; review shows a notice. */
+  severityMissing?: true
+  scope?: Scope
+  origin?: string
   source: string
   modifiedAt: string
   traced: boolean
@@ -114,6 +121,7 @@ function toView(root: string, entry: LoadedItem): BoardViewItem {
     type: item.type,
     title: item.title,
     status: item.status,
+    severity: itemSeverity(item),
     source: item.source,
     modifiedAt: statSync(entry.file).mtime.toISOString(),
     traced: inspectSourceRef(root, item.source).ok,
@@ -121,6 +129,9 @@ function toView(root: string, entry: LoadedItem): BoardViewItem {
     document: readDocument(entry.file),
     sourcePreview: previewSource(root, item.source),
   }
+  if (item.severity === undefined) view.severityMissing = true
+  if (item.scope !== undefined) view.scope = item.scope
+  if (item.origin !== undefined) view.origin = item.origin
   if (item.related !== undefined) view.related = item.related
   if (item.review_note !== undefined) view.reviewNote = item.review_note
 

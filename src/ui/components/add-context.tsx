@@ -3,6 +3,7 @@ import { Segmented } from '@/components/controls'
 import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { nextFreeId, type ItemType } from '../../core/next-id'
+import { parseScopeInput, severityLabel, SEVERITIES } from '../../core/severity'
 import { ApiError, apiFetch } from '@/lib/api'
 import type { BoardItem, IdPrefixes } from '@/lib/types'
 
@@ -318,6 +319,9 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
   const [fields, setFields] = useState<FieldRow[]>([{ name: '', type: '' }])
   const [command, setCommand] = useState('')
   const [hrWhen, setHrWhen] = useState<(typeof hrWhenOptions)[number]>('commit')
+  const [severity, setSeverity] = useState('')
+  const [scope, setScope] = useState('')
+  const [origin, setOrigin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -372,6 +376,9 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       fields,
       command: command.trim(),
       hrWhen,
+      severity,
+      scope,
+      origin: origin.trim(),
     })
     if (typeof payload === 'string') {
       setError(payload)
@@ -391,6 +398,9 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       setThenValue('')
       setCommand('')
       setFields([{ name: '', type: '' }])
+      setSeverity('')
+      setScope('')
+      setOrigin('')
       setIdEdited(false)
       setCreated(body.id ?? id.trim())
       onCreated()
@@ -594,6 +604,20 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           </label>
         </>
       ) : null}
+      <label className="block">
+        <span className={labelClass}>Severidad</span>
+        <span className={hintClass}>DEBE si es obligatoria; DEBERÍA si es una recomendación.</span>
+        <select className={inputClass} value={severity} onChange={(event) => setSeverity(event.target.value)}>
+          <option value="">Sin indicar (se lee {severityLabel.should})</option>
+          {SEVERITIES.map((option) => (
+            <option key={option} value={option}>
+              {severityLabel[option]} ({option})
+            </option>
+          ))}
+        </select>
+      </label>
+      <Field label="Alcance" hint="Opcional. global, o rutas separadas por comas: src/pagos/**." value={scope} onChange={setScope} />
+      <Field label="Origen" hint="Opcional. Quién la definió y por qué." value={origin} onChange={setOrigin} />
       {created ? (
         <p role="status" className="text-sm">
           Ítem {created} creado. Queda por revisar en el tablero.
@@ -690,6 +714,9 @@ function itemPayload(prefixes: IdPrefixes, input: {
   fields: FieldRow[]
   command: string
   hrWhen: (typeof hrWhenOptions)[number]
+  severity: string
+  scope: string
+  origin: string
 }): Record<string, unknown> | string {
   const code = prefixes[input.type]
   if (!new RegExp(`^(?:${input.type}|${code})-\\d{3}$`).test(input.id)) return `El id tiene que ser como ${code}-004.`
@@ -704,6 +731,10 @@ function itemPayload(prefixes: IdPrefixes, input: {
     status: 'propuesto',
     source: `sources/${input.source}#L${input.line}`,
   }
+  if (input.severity.length > 0) item.severity = input.severity
+  const scope = parseScopeInput(input.scope)
+  if (scope !== undefined) item.scope = scope
+  if (input.origin.length > 0) item.origin = input.origin
 
   if (input.type === 'BR') {
     if (input.when.length === 0 || input.thenValue.length === 0) return 'When y then son obligatorios.'

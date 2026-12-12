@@ -1,3 +1,7 @@
+import type { Scope, Severity } from '../../core/severity'
+
+export type { Scope, Severity }
+
 export type ItemType = 'BR' | 'AR' | 'DT' | 'HR'
 export type ItemStatus = 'propuesto' | 'confirmado'
 
@@ -6,6 +10,12 @@ export type BoardItem = {
   type: ItemType
   title: string
   status: ItemStatus
+  /** must or should; the server resolves a missing value to should. */
+  severity?: Severity
+  /** The item file has no severity key. */
+  severityMissing?: true
+  scope?: Scope
+  origin?: string
   source: string
   modifiedAt: string
   traced: boolean

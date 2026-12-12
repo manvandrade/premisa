@@ -23,6 +23,8 @@ const badgeVariants = cva(
         proposed: "rounded bg-status-proposed-soft px-1.5 text-status-proposed-text",
         error: "rounded bg-status-error-soft px-1.5 text-status-error-text",
         confirmed: "rounded bg-status-confirmed-soft px-1.5 text-status-confirmed-text [&>svg]:size-3",
+        must: "rounded bg-gray-900 px-1.5 text-[11px] font-semibold tracking-wide text-white",
+        should: "rounded border-gray-300 bg-white px-1.5 text-[11px] font-semibold tracking-wide text-gray-600",
       },
     },
     defaultVariants: {

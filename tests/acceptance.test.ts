@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
 import { loadConfig } from '../src/core/config'
 import { readIdPrefixes } from '../src/core/id-prefixes'
+import { presentBoard } from '../src/core/present-board'
+import { runCheck } from '../src/core/check'
 import { saveSettings } from '../src/core/save-settings'
+import { writeItem } from '../src/core/write-item'
 import { writeExports } from '../src/core/write-exports'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
@@ -39,5 +42,25 @@ describe('acceptance: existing ids and prefixes never change', () => {
     ).toEqual({ ok: true })
 
     expect(idSnapshot(dir)).toEqual(before)
+  })
+})
+
+describe('acceptance: an item without severity is treated as should, with a review notice, without breaking loading', () => {
+  it('loads, passes check and reaches the board as should with the notice flag', () => {
+    const root = copyProject()
+    const result = writeItem(root, {
+      id: 'BR-009',
+      type: 'BR',
+      title: 'Máximo dos reservas por día',
+      status: 'propuesto',
+      when: 'El socio ya tiene dos reservas ese día',
+      then: 'Rechazar la reserva',
+      source: 'sources/notas-reservas.md#L2',
+    })
+    expect(result).toMatchObject({ ok: true })
+
+    expect(runCheck(root).issues.some((issue) => issue.file.endsWith('BR-009.md'))).toBe(false)
+    const item = presentBoard(root).items.find((entry) => entry.id === 'BR-009')
+    expect(item).toMatchObject({ severity: 'should', severityMissing: true })
   })
 })

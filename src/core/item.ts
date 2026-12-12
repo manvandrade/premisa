@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DEFAULT_ID_PREFIXES, type IdPrefixes, type ItemType } from './id-prefixes'
+import { SEVERITIES } from './severity'
 
 const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
 const DT_ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
@@ -7,12 +8,17 @@ const SOURCE_PATTERN = /^.+#L[1-9]\d*$/
 
 const idSchema = z.string().regex(ID_PATTERN, 'Invalid id')
 const sourceSchema = z.string().regex(SOURCE_PATTERN, 'Invalid source')
+const globSchema = z.string().trim().min(1, 'Empty glob')
+const scopeSchema = z.union([z.literal('global'), z.array(globSchema).min(1, 'Scope list is empty')], 'Scope must be global or a list of globs')
 
 const commonShape = {
   id: idSchema,
   title: z.string('Title is required'),
   status: z.enum(['propuesto', 'confirmado'], 'Invalid status'),
   source: sourceSchema,
+  severity: z.enum(SEVERITIES, 'Severity must be must or should').optional(),
+  scope: scopeSchema.optional(),
+  origin: z.string().trim().min(1, 'Origin is empty').optional(),
   related: z.array(idSchema).optional(),
   review_note: z.string().optional(),
 }

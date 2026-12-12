@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { IdPill, StatusTag } from '@/components/item-badges'
+import { IdPill, SeverityTag, StatusTag } from '@/components/item-badges'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, GitCommitHorizontal, GitMerge, ListChecks, Search, SquareCheck, X, type LucideIcon } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
 import { PreviewRow, PreviewSection } from '@/components/fitted-preview'
@@ -18,6 +18,8 @@ import {
   reviewTypeLabel,
   reviewTypeOrder,
   rowType,
+  scopeText,
+  severityNotice,
   type AttentionRow,
 } from '@/lib/attention'
 import { sameLineGroups } from '../../core/review-checks'
@@ -527,6 +529,12 @@ function ReviewDetail({
             </div>
           ) : null}
 
+          {severityNotice(item) ? (
+            <div className="mt-4">
+              <AmberNotice icon={<CircleAlert size={18} />}>{severityNotice(item)}</AmberNotice>
+            </div>
+          ) : null}
+
           {siblings.length > 0 ? (
             <div className="mt-4">
               <AmberNotice
@@ -553,6 +561,9 @@ function ReviewDetail({
           ) : null}
 
           <div className="mt-5 text-sm">
+            <SeverityDetail item={item} />
+            <Detail label="Alcance" value={scopeText(item.scope)} />
+            <Detail label="Origen" value={item.origin} />
             <Detail label="Capa" value={item.layer} />
             <Detail label="Clase" value={item.kind ? kindLabel[item.kind] : undefined} />
             {item.stance ? (
@@ -1355,6 +1366,9 @@ export function ItemScreen({
           ) : null}
           <Card asChild className="p-4 text-sm"><section>
             <h2 className="mb-3 font-semibold">Detalles</h2>
+            <SeverityDetail item={item} />
+            <Detail label="Alcance" value={scopeText(item.scope)} />
+            <Detail label="Origen" value={item.origin} />
             <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order ? ` · paso ${item.order}` : ''}` : undefined} />
             <Detail label="Capa" value={item.layer} />
             {item.stance ? (
@@ -1493,6 +1507,16 @@ function StanceTag({ stance }: { stance: 'usar' | 'evitar' }) {
     <span className="inline-flex items-center gap-1 rounded-md bg-status-confirmed-soft px-1.5 py-0.5 text-xs font-medium text-status-confirmed-text">
       <Check size={12} strokeWidth={2.5} aria-hidden="true" /> Usar
     </span>
+  )
+}
+
+function SeverityDetail({ item }: { item: BoardItem }) {
+  return (
+    <div className="flex items-center gap-3 border-t border-gray-100 py-2 first:border-t-0">
+      <span className="w-24 shrink-0 text-gray-400">Severidad</span>
+      <SeverityTag severity={item.severity} />
+      {item.severityMissing ? <span className="text-xs text-gray-500">Sin indicar en el archivo</span> : null}
+    </div>
   )
 }
 

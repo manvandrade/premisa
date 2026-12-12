@@ -1,4 +1,5 @@
-import type { BoardData, BoardItem, ItemType, RejectedItem } from './types'
+import { DEFAULT_SEVERITY, severityLabel } from '../../core/severity'
+import type { BoardData, BoardItem, ItemType, RejectedItem, Scope } from './types'
 
 const typeSingular: Record<ItemType, string> = {
   BR: 'Regla de negocio',
@@ -81,6 +82,17 @@ function sourceFile(item: BoardItem): string {
 function errorMeta(rejected: RejectedItem): string {
   if (rejected.field === 'when' && rejected.value) return `${rejected.field}: ${rejected.value} no es válido · línea ${rejected.line}`
   return `${rejected.field}: ${rejected.message} · línea ${rejected.line}`
+}
+
+/** Review notice for an item whose file does not declare severity. */
+export function severityNotice(item: BoardItem): string | null {
+  if (!item.severityMissing) return null
+  return `Sin severity: se trata como ${severityLabel[DEFAULT_SEVERITY]}. Añade severity: must o should en el archivo.`
+}
+
+export function scopeText(scope: Scope | undefined): string | undefined {
+  if (scope === undefined) return undefined
+  return scope === 'global' ? 'Global' : scope.join(', ')
 }
 
 export const reviewTypeOrder: ItemType[] = ['AR', 'HR', 'BR', 'DT']

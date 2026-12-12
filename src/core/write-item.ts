@@ -11,10 +11,10 @@ const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
 const STATUS_LINE = /^(\s*status\s*:\s*)(["']?)(propuesto|confirmado)\2(.*)$/
 
 export const KEY_ORDER: Record<Item['type'], readonly string[]> = {
-  BR: ['id', 'type', 'title', 'status', 'review_note', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
-  AR: ['id', 'type', 'title', 'status', 'review_note', 'layer', 'kind', 'stance', 'related', 'source'],
-  DT: ['id', 'type', 'title', 'status', 'review_note', 'fields', 'relations', 'related', 'source'],
-  HR: ['id', 'type', 'title', 'status', 'review_note', 'command', 'when', 'related', 'source'],
+  BR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
+  AR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'layer', 'kind', 'stance', 'related', 'source'],
+  DT: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'fields', 'relations', 'related', 'source'],
+  HR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'command', 'when', 'related', 'source'],
 }
 
 type ValidItem = Extract<ValidateItemResult, { ok: true }>

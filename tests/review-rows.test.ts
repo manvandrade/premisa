@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupRows, matchesQuery, proposedSources, type AttentionRow } from '../src/ui/lib/attention'
+import { groupRows, matchesQuery, proposedSources, scopeText, severityNotice, type AttentionRow } from '../src/ui/lib/attention'
 import type { BoardItem, ItemType } from '../src/ui/lib/types'
 
 function row(id: string, title: string, source: string, tone: 'propuesto' | 'error' = 'propuesto'): AttentionRow {
@@ -41,5 +41,26 @@ describe('review rows', () => {
 
   it('lists the distinct source files of proposed items', () => {
     expect(proposedSources(rows)).toEqual(['notas-reservas.md', 'reglas.md'])
+  })
+})
+
+describe('severity in review', () => {
+  const item = row('BR-009', 'Máximo dos reservas', 'sources/reglas.md#L3').item!
+
+  it('warns when the item does not declare severity', () => {
+    expect(severityNotice({ ...item, severity: 'should', severityMissing: true })).toBe(
+      'Sin severity: se trata como DEBERÍA. Añade severity: must o should en el archivo.',
+    )
+  })
+
+  it('says nothing when severity is declared', () => {
+    expect(severityNotice({ ...item, severity: 'must' })).toBeNull()
+    expect(severityNotice({ ...item, severity: 'should' })).toBeNull()
+  })
+
+  it('reads the scope as Global or the list of globs', () => {
+    expect(scopeText(undefined)).toBeUndefined()
+    expect(scopeText('global')).toBe('Global')
+    expect(scopeText(['src/pagos/**', 'src/reservas/**'])).toBe('src/pagos/**, src/reservas/**')
   })
 })
