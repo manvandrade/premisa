@@ -58,13 +58,13 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
         {graph ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-gray-400">Exportar</span>
-            <Button variant="outline" size="sm" onClick={() => downloadText('decision.svg', graph.svg, 'image/svg+xml')}>
+            <Button variant="outline" size="xs" onClick={() => downloadText('decision.svg', graph.svg, 'image/svg+xml')}>
               SVG
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void downloadSvgPng('decision.png', graph.svg)}>
+            <Button variant="outline" size="xs" onClick={() => void downloadSvgPng('decision.png', graph.svg)}>
               PNG
             </Button>
-            <Button variant="outline" size="sm" onClick={() => downloadText('decision.mmd', graph.mermaid, 'text/plain')}>
+            <Button variant="outline" size="xs" onClick={() => downloadText('decision.mmd', graph.mermaid, 'text/plain')}>
               Mermaid
             </Button>
           </div>
@@ -74,7 +74,7 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
         <div className="@container">
           {/* Narrow cards read the same flow as a vertical list instead of a clipped canvas. */}
           <DecisionList items={chain} flow={activeFlow} onOpen={onOpenItem} />
-          <div className="hidden overflow-hidden @3xl:block" style={{ height: graph.height, minWidth: DIAGRAM_WIDTH }}>
+          <div className="mx-auto hidden overflow-hidden @3xl:block" style={{ height: graph.height, width: DIAGRAM_WIDTH }}>
           <FlowCanvas
             key={graph.nodes.map((node) => `${node.id}:${String(node.data.label ?? '')}:${String(node.data.question ?? '')}`).join('|')}
             nodes={graph.nodes}

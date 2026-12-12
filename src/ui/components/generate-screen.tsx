@@ -1,6 +1,9 @@
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Check, Clock, Copy, FileText } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Check, Clock, Copy, FileText, Settings } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { diffCounts, diffLines } from '../../core/diff-lines'
 import { exportStaleness } from '../../core/export-staleness'
@@ -15,9 +18,18 @@ import {
 import { MissingContextNotice } from '@/components/notices'
 import { ApiError, apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
-import type { BoardData, BoardItem } from '@/lib/types'
+import type { BoardData, BoardItem, Destinations } from '@/lib/types'
+import { enabledExportDocs, sortByDestination } from '../../core/destinations'
 
-const DOCS: ExportDoc[] = ['agents', 'constitution', 'brief']
+const DESTINATION_LABEL: Record<keyof Destinations, string> = {
+  agents: 'AGENTS.md',
+  speckit: 'Spec Kit',
+}
+
+const DESTINATION_FILES: Record<keyof Destinations, string> = {
+  agents: 'AGENTS.md',
+  speckit: 'constitution.md · brief.md',
+}
 
 const DOC_LABEL: Record<ExportDoc, { title: string; path: string; detail: string; tab: string }> = {
   constitution: {
@@ -40,26 +52,46 @@ const DOC_LABEL: Record<ExportDoc, { title: string; path: string; detail: string
   },
 }
 
-const SPEC_COMMAND = '/speckit.specify @.context/brief.md'
+/**
+ * "Después de escribir" tips, one per destination. A tip shows only while its
+ * destination is enabled in Ajustes, in the shared destination order.
+ */
+const AFTER_WRITE_TIPS: { destination: keyof Destinations; text: string; command: string }[] = [
+  {
+    destination: 'speckit',
+    text: 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
+    command: '/speckit.specify @.context/brief.md',
+  },
+]
 
 
 type ExportFiles = Record<ExportDoc, string | null>
 
 const EMPTY_FILES: ExportFiles = { agents: null, constitution: null, brief: null }
 
-export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: () => void }) {
+export function GenerateScreen({ data, onReview, onOpenSettings }: { data: BoardData; onReview: () => void; onOpenSettings: () => void }) {
   const destinations = data.destinations ?? { speckit: true, agents: true }
+  // Only documents of destinations enabled in Ajustes, AGENTS.md first and Spec Kit last.
+  const DOCS = useMemo(() => enabledExportDocs(destinations), [destinations.agents, destinations.speckit])
+  const disabledDestinations = sortByDestination(
+    (Object.keys(DESTINATION_LABEL) as (keyof Destinations)[]).filter((key) => !destinations[key]),
+    (key) => key,
+  )
   const [checked, setChecked] = useState<Record<ExportDoc, boolean>>({
     constitution: destinations.speckit,
     brief: destinations.speckit,
     agents: destinations.agents,
   })
   const [includeProposed, setIncludeProposed] = useState(false)
-  const [tab, setTab] = useState<ExportDoc>('agents')
+  const [tab, setTab] = useState<ExportDoc>(DOCS[0] ?? 'agents')
   const [current, setCurrent] = useState<ExportFiles>(EMPTY_FILES)
   const [writing, setWriting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
+  const tips = sortByDestination(
+    AFTER_WRITE_TIPS.filter((tip) => destinations[tip.destination]),
+    (tip) => tip.destination,
+  )
 
   useEffect(() => {
     let alive = true
@@ -90,7 +122,7 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
         return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(doc, selected) }]
       }),
     ) as Record<ExportDoc, { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number }>
-  }, [items, current, includeProposed, selected])
+  }, [DOCS, items, current, includeProposed, selected])
 
   // Ids that are in a generated file today and would leave it on the next write.
   const leaving = useMemo(() => {
@@ -98,12 +130,13 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
     return Object.fromEntries(
       DOCS.map((doc) => [doc, includeProposed ? staleness.byDoc[doc].leaving.filter((entry) => entry.reason === 'removed') : staleness.byDoc[doc].leaving]),
     ) as Record<ExportDoc, { id: string; reason: 'proposed' | 'removed' }[]>
-  }, [data.items, current, includeProposed])
+  }, [DOCS, data.items, current, includeProposed])
   const backToReview = new Set(DOCS.flatMap((doc) => leaving[doc].filter((entry) => entry.reason === 'proposed').map((entry) => entry.id)))
 
   const selectedDocs = DOCS.filter((doc) => checked[doc])
   const blocked = selectedDocs.some((doc) => !plans[doc].ok) || items.some((item) => markerInExportItem(item) && (includeProposed || item.status === 'confirmado'))
-  const active = plans[tab]
+  const activeTab = DOCS.includes(tab) ? tab : DOCS[0]
+  const active = activeTab ? plans[activeTab] : null
 
   async function writeFiles() {
     if (selectedDocs.length === 0 || writing || blocked) return
@@ -128,10 +161,10 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
     }
   }
 
-  function copyCommand() {
-    void navigator.clipboard.writeText(SPEC_COMMAND).then(() => {
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
+  function copyCommand(command: string) {
+    void navigator.clipboard.writeText(command).then(() => {
+      setCopied(command)
+      window.setTimeout(() => setCopied((current) => (current === command ? null : current)), 1500)
     })
   }
 
@@ -142,6 +175,38 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
         <div className="mt-5">
           <MissingContextNotice />
         </div>
+      </div>
+    )
+  }
+
+  if (DOCS.length === 0) {
+    return (
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
+        <Card asChild className="mt-5 px-6 py-12 sm:py-16"><section className="flex flex-col items-center text-center">
+          <span className="grid size-12 place-items-center rounded-full bg-gray-100 text-gray-500">
+            <FileText size={20} />
+          </span>
+          <h2 className="mt-4 text-base font-semibold text-gray-900">No hay destinos activos</h2>
+          <p className="mt-1 max-w-sm text-sm leading-6 text-gray-500">
+            Premisa no tiene ningún archivo permitido para escribir. Activa al menos uno en Ajustes.
+          </p>
+          <ul className="mt-6 w-full max-w-sm divide-y divide-gray-100 rounded-lg border border-gray-200 text-left">
+            {disabledDestinations.map((key) => (
+              <li key={key} className="flex items-center justify-between gap-4 px-3.5 py-3">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-gray-900">{DESTINATION_LABEL[key]}</span>
+                  <span className="block truncate font-mono text-xs text-gray-400">{DESTINATION_FILES[key]}</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">Apagado</span>
+              </li>
+            ))}
+          </ul>
+          <Button className="mt-6" onClick={onOpenSettings}>
+            <Settings />
+            Activar en Ajustes
+          </Button>
+        </section></Card>
       </div>
     )
   }
@@ -170,7 +235,7 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
             {pending.map((id) => (
               <span key={id} className="inline-flex items-center gap-1">
                 <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium text-gray-600">{id}</span>
-                {backToReview.has(id) ? <span className="text-xs text-[#8a4b12]">volvió a revisión</span> : null}
+                {backToReview.has(id) ? <span className="text-xs text-diff-del-text">volvió a revisión</span> : null}
               </span>
             ))}
           </p>
@@ -181,56 +246,56 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
       ) : null}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-2">
         <Card asChild className="p-4"><section>
           <h2 className="font-semibold">Destinos</h2>
           <div className="mt-2 divide-y divide-gray-100">
-            {(['constitution', 'brief', 'agents'] as const).map((doc) => {
+            {DOCS.map((doc) => {
               const plan = plans[doc]
               const label = DOC_LABEL[doc]
               return (
-                <button
-                  key={doc}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={checked[doc]}
-                  className="flex w-full cursor-pointer gap-3 py-3 text-left"
-                  onClick={() => setChecked((value) => ({ ...value, [doc]: !value[doc] }))}
-                >
-                  <Box checked={checked[doc]} />
-                  <span className="min-w-0 flex-1">
+                <div key={doc} className="flex gap-3 py-3">
+                  <Checkbox
+                    id={`export-${doc}`}
+                    className="mt-0.5"
+                    checked={checked[doc]}
+                    onCheckedChange={(value) => setChecked((current) => ({ ...current, [doc]: value === true }))}
+                  />
+                  <Label htmlFor={`export-${doc}`} className="block min-w-0 flex-1 cursor-pointer font-normal leading-normal">
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="text-sm font-medium">{label.title}</span>
-                      {plan.ok ? <DiffStat added={plan.added} removed={plan.removed} /> : <span className="text-xs text-[#b42318]">marcas rotas</span>}
+                      {plan.ok ? <DiffStat added={plan.added} removed={plan.removed} /> : <span className="text-xs text-status-error-text">marcas rotas</span>}
                     </span>
                     <span className="mt-0.5 block text-xs text-gray-400">{label.path}</span>
                     <span className="block text-xs text-gray-400">
                       {label.detail} · {plan.ok ? countLabel(plan.count) : '—'}
                     </span>
                     {leaving[doc].map((entry) => (
-                      <span key={entry.id} className="mt-0.5 block text-xs text-[#8a4b12]">
+                      <span key={entry.id} className="mt-0.5 block text-xs text-diff-del-text">
                         Sale {entry.id}: {entry.reason === 'proposed' ? 'volvió a revisión' : 'ya no existe'}
                       </span>
                     ))}
-                  </span>
-                </button>
+                  </Label>
+                </div>
               )
             })}
           </div>
-          <div className="border-t border-gray-100 pt-3">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={includeProposed}
-              className="flex cursor-pointer items-center gap-3 text-left text-sm text-gray-900"
-              onClick={() => setIncludeProposed((value) => !value)}
-            >
-              <span className={`relative h-5 w-9 shrink-0 rounded-full ${includeProposed ? 'bg-gray-900' : 'bg-gray-300'}`}>
-                <span className={`absolute top-0.5 size-4 rounded-full bg-white ${includeProposed ? 'left-4' : 'left-0.5'}`} />
-              </span>
+          <div className="flex items-center gap-3 border-t border-gray-100 pt-3">
+            <Switch id="include-proposed" checked={includeProposed} onCheckedChange={setIncludeProposed} />
+            <Label htmlFor="include-proposed" className="cursor-pointer font-normal text-gray-900">
               Incluir propuestos
-            </button>
+            </Label>
           </div>
         </section></Card>
+        {disabledDestinations.length > 0 ? (
+          <p className="px-1 text-xs text-gray-400">
+            {disabledDestinations.map((key) => DESTINATION_LABEL[key]).join(' y ')} {disabledDestinations.length === 1 ? 'está apagado' : 'están apagados'} ·{' '}
+            <Button variant="link" className="h-auto p-0 text-xs font-normal text-gray-600 underline underline-offset-2 hover:text-gray-900" onClick={onOpenSettings}>
+              Cambiar en Ajustes
+            </Button>
+          </p>
+        ) : null}
+        </div>
 
         <Card asChild className="flex min-w-0 flex-col"><section>
           <div className="flex items-end gap-5 overflow-x-auto border-b border-gray-200 px-4">
@@ -238,7 +303,7 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
               <button
                 key={doc}
                 type="button"
-                className={`shrink-0 cursor-pointer border-b-2 pb-2 pt-3 text-sm whitespace-nowrap ${tab === doc ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500'}`}
+                className={`shrink-0 cursor-pointer border-b-2 pb-2 pt-3 text-sm whitespace-nowrap ${activeTab === doc ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500'}`}
                 onClick={() => setTab(doc)}
               >
                 {DOC_LABEL[doc].tab}
@@ -247,18 +312,22 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
             <span className="mb-2 ml-auto hidden shrink-0 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
           </div>
           <div className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-gray-900">
-            {active.ok ? (
+            {active?.ok ? (
               active.lines.map((line, index) => (
                 <div
                   key={`${line.kind}-${index}`}
-                  className={`whitespace-pre px-4 ${line.kind === 'add' ? 'bg-[#e7f6ec]' : line.kind === 'del' ? 'bg-[#fdecec]' : ''}`}
+                  className={`whitespace-pre border-l-2 px-4 ${
+                    line.kind === 'add' ? 'border-diff-add-border bg-diff-add' : line.kind === 'del' ? 'border-diff-del-border bg-diff-del' : 'border-transparent'
+                  }`}
                 >
-                  {line.kind === 'add' ? '+ ' : line.kind === 'del' ? '- ' : '  '}
+                  <span className={`select-none ${line.kind === 'add' ? 'text-diff-add-text' : line.kind === 'del' ? 'text-diff-del-text' : ''}`}>
+                    {line.kind === 'add' ? '+ ' : line.kind === 'del' ? '- ' : '  '}
+                  </span>
                   {line.text === '' ? ' ' : line.text}
                 </div>
               ))
             ) : (
-              <p className="px-4 text-sm text-[#b42318]">Las marcas de premisa en este archivo están rotas. No se puede escribir.</p>
+              <p className="px-4 text-sm text-status-error-text">Las marcas de premisa en este archivo están rotas. No se puede escribir.</p>
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
@@ -274,30 +343,28 @@ export function GenerateScreen({ data, onReview }: { data: BoardData; onReview: 
         </section></Card>
       </div>
 
-      <Card asChild className="mt-4 p-4"><section>
-        <h2 className="font-semibold">Después de escribir</h2>
-        <p className="mt-1 text-sm text-gray-500">Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:</p>
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white">
-          <code className="min-w-0 font-mono break-all">{SPEC_COMMAND}</code>
-          <button
-            type="button"
-            aria-label={copied ? 'Copiado' : 'Copiar comando'}
-            className="cursor-pointer rounded-md border border-white/25 p-1.5 text-white hover:bg-white/10"
-            onClick={copyCommand}
-          >
-            {copied ? <Check size={16} /> : <Copy size={16} />}
-          </button>
-        </div>
-      </section></Card>
+      {tips.length > 0 ? (
+        <Card asChild className="mt-4 p-4"><section>
+          <h2 className="font-semibold">Después de escribir</h2>
+          {tips.map((tip, index) => (
+            <div key={tip.destination} className={index === 0 ? 'mt-1' : 'mt-4'}>
+              <p className="text-sm text-gray-500">{tip.text}</p>
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white">
+                <code className="min-w-0 font-mono break-all">{tip.command}</code>
+                <button
+                  type="button"
+                  aria-label={copied === tip.command ? 'Copiado' : 'Copiar comando'}
+                  className="cursor-pointer rounded-md border border-white/25 p-1.5 text-white hover:bg-white/10"
+                  onClick={() => copyCommand(tip.command)}
+                >
+                  {copied === tip.command ? <Check size={16} /> : <Copy size={16} />}
+                </button>
+              </div>
+            </div>
+          ))}
+        </section></Card>
+      ) : null}
     </div>
-  )
-}
-
-function Box({ checked }: { checked: boolean }) {
-  return (
-    <span className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${checked ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 bg-white'}`}>
-      {checked ? <Check size={12} strokeWidth={3} /> : null}
-    </span>
   )
 }
 
@@ -305,9 +372,9 @@ function DiffStat({ added, removed }: { added: number; removed: number }) {
   if (added === 0 && removed === 0) return <span className="text-xs text-gray-400">al día</span>
   return (
     <span className="shrink-0 text-xs font-medium tabular-nums">
-      {added > 0 ? <span className="text-[#1f7a3a]">+{added}</span> : null}
+      {added > 0 ? <span className="text-diff-add-text">+{added}</span> : null}
       {added > 0 && removed > 0 ? ' ' : null}
-      {removed > 0 ? <span className="text-[#b42318]">-{removed}</span> : null}
+      {removed > 0 ? <span className="text-diff-del-text">-{removed}</span> : null}
     </span>
   )
 }
@@ -327,6 +394,9 @@ function writeError(error: unknown): string {
   }
   if (error instanceof ApiError && error.code === 'invalid-markers') {
     return 'Las marcas de premisa en un archivo están rotas. No se escribió nada.'
+  }
+  if (error instanceof ApiError && error.code === 'destination-disabled') {
+    return 'Uno de los destinos está apagado en Ajustes. No se escribió nada.'
   }
   if (error instanceof ApiError && error.code === 'marker-in-content') {
     return 'Un ítem contiene las marcas de premisa. No se escribió nada.'

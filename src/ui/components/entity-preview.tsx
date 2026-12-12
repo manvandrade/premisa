@@ -25,7 +25,7 @@ const positions: Record<PreviewSide, Position> = {
   bottom: Position.Bottom,
 }
 
-const proposedTone = 'border-dashed border-[#d4a04a] bg-[#fff8e8]'
+const proposedTone = 'border-dashed border-status-proposed-border bg-status-proposed-soft'
 const confirmedTone = 'border-gray-200 bg-white'
 
 /** Compact entity map for the board card: names, status and cardinalities, fitted to the card width. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { AddContext } from '@/components/add-context'
 import { Board, countBoard } from '@/components/board'
 import { GenerateScreen, ItemScreen, ReviewScreen, SettingsScreen, TypeScreen } from '@/components/screens'
@@ -57,6 +57,12 @@ export function App() {
   const [focusId, setFocusId] = useState<string | null>(null)
   const [reviewed, setReviewed] = useState(0)
   const [editing, setEditing] = useState(false)
+
+  // Every screen change starts at the top. Layout effect so it runs before child effects
+  // that scroll to a specific spot (e.g. the edit form on the item screen).
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [screen, itemId])
 
   const load = useCallback(async () => apiFetch<BoardData>('/api/board'), [])
 
@@ -251,6 +257,7 @@ export function App() {
       onNavigate={setScreen}
       onOpenType={(type) => setScreen(type)}
     >
+      <div key={screen === 'item' ? `item:${itemId}` : screen} className="animate-screen-in">
       {screen === 'board' ? (
         <Board
           data={data}
@@ -317,8 +324,9 @@ export function App() {
           onSendBack={(note) => changeStatus([itemId], 'propuesto', { note })}
         />
       ) : null}
-      {data && screen === 'generate' ? <GenerateScreen data={data} onReview={() => openReview()} /> : null}
+      {data && screen === 'generate' ? <GenerateScreen data={data} onReview={() => openReview()} onOpenSettings={() => setScreen('settings')} /> : null}
       {data && screen === 'settings' ? <SettingsScreen data={data} onSaved={() => void reload()} /> : null}
+      </div>
       <Toaster position="bottom-right" offset={24} mobileOffset={16} toastOptions={{ unstyled: true }} />
       {!data && screen !== 'board' && screen !== 'add' ? (
         <p className="text-sm text-gray-500">{error ?? (loading ? 'Cargando contexto…' : 'No hay información del proyecto.')}</p>

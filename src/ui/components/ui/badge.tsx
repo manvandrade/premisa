@@ -20,8 +20,9 @@ const badgeVariants = cva(
         // Premisa: item ids, type codes and review states.
         id: "rounded bg-gray-100 px-1.5 text-gray-600",
         type: "rounded bg-gray-100 px-1.5 text-[11px] font-semibold text-gray-600",
-        proposed: "rounded bg-[#fbf3dc] px-1.5 text-[#9a6b12]",
-        error: "rounded bg-[#fde8e8] px-1.5 text-[#b42318]",
+        proposed: "rounded bg-status-proposed-soft px-1.5 text-status-proposed-text",
+        error: "rounded bg-status-error-soft px-1.5 text-status-error-text",
+        confirmed: "rounded bg-status-confirmed-soft px-1.5 text-status-confirmed-text [&>svg]:size-3",
       },
     },
     defaultVariants: {

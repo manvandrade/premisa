@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse, stringify } from 'yaml'
+import { sortByDestination } from './destinations'
 import { loadConfig } from './config'
 import { normalizeIdPrefixes, type IdPrefixes } from './id-prefixes'
 
@@ -34,11 +35,12 @@ export function saveSettings(root: string, input: SettingsInput): SaveSettingsRe
   next.language = language
   next.layers = layers
   const current = next.destinations
-  next.destinations = {
+  const merged: Record<string, unknown> = {
     ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
-    speckit: input.destinations.speckit,
     agents: input.destinations.agents,
+    speckit: input.destinations.speckit,
   }
+  next.destinations = Object.fromEntries(sortByDestination(Object.entries(merged), ([name]) => name))
   if (input.idPrefixes) {
     const prefixes = normalizeIdPrefixes(input.idPrefixes)
     if (!prefixes) return { ok: false, message: 'Invalid prefix' }

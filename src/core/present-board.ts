@@ -6,6 +6,7 @@ import { exportStaleness, type ExportStaleness } from './export-staleness'
 import { readExportFiles } from './write-exports'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
+import { configuredDestinations, enabledExportDocs, type Destinations } from './destinations'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
 import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
@@ -55,10 +56,7 @@ export type RejectedItem = {
   command?: string
 }
 
-export type Destinations = {
-  speckit: boolean
-  agents: boolean
-}
+export type { Destinations } from './destinations'
 
 export type { IdPrefixes }
 
@@ -85,6 +83,7 @@ export function presentBoard(root: string): BoardView {
   const check = runCheck(root)
   const config = loadConfig(root)
   const items = loaded.items.map((entry) => toView(root, entry))
+  const destinations: Destinations = config.ok ? configuredDestinations(config.config as Record<string, unknown>) : { agents: true, speckit: true }
   const index = buildIndex(loaded.items.map((entry) => entry.item))
   const knownFiles = new Set(loaded.items.map((entry) => entry.file))
 
@@ -92,14 +91,15 @@ export function presentBoard(root: string): BoardView {
     project: config.ok ? configuredName(config.config as Record<string, unknown>, projectName(root)) : projectName(root),
     layers: config.ok ? config.config.layers : [],
     language: config.ok ? configuredLanguage(config.config as Record<string, unknown>) : 'es',
-    destinations: config.ok ? configuredDestinations(config.config as Record<string, unknown>) : { speckit: true, agents: true },
+    destinations,
     idPrefixes: config.ok ? readIdPrefixes(config.config as Record<string, unknown>) : { ...DEFAULT_ID_PREFIXES },
     items,
     issues: check.issues,
     rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file))),
     activity: readActivity(root),
     reviewer: readReviewer(root),
-    exports: exportStaleness(items, readExportFiles(root)),
+    // Only enabled destinations can make the board ask for a new export.
+    exports: exportStaleness(items, readExportFiles(root), enabledExportDocs(destinations)),
     summary: index.counts,
   }
 }
@@ -233,13 +233,6 @@ function configuredName(config: Record<string, unknown>, fallback: string): stri
 
 function configuredLanguage(config: Record<string, unknown>): string {
   return typeof config.language === 'string' && config.language.trim().length > 0 ? config.language.trim() : 'es'
-}
-
-function configuredDestinations(config: Record<string, unknown>): Destinations {
-  const raw = config.destinations
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { speckit: true, agents: true }
-  const record = raw as Record<string, unknown>
-  return { speckit: record.speckit !== false, agents: record.agents !== false }
 }
 
 function projectName(root: string): string {

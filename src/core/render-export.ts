@@ -1,9 +1,17 @@
 import type { Item } from './item'
 import { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
 
-export const EXPORT_DOCS = ['constitution', 'brief', 'agents'] as const
+/** Ordered by destination: AGENTS.md first, Spec Kit last (see destinations.ts). */
+export const EXPORT_DOCS = ['agents', 'constitution', 'brief'] as const
 
 export type ExportDoc = (typeof EXPORT_DOCS)[number]
+
+/** Destination (config.yml `destinations` key) each document belongs to. */
+export const EXPORT_DOC_DESTINATION: Record<ExportDoc, 'agents' | 'speckit'> = {
+  agents: 'agents',
+  constitution: 'speckit',
+  brief: 'speckit',
+}
 
 export type ExportItem = {
   id: string

@@ -42,7 +42,12 @@ export function citedIds(content: string): string[] {
  * A generated file is stale when the confirmed ids for its destination differ
  * from the ids it cites. Reads the files only; no state is stored.
  */
-export function exportStaleness(items: readonly StalenessItem[], files: Record<ExportDoc, string | null>): ExportStaleness {
+export function exportStaleness(
+  items: readonly StalenessItem[],
+  files: Record<ExportDoc, string | null>,
+  /** Documents that count towards `stale` (enabled destinations). Defaults to all. */
+  enabled: readonly ExportDoc[] = EXPORT_DOCS,
+): ExportStaleness {
   const byId = new Map(items.map((item) => [item.id, item]))
   const byDoc = {} as Record<ExportDoc, DocStaleness>
   for (const doc of EXPORT_DOCS) {
@@ -60,5 +65,5 @@ export function exportStaleness(items: readonly StalenessItem[], files: Record<E
       .map((id) => ({ id, reason: byId.get(id)?.status === 'propuesto' ? ('proposed' as const) : ('removed' as const) }))
     byDoc[doc] = { generated: true, stale: entering.length > 0 || leaving.length > 0, cited, entering, leaving }
   }
-  return { stale: EXPORT_DOCS.some((doc) => byDoc[doc].stale), byDoc }
+  return { stale: enabled.some((doc) => byDoc[doc].stale), byDoc }
 }

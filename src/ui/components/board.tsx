@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { IdPill, TypeBadge } from '@/components/item-badges'
 import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, History, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -83,9 +84,9 @@ export function Board({
         </div>
       </div>
 
-      <div className="mt-5 space-y-4">
+      <div className="motion-stagger mt-5 space-y-4">
         {error ? <ErrorNotice message={error} /> : null}
-        {!error && loading ? <p className="text-sm text-gray-500">Cargando contexto…</p> : null}
+        {!error && loading && !data ? <BoardSkeleton /> : null}
         {!error && data && missing ? <MissingContextNotice /> : null}
         {!error && data && counts && !missing ? (
           <BoardContent
@@ -147,7 +148,7 @@ function BoardContent({
 
       <Card asChild className="grid gap-x-6 gap-y-4 px-4 py-4 sm:px-5 lg:flex lg:flex-wrap lg:items-center"><section>
         <div className="min-w-[88px]">
-          <p className="text-[32px] leading-none font-semibold tracking-tight text-gray-900">
+          <p className="text-[32px] leading-none font-semibold tracking-tight text-gray-900 tabular-nums">
             {counts.confirmed}/{counts.total}
           </p>
           <p className="mt-1 text-sm text-gray-500">confirmados</p>
@@ -155,9 +156,9 @@ function BoardContent({
         <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 lg:min-w-[320px]">
           <ProgressBar counts={counts} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 sm:shrink-0">
-            <Legend swatch="bg-gray-900" label={`Confirmado ${counts.confirmed}`} />
-            <Legend swatch="bg-[#e8b031]" label={`Propuesto ${counts.proposed}`} />
-            <Legend swatch="bg-[#d64545]" label={`Con error ${counts.errors}`} />
+            <Legend swatch="bg-status-confirmed" label={`Confirmado ${counts.confirmed}`} />
+            <Legend swatch="bg-status-proposed" label={`Propuesto ${counts.proposed}`} />
+            <Legend swatch="bg-status-error" label={`Con error ${counts.errors}`} />
           </div>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-sm sm:flex sm:flex-wrap lg:shrink-0 lg:border-t-0 lg:pt-0">
@@ -190,7 +191,7 @@ function BoardContent({
             {visible.length === 1 ? 'ítem' : 'ítems'}
           </p>
         </div>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="motion-stagger grid gap-3 lg:grid-cols-2">
           {types.map((type) => (
             <TypeCard
               key={type}
@@ -213,14 +214,44 @@ function BoardContent({
   )
 }
 
+/** Placeholder with the board's real shape, so nothing jumps when the data arrives. */
+function BoardSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Cargando contexto">
+      <Card className="flex flex-wrap items-center gap-6 px-4 py-4 sm:px-5">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-20" />
+          <Skeleton className="h-3.5 w-24" />
+        </div>
+        <Skeleton className="h-2.5 min-w-[160px] flex-1 rounded-full" />
+        <Skeleton className="h-4 w-48" />
+      </Card>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {[0, 1, 2, 3].map((key) => (
+          <Card key={key} className="space-y-3 p-4">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-8" />
+              <Skeleton className="h-4 w-36" />
+            </div>
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3.5 w-5/6" />
+            <Skeleton className="h-3.5 w-2/3" />
+          </Card>
+        ))}
+      </div>
+      <p className="sr-only">Cargando contexto…</p>
+    </div>
+  )
+}
+
 function ProgressBar({ counts }: { counts: Counts }) {
   if (counts.total === 0) return <div className="h-2.5 w-full sm:w-auto sm:min-w-[160px] sm:flex-1 rounded-full bg-gray-100" />
   const columns = [counts.confirmed, counts.proposed, counts.errors].filter((count) => count > 0).join('fr ') + 'fr'
   return (
-    <div className="grid h-2.5 w-full sm:w-auto sm:min-w-[160px] sm:flex-1 gap-1" style={{ gridTemplateColumns: columns }}>
-      {counts.confirmed > 0 ? <div className="rounded-full bg-gray-900" /> : null}
-      {counts.proposed > 0 ? <div className="rounded-full bg-[#e8b031]" /> : null}
-      {counts.errors > 0 ? <div className="rounded-full bg-[#d64545]" /> : null}
+    <div className="grid h-2.5 w-full origin-left animate-bar-grow gap-1 transition-[grid-template-columns] duration-700 ease-premium sm:w-auto sm:min-w-[160px] sm:flex-1" style={{ gridTemplateColumns: columns }}>
+      {counts.confirmed > 0 ? <div className="rounded-full bg-status-confirmed" /> : null}
+      {counts.proposed > 0 ? <div className="rounded-full bg-status-proposed" /> : null}
+      {counts.errors > 0 ? <div className="rounded-full bg-status-error" /> : null}
     </div>
   )
 }
@@ -249,7 +280,7 @@ function TypeCard({
   const confirmed = items.filter((item) => item.status === 'confirmado').length
   const empty = visible.length === 0 && !(type === 'AR' && layers.length > 0)
   return (
-    <Card asChild className="flex min-w-0 flex-col p-4"><article>
+    <Card asChild className={`flex min-w-0 flex-col p-4 ${type === 'AR' ? 'motion-none' : ''}`}><article>
       <header className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <TypeBadge type={type} />
@@ -264,7 +295,7 @@ function TypeCard({
       </header>
       <FittedPreview
         fitted={fitted && !empty}
-        stretch={type === 'HR'}
+        stretch={type === 'HR' || type === 'DT'}
         moreLabel={moreLabel(type, visible.length)}
         onOpen={onOpen}
         onMeasure={onMeasure}
@@ -349,10 +380,10 @@ function EntityPreview({ items }: { items: BoardItem[] }) {
   const pending = items.some((item) => item.status === 'propuesto')
   const related = previewRelations(items).length > 0
   return (
-    <div>
+    <div className="flex flex-1 flex-col">
       <EntityPreviewDiagram items={items} />
       {pending || related ? (
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
+        <p className="mt-auto flex pt-3 flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
           {related ? <span>1 y N: cuántos registros de cada entidad entran en la relación.</span> : null}
           {pending ? <span>Borde punteado: entidad propuesta, falta confirmarla.</span> : null}
         </p>
@@ -496,11 +527,11 @@ function PendingReview({
   return (
     <Card asChild className="overflow-hidden"><section id="revision">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
-        <Clock size={20} className="shrink-0 self-start text-[#8a4b12] sm:mt-0.5" aria-hidden="true" />
+        <Clock size={20} className="shrink-0 self-center text-status-proposed-text" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-gray-900">Pendientes de revisión</h2>
-            <span className="grid min-w-6 place-items-center rounded-full bg-[#fbefd0] px-2 py-0.5 text-xs font-semibold text-[#8a5a00]">
+            <span className="grid min-w-6 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-normal text-status-proposed-text tabular-nums">
               {rows.length}
             </span>
           </div>
@@ -570,12 +601,12 @@ function PendingRow({
   const confirmable = !error && Boolean(row.item)
   return (
     <li
-      className={`group flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-100 px-5 py-3 last:border-b-0 ${
-        error ? 'bg-[#fcf1f0]' : 'hover:bg-gray-50 focus-within:bg-gray-50'
+      className={`group flex animate-soft-in flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-100 px-5 py-3 last:border-b-0 ${
+        error ? 'bg-status-error-soft/60' : 'hover:bg-gray-50 focus-within:bg-gray-50'
       }`}
     >
       <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left" onClick={onReview}>
-        <span className={`mt-[7px] size-2.5 shrink-0 rounded-full ${error ? 'bg-[#b42318]' : 'bg-[#e8a33d]'}`} aria-hidden="true" />
+        <span className={`mt-[7px] size-2.5 shrink-0 rounded-full ${error ? 'bg-status-error' : 'bg-status-proposed'}`} aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <IdPill id={row.id} />
