@@ -1,84 +1,92 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { defaultRegistry } from './adapters'
 import { loadConfig } from './config'
-import { configuredDestinations, enabledExportDocs } from './destinations'
+import { configuredDestinations, enabledAdapters, findAdapter, type ExportAdapter, type ExportRegistry } from './export-registry'
 import { loadContext } from './load-context'
-import {
-  EXPORT_DOCS,
-  EXPORT_PATHS,
-  itemToExport,
-  markerInExportItem,
-  renderExportFile,
-  type ExportDoc,
-} from './render-export'
+import { itemToExport, markerInExportItem, renderExportFile } from './render-export'
 import { writeFileAtomic } from './write-item'
 
-export type ExportFiles = Record<ExportDoc, string | null>
+/** Adapter id → current file content, or null when the file does not exist. */
+export type ExportFiles = Record<string, string | null>
 
 export type WriteExportsResult =
-  | { ok: true; written: ExportDoc[] }
+  | { ok: true; written: string[] }
   | { ok: false; code: 'missing-context'; message: string }
-  | { ok: false; code: 'invalid-markers'; file: ExportDoc; message: string }
-  | { ok: false; code: 'marker-in-content'; id: string; message: string }
-  | { ok: false; code: 'destination-disabled'; file: ExportDoc; message: string }
+  | { ok: false; code: 'unknown-export'; file: string; message: string }
+  | { ok: false; code: 'destination-disabled'; file: string; message: string }
+  | { ok: false; code: 'invalid-markers'; file: string; message: string }
+  | { ok: false; code: 'marker-in-content'; id: string; itemFile: string; message: string }
 
-export function readExportFiles(root: string): ExportFiles {
-  const files = {} as ExportFiles
-  for (const doc of EXPORT_DOCS) {
-    const file = exportFilePath(root, doc)
-    files[doc] = existsSync(file) ? readFileSync(file, 'utf8') : null
+export function readExportFiles(root: string, registry: ExportRegistry = defaultRegistry): ExportFiles {
+  const files: ExportFiles = {}
+  for (const adapter of registry.adapters) {
+    const file = exportFilePath(root, adapter)
+    files[adapter.id] = existsSync(file) ? readFileSync(file, 'utf8') : null
   }
   return files
 }
 
-export function writeExports(root: string, docs: readonly ExportDoc[], includeProposed: boolean): WriteExportsResult {
+export function writeExports(
+  root: string,
+  ids: readonly string[],
+  includeProposed: boolean,
+  registry: ExportRegistry = defaultRegistry,
+): WriteExportsResult {
   const loaded = loadContext(root)
   if (loaded.errors.some((error) => error.field === 'context')) {
     return { ok: false, code: 'missing-context', message: 'Context not found' }
   }
 
+  const adapters: ExportAdapter[] = []
+  for (const id of ids) {
+    const adapter = findAdapter(registry, id)
+    if (!adapter) return { ok: false, code: 'unknown-export', file: id, message: 'Unknown export' }
+    adapters.push(adapter)
+  }
+
   // Ajustes decides which files premisa may write: refuse a disabled destination before touching anything.
   const config = loadConfig(root)
-  const enabled = enabledExportDocs(config.ok ? configuredDestinations(config.config as Record<string, unknown>) : { agents: true, speckit: true })
-  const disabled = docs.find((doc) => !enabled.includes(doc))
+  const enabled = enabledAdapters(registry, configuredDestinations(config.ok ? (config.config as Record<string, unknown>) : {}, registry))
+  const disabled = adapters.find((adapter) => !enabled.includes(adapter))
   if (disabled) {
-    return { ok: false, code: 'destination-disabled', file: disabled, message: 'Destination is disabled in config.yml' }
+    return { ok: false, code: 'destination-disabled', file: disabled.id, message: 'Destination is disabled in config.yml' }
   }
 
-  const items = loaded.items.map((entry) => itemToExport(entry.item, entry.body))
-  const tainted = items.find((item) => (includeProposed || item.status === 'confirmado') && markerInExportItem(item))
+  const entries = loaded.items.map((entry) => ({ file: entry.file, item: itemToExport(entry.item, entry.body) }))
+  const tainted = entries.find(({ item }) => (includeProposed || item.status === 'confirmado') && markerInExportItem(item))
   if (tainted) {
-    return { ok: false, code: 'marker-in-content', id: tainted.id, message: 'Item contains premisa markers' }
+    return { ok: false, code: 'marker-in-content', id: tainted.item.id, itemFile: tainted.file, message: 'Item contains premisa markers' }
   }
 
-  const existing = readExportFiles(root)
-  const next = new Map<ExportDoc, string>()
-  for (const doc of docs) {
-    const rendered = renderExportFile(doc, items, existing[doc], includeProposed)
+  const items = entries.map((entry) => entry.item)
+  const existing = readExportFiles(root, registry)
+  const next = new Map<string, string>()
+  for (const adapter of adapters) {
+    const rendered = renderExportFile(adapter, items, existing[adapter.id] ?? null, includeProposed)
     if (!rendered.ok) {
-      return { ok: false, code: 'invalid-markers', file: doc, message: 'Premisa markers are invalid' }
+      return { ok: false, code: 'invalid-markers', file: adapter.id, message: 'Premisa markers are invalid' }
     }
-    next.set(doc, rendered.content)
+    next.set(adapter.id, rendered.content)
   }
 
-  const written: ExportDoc[] = []
-  for (const doc of docs) {
-    const content = next.get(doc)
-    if (content === undefined || content === existing[doc]) continue
-    const file = exportFilePath(root, doc)
+  const written: string[] = []
+  for (const adapter of adapters) {
+    const content = next.get(adapter.id)
+    if (content === undefined || content === existing[adapter.id]) continue
+    const file = exportFilePath(root, adapter)
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileAtomic(file, content)
-    written.push(doc)
+    written.push(adapter.id)
   }
   return { ok: true, written }
 }
 
-function exportFilePath(root: string, doc: ExportDoc): string {
+export function exportFilePath(root: string, adapter: ExportAdapter): string {
   const base = path.resolve(root)
-  const resolved = path.resolve(base, EXPORT_PATHS[doc])
+  const resolved = path.resolve(base, adapter.path)
   if (resolved !== base && !resolved.startsWith(base + path.sep)) {
     throw new Error('Export path escaped the project')
   }
   return resolved
 }
-

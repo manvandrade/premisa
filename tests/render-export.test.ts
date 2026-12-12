@@ -3,14 +3,21 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { diffCounts, diffLines } from '../src/core/diff-lines'
 import { loadContext } from '../src/core/load-context'
+import { defaultRegistry } from '../src/core/adapters'
+import { findAdapter, type ExportAdapter } from '../src/core/export-registry'
 import {
-  EXPORT_PATHS,
   itemToExport,
   renderExportBlock,
   renderExportFile,
   renderItem,
   type ExportItem,
 } from '../src/core/render-export'
+
+function adapter(id: string): ExportAdapter {
+  const found = findAdapter(defaultRegistry, id)
+  if (!found) throw new Error(`No adapter ${id}`)
+  return found
+}
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -81,15 +88,15 @@ describe('renderItem', () => {
 
 describe('renderExportBlock', () => {
   it('keeps brief, constitution and agents on the same routes and sections', () => {
-    expect(EXPORT_PATHS).toEqual({
+    expect(Object.fromEntries(defaultRegistry.adapters.map((entry) => [entry.id, entry.path]))).toEqual({
       constitution: '.specify/memory/constitution.md',
       brief: '.context/brief.md',
       agents: 'AGENTS.md',
     })
     const items = testProjectItems()
-    const brief = renderExportBlock('brief', items, false)
-    const constitution = renderExportBlock('constitution', items, false)
-    const agents = renderExportBlock('agents', items, false)
+    const brief = renderExportBlock(adapter('brief'), items, false)
+    const constitution = renderExportBlock(adapter('constitution'), items, false)
+    const agents = renderExportBlock(adapter('agents'), items, false)
 
     expect(brief).toContain('## Negocio')
     expect(brief).toContain('## Estructuras')
@@ -113,8 +120,8 @@ describe('renderExportBlock', () => {
 
   it('includes proposed items only when asked', () => {
     const items = testProjectItems()
-    const hidden = renderExportBlock('brief', items, false)
-    const shown = renderExportBlock('brief', items, true)
+    const hidden = renderExportBlock(adapter('brief'), items, false)
+    const shown = renderExportBlock(adapter('brief'), items, true)
     expect(hidden).not.toContain('Cancelación tardía')
     expect(hidden).not.toContain('### DT-003')
     expect(shown).toContain('### BR-004 Cancelación tardía')
@@ -126,7 +133,7 @@ describe('renderExportBlock', () => {
 describe('renderExportFile', () => {
   it('writes confirmed items inside the markers and keeps text outside them', () => {
     const existing = 'Usa pnpm.\n\n<!-- premisa:start -->\n- viejo\n<!-- premisa:end -->\n'
-    const rendered = renderExportFile('agents', items, existing, false)
+    const rendered = renderExportFile(adapter('agents'), items, existing, false)
     expect(rendered.ok).toBe(true)
     if (!rendered.ok) return
     expect(rendered.content.startsWith('Usa pnpm.\n')).toBe(true)

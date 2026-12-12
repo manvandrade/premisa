@@ -11,7 +11,8 @@ import { loadContext } from '../core/load-context'
 import { presentBoard } from '../core/present-board'
 import { saveSettings } from '../core/save-settings'
 import { listSources, saveSource } from '../core/save-source'
-import { EXPORT_DOCS, type ExportDoc } from '../core/render-export'
+import { defaultRegistry } from '../core/adapters'
+import { findAdapter, type Destinations } from '../core/export-registry'
 import { readExportFiles, writeExports } from '../core/write-exports'
 import { confirmItem, discardItem, setItemStatus, setItemsStatus, writeFileAtomic, writeItem, type SetStatusCode } from '../core/write-item'
 
@@ -276,10 +277,10 @@ function field(value: Record<string, unknown>, key: string): unknown {
   return value[key]
 }
 
-function exportInput(value: Record<string, unknown>): { files: ExportDoc[]; includeProposed: boolean } | null {
+function exportInput(value: Record<string, unknown>): { files: string[]; includeProposed: boolean } | null {
   if (!Array.isArray(value.files) || value.files.length === 0) return null
   if (value.includeProposed !== undefined && typeof value.includeProposed !== 'boolean') return null
-  const files: ExportDoc[] = []
+  const files: string[] = []
   for (const entry of value.files) {
     if (!isExportDoc(entry) || files.includes(entry)) continue
     files.push(entry)
@@ -288,22 +289,25 @@ function exportInput(value: Record<string, unknown>): { files: ExportDoc[]; incl
   return { files, includeProposed: value.includeProposed === true }
 }
 
-function isExportDoc(value: unknown): value is ExportDoc {
-  return typeof value === 'string' && (EXPORT_DOCS as readonly string[]).includes(value)
+function isExportDoc(value: unknown): value is string {
+  return typeof value === 'string' && findAdapter(defaultRegistry, value) !== undefined
 }
 
 function settingsInput(value: Record<string, unknown>): {
   name: string
   language: string
   layers: string[]
-  destinations: { speckit: boolean; agents: boolean }
+  destinations: Destinations
   idPrefixes?: IdPrefixes
 } | null {
   const destinations = value.destinations
   if (typeof value.name !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.layers)) return null
   if (!destinations || typeof destinations !== 'object' || Array.isArray(destinations)) return null
+  // Exactly the registered destinations, each one a boolean.
   const record = destinations as Record<string, unknown>
-  if (typeof record.speckit !== 'boolean' || typeof record.agents !== 'boolean') return null
+  const known = defaultRegistry.destinations.map((destination) => destination.id)
+  if (Object.keys(record).some((key) => !known.includes(key))) return null
+  if (known.some((key) => typeof record[key] !== 'boolean')) return null
   if (!value.layers.every((layer) => typeof layer === 'string')) return null
   const idPrefixes = readPostedPrefixes(value.idPrefixes)
   if (idPrefixes === null) return null
@@ -311,7 +315,7 @@ function settingsInput(value: Record<string, unknown>): {
     name: value.name,
     language: value.language,
     layers: value.layers,
-    destinations: { speckit: record.speckit, agents: record.agents },
+    destinations: Object.fromEntries(known.map((key) => [key, record[key] === true])),
     ...(idPrefixes ? { idPrefixes } : {}),
   }
 }

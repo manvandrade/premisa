@@ -9,7 +9,8 @@ export type SettingsInput = {
   name: string
   language: string
   layers: string[]
-  destinations: { speckit: boolean; agents: boolean }
+  /** Destination id → on/off, for the registered destinations. */
+  destinations: Record<string, boolean>
   idPrefixes?: IdPrefixes
 }
 
@@ -37,8 +38,7 @@ export function saveSettings(root: string, input: SettingsInput): SaveSettingsRe
   const current = next.destinations
   const merged: Record<string, unknown> = {
     ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
-    agents: input.destinations.agents,
-    speckit: input.destinations.speckit,
+    ...input.destinations,
   }
   next.destinations = Object.fromEntries(sortByDestination(Object.entries(merged), ([name]) => name))
   if (input.idPrefixes) {

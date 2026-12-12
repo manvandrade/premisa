@@ -1,5 +1,6 @@
 import { END_MARKER, START_MARKER } from './premisa-block'
-import { EXPORT_DOCS, type ExportDoc } from './render-export'
+import { defaultRegistry } from './adapters'
+import type { ExportRegistry } from './export-registry'
 
 type StalenessItem = { id: string; type: 'BR' | 'AR' | 'DT' | 'HR'; status: 'propuesto' | 'confirmado' }
 
@@ -12,13 +13,8 @@ export type DocStaleness = {
   leaving: { id: string; reason: 'proposed' | 'removed' }[]
 }
 
-export type ExportStaleness = { stale: boolean; byDoc: Record<ExportDoc, DocStaleness> }
-
-const DOC_TYPES: Record<ExportDoc, ReadonlySet<StalenessItem['type']>> = {
-  constitution: new Set(['AR', 'HR']),
-  agents: new Set(['AR', 'HR']),
-  brief: new Set(['BR', 'DT']),
-}
+/** byDoc is keyed by adapter id. */
+export type ExportStaleness = { stale: boolean; byDoc: Record<string, DocStaleness> }
 
 const HEADING = /^###\s+([A-Z]{2,4}-\d{3})\b/
 
@@ -44,20 +40,26 @@ export function citedIds(content: string): string[] {
  */
 export function exportStaleness(
   items: readonly StalenessItem[],
-  files: Record<ExportDoc, string | null>,
-  /** Documents that count towards `stale` (enabled destinations). Defaults to all. */
-  enabled: readonly ExportDoc[] = EXPORT_DOCS,
+  files: Record<string, string | null>,
+  options: {
+    registry?: ExportRegistry
+    /** Adapter ids that count towards `stale` (enabled destinations). Defaults to all. */
+    enabled?: readonly string[]
+  } = {},
 ): ExportStaleness {
+  const registry = options.registry ?? defaultRegistry
+  const enabled = options.enabled ?? registry.adapters.map((adapter) => adapter.id)
   const byId = new Map(items.map((item) => [item.id, item]))
-  const byDoc = {} as Record<ExportDoc, DocStaleness>
-  for (const doc of EXPORT_DOCS) {
+  const byDoc: Record<string, DocStaleness> = {}
+  for (const adapter of registry.adapters) {
+    const doc = adapter.id
     const content = files[doc]
     if (content === null || content === undefined) {
       byDoc[doc] = { generated: false, stale: false, cited: [], entering: [], leaving: [] }
       continue
     }
     const cited = citedIds(content)
-    const expected = items.filter((item) => item.status === 'confirmado' && DOC_TYPES[doc].has(item.type)).map((item) => item.id)
+    const expected = items.filter((item) => item.status === 'confirmado' && adapter.types.includes(item.type)).map((item) => item.id)
     const entering = expected.filter((id) => !cited.includes(id)).sort()
     const leaving = cited
       .filter((id) => !expected.includes(id))
@@ -65,5 +67,5 @@ export function exportStaleness(
       .map((id) => ({ id, reason: byId.get(id)?.status === 'propuesto' ? ('proposed' as const) : ('removed' as const) }))
     byDoc[doc] = { generated: true, stale: entering.length > 0 || leaving.length > 0, cited, entering, leaving }
   }
-  return { stale: enabled.some((doc) => byDoc[doc].stale), byDoc }
+  return { stale: enabled.some((doc) => byDoc[doc]?.stale === true), byDoc }
 }

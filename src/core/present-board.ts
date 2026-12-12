@@ -6,7 +6,8 @@ import { exportStaleness, type ExportStaleness } from './export-staleness'
 import { readExportFiles } from './write-exports'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
-import { configuredDestinations, enabledExportDocs, type Destinations } from './destinations'
+import { defaultRegistry } from './adapters'
+import { configuredDestinations, enabledAdapters, type Destinations } from './export-registry'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
 import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
@@ -56,7 +57,7 @@ export type RejectedItem = {
   command?: string
 }
 
-export type { Destinations } from './destinations'
+export type { Destinations } from './export-registry'
 
 export type { IdPrefixes }
 
@@ -83,7 +84,7 @@ export function presentBoard(root: string): BoardView {
   const check = runCheck(root)
   const config = loadConfig(root)
   const items = loaded.items.map((entry) => toView(root, entry))
-  const destinations: Destinations = config.ok ? configuredDestinations(config.config as Record<string, unknown>) : { agents: true, speckit: true }
+  const destinations: Destinations = configuredDestinations(config.ok ? (config.config as Record<string, unknown>) : {}, defaultRegistry)
   const index = buildIndex(loaded.items.map((entry) => entry.item))
   const knownFiles = new Set(loaded.items.map((entry) => entry.file))
 
@@ -99,7 +100,9 @@ export function presentBoard(root: string): BoardView {
     activity: readActivity(root),
     reviewer: readReviewer(root),
     // Only enabled destinations can make the board ask for a new export.
-    exports: exportStaleness(items, readExportFiles(root), enabledExportDocs(destinations)),
+    exports: exportStaleness(items, readExportFiles(root), {
+      enabled: enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id),
+    }),
     summary: index.counts,
   }
 }

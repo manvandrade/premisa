@@ -7,90 +7,55 @@ import { Check, Clock, Copy, FileText, Settings } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { diffCounts, diffLines } from '../../core/diff-lines'
 import { exportStaleness } from '../../core/export-staleness'
+import { defaultRegistry } from '../../core/adapters'
+import { configuredDestinations, enabledAdapters, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
 import {
   exportItemCount,
   itemsForExport,
   markerInExportItem,
   renderExportFile,
-  type ExportDoc,
   type ExportItem,
 } from '../../core/render-export'
 import { MissingContextNotice } from '@/components/notices'
 import { ApiError, apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
-import type { BoardData, BoardItem, Destinations } from '@/lib/types'
-import { enabledExportDocs, sortByDestination } from '../../core/destinations'
+import type { BoardData, BoardItem } from '@/lib/types'
 
-const DESTINATION_LABEL: Record<keyof Destinations, string> = {
-  agents: 'AGENTS.md',
-  speckit: 'Spec Kit',
+/** Everything about destinations and files comes from the export registry. */
+const registry = defaultRegistry
+const ADAPTER: Record<string, ExportAdapter> = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, adapter]))
+const DESTINATION: Record<string, ExportDestination> = Object.fromEntries(registry.destinations.map((destination) => [destination.id, destination]))
+
+/** Short file list of a destination, e.g. "constitution.md · brief.md". */
+function destinationFiles(id: string): string {
+  return registry.adapters
+    .filter((adapter) => adapter.destination === id)
+    .map((adapter) => adapter.tab)
+    .join(' · ')
 }
 
-const DESTINATION_FILES: Record<keyof Destinations, string> = {
-  agents: 'AGENTS.md',
-  speckit: 'constitution.md · brief.md',
-}
+type ExportFiles = Record<string, string | null>
 
-const DOC_LABEL: Record<ExportDoc, { title: string; path: string; detail: string; tab: string }> = {
-  constitution: {
-    title: 'Constitution de Spec Kit',
-    path: '.specify/memory/constitution.md',
-    detail: 'Arquitectura y calidad',
-    tab: 'constitution.md',
-  },
-  brief: {
-    title: 'Brief para /speckit.specify',
-    path: '.context/brief.md',
-    detail: 'Negocio y estructuras',
-    tab: 'brief.md',
-  },
-  agents: {
-    title: 'AGENTS.md',
-    path: 'AGENTS.md',
-    detail: 'Arquitectura y calidad',
-    tab: 'AGENTS.md',
-  },
-}
-
-/**
- * "Después de escribir" tips, one per destination. A tip shows only while its
- * destination is enabled in Ajustes, in the shared destination order.
- */
-const AFTER_WRITE_TIPS: { destination: keyof Destinations; text: string; command: string }[] = [
-  {
-    destination: 'speckit',
-    text: 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
-    command: '/speckit.specify @.context/brief.md',
-  },
-]
-
-
-type ExportFiles = Record<ExportDoc, string | null>
-
-const EMPTY_FILES: ExportFiles = { agents: null, constitution: null, brief: null }
+const EMPTY_FILES: ExportFiles = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, null]))
 
 export function GenerateScreen({ data, onReview, onOpenSettings }: { data: BoardData; onReview: () => void; onOpenSettings: () => void }) {
-  const destinations = data.destinations ?? { speckit: true, agents: true }
-  // Only documents of destinations enabled in Ajustes, AGENTS.md first and Spec Kit last.
-  const DOCS = useMemo(() => enabledExportDocs(destinations), [destinations.agents, destinations.speckit])
-  const disabledDestinations = sortByDestination(
-    (Object.keys(DESTINATION_LABEL) as (keyof Destinations)[]).filter((key) => !destinations[key]),
-    (key) => key,
+  const destinationsKey = JSON.stringify(data.destinations ?? {})
+  const destinations = useMemo(() => configuredDestinations({ destinations: data.destinations }, registry), [destinationsKey])
+  // Only files of destinations enabled in Ajustes, AGENTS.md first and Spec Kit last.
+  const DOCS = useMemo(() => enabledAdapters(registry, destinations).map((adapter) => adapter.id), [destinations])
+  const disabledDestinations = registry.destinations.filter((destination) => !destinations[destination.id]).map((destination) => destination.id)
+  const [checked, setChecked] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, destinations[adapter.destination] !== false])),
   )
-  const [checked, setChecked] = useState<Record<ExportDoc, boolean>>({
-    constitution: destinations.speckit,
-    brief: destinations.speckit,
-    agents: destinations.agents,
-  })
   const [includeProposed, setIncludeProposed] = useState(false)
-  const [tab, setTab] = useState<ExportDoc>(DOCS[0] ?? 'agents')
+  const [tab, setTab] = useState<string>(DOCS[0] ?? '')
   const [current, setCurrent] = useState<ExportFiles>(EMPTY_FILES)
   const [writing, setWriting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
-  const tips = sortByDestination(
-    AFTER_WRITE_TIPS.filter((tip) => destinations[tip.destination]),
-    (tip) => tip.destination,
+  // "Después de escribir" tips of enabled destinations, in destination order.
+  const tips = registry.destinations.flatMap((destination) =>
+    destinations[destination.id] && destination.afterWrite ? [{ destination: destination.id, ...destination.afterWrite }] : [],
   )
 
   useEffect(() => {
@@ -116,20 +81,20 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
   const plans = useMemo(() => {
     return Object.fromEntries(
       DOCS.map((doc) => {
-        const rendered = renderExportFile(doc, items, current[doc], includeProposed)
+        const rendered = renderExportFile(ADAPTER[doc]!, items, current[doc] ?? null, includeProposed)
         if (!rendered.ok) return [doc, { ok: false as const }]
         const lines = diffLines(current[doc] ?? '', rendered.content)
-        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(doc, selected) }]
+        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(ADAPTER[doc]!, selected) }]
       }),
-    ) as Record<ExportDoc, { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number }>
+    ) as Record<string, { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number }>
   }, [DOCS, items, current, includeProposed, selected])
 
   // Ids that are in a generated file today and would leave it on the next write.
   const leaving = useMemo(() => {
     const staleness = exportStaleness(data.items, current)
     return Object.fromEntries(
-      DOCS.map((doc) => [doc, includeProposed ? staleness.byDoc[doc].leaving.filter((entry) => entry.reason === 'removed') : staleness.byDoc[doc].leaving]),
-    ) as Record<ExportDoc, { id: string; reason: 'proposed' | 'removed' }[]>
+      DOCS.map((doc) => [doc, includeProposed ? (staleness.byDoc[doc]?.leaving ?? []).filter((entry) => entry.reason === 'removed') : (staleness.byDoc[doc]?.leaving ?? [])]),
+    ) as Record<string, { id: string; reason: 'proposed' | 'removed' }[]>
   }, [DOCS, data.items, current, includeProposed])
   const backToReview = new Set(DOCS.flatMap((doc) => leaving[doc].filter((entry) => entry.reason === 'proposed').map((entry) => entry.id)))
 
@@ -143,7 +108,7 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
     setWriting(true)
     setNotice(null)
     try {
-      const result = await apiFetch<{ written: ExportDoc[] }>('/api/exports', {
+      const result = await apiFetch<{ written: string[] }>('/api/exports', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ files: selectedDocs, includeProposed }),
@@ -195,8 +160,8 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
             {disabledDestinations.map((key) => (
               <li key={key} className="flex items-center justify-between gap-4 px-3.5 py-3">
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium text-gray-900">{DESTINATION_LABEL[key]}</span>
-                  <span className="block truncate font-mono text-xs text-gray-400">{DESTINATION_FILES[key]}</span>
+                  <span className="block text-sm font-medium text-gray-900">{DESTINATION[key]!.label}</span>
+                  <span className="block truncate font-mono text-xs text-gray-400">{destinationFiles(key)}</span>
                 </span>
                 <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">Apagado</span>
               </li>
@@ -252,7 +217,7 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
           <div className="mt-2 divide-y divide-gray-100">
             {DOCS.map((doc) => {
               const plan = plans[doc]
-              const label = DOC_LABEL[doc]
+              const label = ADAPTER[doc]!
               return (
                 <div key={doc} className="flex gap-3 py-3">
                   <Checkbox
@@ -289,7 +254,7 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
         </section></Card>
         {disabledDestinations.length > 0 ? (
           <p className="px-1 text-xs text-gray-400">
-            {disabledDestinations.map((key) => DESTINATION_LABEL[key]).join(' y ')} {disabledDestinations.length === 1 ? 'está apagado' : 'están apagados'} ·{' '}
+            {disabledDestinations.map((key) => DESTINATION[key]!.label).join(' y ')} {disabledDestinations.length === 1 ? 'está apagado' : 'están apagados'} ·{' '}
             <Button variant="link" className="h-auto p-0 text-xs font-normal text-gray-600 underline underline-offset-2 hover:text-gray-900" onClick={onOpenSettings}>
               Cambiar en Ajustes
             </Button>
@@ -306,7 +271,7 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
                 className={`shrink-0 cursor-pointer border-b-2 pb-2 pt-3 text-sm whitespace-nowrap ${activeTab === doc ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500'}`}
                 onClick={() => setTab(doc)}
               >
-                {DOC_LABEL[doc].tab}
+                {ADAPTER[doc]!.tab}
               </button>
             ))}
             <span className="mb-2 ml-auto hidden shrink-0 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
@@ -428,9 +393,5 @@ function toExportItem(item: BoardItem): ExportItem {
 }
 
 function normalizeFiles(value: ExportFiles): ExportFiles {
-  return {
-    agents: typeof value?.agents === 'string' ? value.agents : null,
-    constitution: typeof value?.constitution === 'string' ? value.constitution : null,
-    brief: typeof value?.brief === 'string' ? value.brief : null,
-  }
+  return Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, typeof value?.[adapter.id] === 'string' ? value[adapter.id]! : null]))
 }

@@ -1,0 +1,43 @@
+import { cpSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { defaultRegistry } from '../src/core/adapters'
+import { loadConfig } from '../src/core/config'
+import { readIdPrefixes } from '../src/core/id-prefixes'
+import { saveSettings } from '../src/core/save-settings'
+import { writeExports } from '../src/core/write-exports'
+
+const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+
+function copyProject(): string {
+  const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-acceptance-')), 'project')
+  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  return dir
+}
+
+/** Every item file (name and bytes) plus the configured prefixes. */
+function idSnapshot(root: string) {
+  const items = path.join(root, '.context', 'items')
+  const loaded = loadConfig(root)
+  return {
+    files: Object.fromEntries(readdirSync(items).sort().map((name) => [name, readFileSync(path.join(items, name), 'utf8')])),
+    prefixes: readIdPrefixes(loaded.ok ? (loaded.config as Record<string, unknown>) : undefined),
+  }
+}
+
+describe('acceptance: existing ids and prefixes never change', () => {
+  it('after exporting every adapter and saving settings', () => {
+    const dir = copyProject()
+    const before = idSnapshot(dir)
+
+    expect(writeExports(dir, defaultRegistry.adapters.map((adapter) => adapter.id), false)).toMatchObject({ ok: true })
+    expect(writeExports(dir, defaultRegistry.adapters.map((adapter) => adapter.id), true)).toMatchObject({ ok: true })
+    expect(
+      saveSettings(dir, { name: 'Box Hyrox', language: 'es', layers: ['Frontend', 'API', 'MongoDB'], destinations: { agents: true, speckit: false } }),
+    ).toEqual({ ok: true })
+
+    expect(idSnapshot(dir)).toEqual(before)
+  })
+})

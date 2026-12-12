@@ -67,14 +67,13 @@ export type Summary = {
   byStatus: Record<ItemStatus, number>
 }
 
-export type Destinations = {
-  speckit: boolean
-  agents: boolean
-}
+/** Destination id → on/off (ids come from the export registry). */
+export type Destinations = Record<string, boolean>
 
 export type IdPrefixes = Record<ItemType, string>
 
-export type ExportDocName = 'constitution' | 'brief' | 'agents'
+/** Export adapter id (agents, constitution, brief…). */
+export type ExportDocName = string
 
 export type DocStaleness = {
   generated: boolean

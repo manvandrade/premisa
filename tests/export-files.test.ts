@@ -5,15 +5,33 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  exportAgents,
-  mergeAgentsMd,
-  renderAgentsBlock,
+  defaultRegistry,
+  findAdapter,
+  mergePremisaBlock as mergeAgentsMd,
   validateItemFile,
-  type AgentsEntry,
-  type MergeAgentsResult,
+  writeExports,
+  type MergeBlockResult,
 } from '../src/core/index'
+import { itemToExport } from '../src/core/render-export'
 
-function mergedContent(result: MergeAgentsResult): string {
+type AgentsEntry = { item: Parameters<typeof itemToExport>[0]; body: string }
+
+const agentsAdapter = findAdapter(defaultRegistry, 'agents')!
+
+function renderAgentsBlock(entries: readonly AgentsEntry[]): string {
+  return agentsAdapter.renderBlock(entries.map((entry) => itemToExport(entry.item, entry.body)), false)
+}
+
+/** What writeExports puts in a new AGENTS.md: the file heading, then the block. */
+function newAgentsFile(entries: readonly AgentsEntry[]): string {
+  return `# ${agentsAdapter.fileTitle}\n\n${renderAgentsBlock(entries)}`
+}
+
+function exportAgents(dir: string) {
+  return writeExports(dir, ['agents'], false)
+}
+
+function mergedContent(result: MergeBlockResult): string {
   if (!result.ok) throw new Error(result.code)
   return result.content
 }
@@ -59,7 +77,7 @@ function premisa(args: string[]) {
   })
 }
 
-describe('renderAgentsBlock', () => {
+describe('agents adapter block', () => {
   it('arma el bloque de test-project con los AR y HR confirmados', () => {
     const block = renderAgentsBlock(fixtureEntries())
     expect(block).toContain('## Arquitectura')
@@ -85,7 +103,7 @@ describe('renderAgentsBlock', () => {
   })
 })
 
-describe('mergeAgentsMd', () => {
+describe('mergePremisaBlock', () => {
   const block = EMPTY_AGENTS_BLOCK
 
   it('crea el bloque cuando el archivo no existe o está vacío', () => {
@@ -133,16 +151,16 @@ describe('mergeAgentsMd', () => {
   })
 })
 
-describe('exportAgents', () => {
+describe('writeExports agents', () => {
   it('escribe AR y HR confirmados y la segunda vez no toca el archivo', () => {
     const dir = copyProject()
     const file = agentsFile(dir)
     const first = exportAgents(dir)
-    expect(first).toEqual({ ok: true, changed: true, file, count: 8 })
+    expect(first).toEqual({ ok: true, written: ['agents'] })
     const written = readFileSync(file, 'utf8')
-    expect(written).toBe(renderAgentsBlock(fixtureEntries()))
+    expect(written).toBe(newAgentsFile(fixtureEntries()))
     const stamp = statSync(file).mtimeMs
-    expect(exportAgents(dir)).toEqual({ ok: true, changed: false })
+    expect(exportAgents(dir)).toEqual({ ok: true, written: [] })
     expect(readFileSync(file, 'utf8')).toBe(written)
     expect(statSync(file).mtimeMs).toBe(stamp)
   })
@@ -153,7 +171,7 @@ describe('exportAgents', () => {
     const exterior = 'Antes del bloque\r\nSigue\r\n'
     writeFileSync(file, exterior)
     const result = exportAgents(dir)
-    expect(result).toMatchObject({ ok: true, changed: true, count: 8 })
+    expect(result).toEqual({ ok: true, written: ['agents'] })
     const written = readFileSync(file, 'utf8')
     expect(written.startsWith(`${exterior}\r\n`)).toBe(true)
     expect(written.replace(/\r\n/g, '')).not.toContain('\n')
@@ -167,7 +185,7 @@ describe('exportAgents', () => {
     const mention = 'No borres <!-- premisa:start --> ni el código `<!-- premisa:end -->`.'
     writeFileSync(file, mention)
     const result = exportAgents(dir)
-    expect(result).toMatchObject({ ok: true, changed: true })
+    expect(result).toEqual({ ok: true, written: ['agents'] })
     const written = readFileSync(file, 'utf8')
     expect(written.startsWith(`${mention}\n\n`)).toBe(true)
     expect(written).toContain('### AR-005')
@@ -178,7 +196,7 @@ describe('exportAgents', () => {
     const file = agentsFile(dir)
     const original = '<!-- premisa:start -->\nviejo\n'
     writeFileSync(file, original)
-    expect(exportAgents(dir)).toEqual({ ok: false, code: 'invalid-markers' })
+    expect(exportAgents(dir)).toMatchObject({ ok: false, code: 'invalid-markers', file: 'agents' })
     expect(readFileSync(file, 'utf8')).toBe(original)
   })
 
@@ -188,11 +206,11 @@ describe('exportAgents', () => {
     writeFileSync(file, `${readFileSync(file, 'utf8')}<!-- premisa:end -->\n`)
     const agents = agentsFile(dir)
     writeFileSync(agents, 'no tocar\n')
-    expect(exportAgents(dir)).toEqual({
+    expect(exportAgents(dir)).toMatchObject({
       ok: false,
       code: 'marker-in-content',
       id: 'AR-005',
-      file,
+      itemFile: file,
     })
     expect(readFileSync(agents, 'utf8')).toBe('no tocar\n')
   })
@@ -202,26 +220,35 @@ describe('exportAgents', () => {
     const proposed = path.join(dir, '.context', 'items', 'DT-003.md')
     writeFileSync(proposed, `${readFileSync(proposed, 'utf8')}<!-- premisa:start -->\n`)
     const result = exportAgents(dir)
-    expect(result).toMatchObject({ ok: true, changed: true, count: 8 })
+    expect(result).toEqual({ ok: true, written: ['agents'] })
     expect(readFileSync(agentsFile(dir), 'utf8')).not.toContain('DT-003')
   })
+})
 
+describe('premisa export <target>', () => {
   it('no escribe si un ítem está mal formado y reporta archivo y línea', () => {
     const dir = copyProject()
     const broken = path.join(dir, '.context', 'items', 'BR-099.md')
     writeFileSync(broken, 'esto no es un ítem\n')
-    const result = exportAgents(dir)
-    expect(result.ok).toBe(false)
-    if (result.ok || result.code !== 'check') {
-      expect(result).toMatchObject({ ok: false, code: 'check' })
-      return
-    }
-    expect(result.issues.some((issue) => issue.file === broken && issue.line >= 1)).toBe(true)
+    const result = premisa(['export', 'agents', dir])
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(broken)
+    expect(result.stdout).toMatch(/:\d+:/)
     expect(existsSync(agentsFile(dir))).toBe(false)
-  })
-})
+  }, 60_000)
 
-describe('premisa export agents', () => {
+  it('exporta cualquier archivo del registro y rechaza uno desconocido', () => {
+    const dir = copyProject()
+    const brief = premisa(['export', 'brief', dir])
+    expect(brief.status).toBe(0)
+    expect(brief.stdout).toContain(path.join(dir, '.context', 'brief.md'))
+    expect(readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')).toContain('### BR-001 Choque de horario')
+
+    const unknown = premisa(['export', 'notes', dir])
+    expect(unknown.status).toBe(1)
+    expect(unknown.stdout).toContain('unknown-export notes')
+  }, 60_000)
+
   it('init y check salen 0, el export crea el bloque vacío y la segunda vez no cambia', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'premisa-export-cli-'))
     const init = premisa(['init', dir])
