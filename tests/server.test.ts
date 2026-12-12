@@ -110,11 +110,13 @@ describe('premisa api', () => {
         layers: ['Frontend', 'API'],
         destinations: { speckit: true, agents: false },
         idPrefixes: { BR: 'RN', AR: 'AR', DT: 'DT', HR: 'HR' },
+        product: 'App de reservas de Box Hyrox',
       }),
     })
     const board = await app.request('/api/board')
     const body = (await board.json()) as {
       project: string
+      product: string
       layers: string[]
       destinations: { speckit: boolean; agents: boolean }
       idPrefixes: { BR: string; AR: string; DT: string; HR: string }
@@ -125,6 +127,19 @@ describe('premisa api', () => {
     expect(body.layers).toEqual(['Frontend', 'API'])
     expect(body.destinations).toEqual({ speckit: true, agents: false })
     expect(body.idPrefixes).toEqual({ BR: 'RN', AR: 'AR', DT: 'DT', HR: 'HR' })
+    expect(body.product).toBe('App de reservas de Box Hyrox')
+  })
+
+  it('refuses a product that is not text or is too long', async () => {
+    const app = createApp(copyProject('test-project'))
+    const post = (product: unknown) =>
+      app.request('/api/config', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Box Hyrox', language: 'es', layers: [], destinations: { speckit: true, agents: true }, product }),
+      })
+    expect((await post(3)).status).toBe(400)
+    expect((await post('x'.repeat(4001))).status).toBe(400)
   })
 
   it('discards a proposed item and refuses a confirmed one', async () => {

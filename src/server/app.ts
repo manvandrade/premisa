@@ -299,8 +299,10 @@ function settingsInput(value: Record<string, unknown>): {
   layers: string[]
   destinations: Destinations
   idPrefixes?: IdPrefixes
+  product?: string
 } | null {
   const destinations = value.destinations
+  if (value.product !== undefined && (typeof value.product !== 'string' || value.product.length > MAX_PRODUCT)) return null
   if (typeof value.name !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.layers)) return null
   if (!destinations || typeof destinations !== 'object' || Array.isArray(destinations)) return null
   // Exactly the registered destinations, each one a boolean.
@@ -317,8 +319,12 @@ function settingsInput(value: Record<string, unknown>): {
     layers: value.layers,
     destinations: Object.fromEntries(known.map((key) => [key, record[key] === true])),
     ...(idPrefixes ? { idPrefixes } : {}),
+    ...(typeof value.product === 'string' ? { product: value.product } : {}),
   }
 }
+
+/** Producto is a short paragraph for the brief, not a document. */
+const MAX_PRODUCT = 4000
 
 function readPostedPrefixes(value: unknown): IdPrefixes | undefined | null {
   if (value === undefined) return undefined

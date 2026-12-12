@@ -38,6 +38,14 @@ export function citedIds(content: string): string[] {
   return ids
 }
 
+export type ExportFileState = 'new' | 'stale' | 'current'
+
+/** new: the file does not exist yet; stale: writing would change it; current: writing changes nothing. */
+export function exportFileState(current: string | null | undefined, next: string): ExportFileState {
+  if (current === null || current === undefined || current.length === 0) return 'new'
+  return current === next ? 'current' : 'stale'
+}
+
 /**
  * A generated file is stale when the confirmed ids for its destination differ
  * from the ids it cites. Reads the files only; no state is stored.
@@ -49,6 +57,11 @@ export function exportStaleness(
     registry?: ExportRegistry
     /** Adapter ids that count towards `stale` (enabled destinations). Defaults to all. */
     enabled?: readonly string[]
+    /**
+     * Full content each file would have after writing. When given, a generated file is
+     * also stale if writing would change it (format, product, glossary…), not only its ids.
+     */
+    next?: Record<string, string | undefined>
   } = {},
 ): ExportStaleness {
   const registry = options.registry ?? defaultRegistry
@@ -69,7 +82,9 @@ export function exportStaleness(
       .filter((id) => !expected.includes(id))
       .sort()
       .map((id) => ({ id, reason: leavingReason(byId.get(id)) }))
-    byDoc[doc] = { generated: true, stale: entering.length > 0 || leaving.length > 0, cited, entering, leaving }
+    const nextContent = options.next?.[doc]
+    const changed = nextContent !== undefined && exportFileState(content, nextContent) === 'stale'
+    byDoc[doc] = { generated: true, stale: changed || entering.length > 0 || leaving.length > 0, cited, entering, leaving }
   }
   return { stale: enabled.some((doc) => byDoc[doc]?.stale === true), byDoc }
 }

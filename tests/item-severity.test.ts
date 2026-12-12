@@ -94,8 +94,8 @@ describe('itemSeverity', () => {
     expect(itemSeverity({ severity: 'should' })).toBe('should')
   })
 
-  it('reads must as DEBE and should as DEBERÍA', () => {
-    expect(severityLabel).toEqual({ must: 'DEBE', should: 'DEBERÍA' })
+  it('reads must as Obligatoria and should as Recomendada', () => {
+    expect(severityLabel).toEqual({ must: 'Obligatoria', should: 'Recomendada' })
   })
 })
 

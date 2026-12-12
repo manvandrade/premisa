@@ -35,7 +35,7 @@ export const constitutionAdapter: ExportAdapter = {
   fileTitle: 'Constitution',
   title: 'Constitution de Spec Kit',
   detail: 'Reglas obligatorias',
-  help: 'Las reglas obligatorias (DEBE) de negocio, arquitectura y datos.',
+  help: 'Las reglas obligatorias de negocio, arquitectura y datos.',
   tab: 'constitution.md',
   includes: isMust,
   renderBlock: (items, includeProposed) => renderSectionsBlock(sections, items.filter(isMust), includeProposed),
@@ -49,18 +49,59 @@ function constitutionReference(items: readonly ExportItem[], includeProposed: bo
   return ['## Constitution', '', `Obligatorios en \`${CONSTITUTION_PATH}\` (no se repiten aquí): ${ids.join(', ')}.`]
 }
 
+function oneLine(text: string): string {
+  return text.replace(/\s*\r?\n\s*/g, ' ').trim()
+}
+
+function productSection(product: string | undefined): string[] {
+  const text = product?.replace(/\r\n/g, '\n').trim()
+  if (!text) return []
+  return ['## Producto', '', ...text.split('\n')]
+}
+
+/** Every exported DT with a definition, must or should: the term, its id and what it means. */
+function glossarySection(items: readonly ExportItem[]): string[] {
+  const entries = items.filter((item) => item.type === 'DT' && item.definition)
+  if (entries.length === 0) return []
+  return ['## Glosario', '', ...entries.map((item) => `- ${item.title} (${item.id}): ${oneLine(item.definition!)}`)]
+}
+
+/** Every exported AR with a decision, must or should: what was decided, why and what was rejected. */
+function decisionsSection(items: readonly ExportItem[]): string[] {
+  const entries = items.filter((item) => item.type === 'AR' && item.decision)
+  if (entries.length === 0) return []
+  const lines = ['## Decisiones clave', '']
+  for (const item of entries) {
+    lines.push(`- ${item.id}: ${oneLine(item.decision!)}`)
+    if (item.reason) lines.push(`  - Por qué: ${oneLine(item.reason)}`)
+    if (item.rejectedAlternative) lines.push(`  - Alternativa descartada: ${oneLine(item.rejectedAlternative)}`)
+  }
+  return lines
+}
+
+function joinSections(...parts: string[][]): string[] {
+  return parts.filter((part) => part.length > 0).flatMap((part, index) => (index > 0 ? ['', ...part] : part))
+}
+
+/**
+ * Should items of business, architecture and data, plus Producto, Glosario and
+ * Decisiones clave. Must items stay in the constitution and are cited by id only.
+ */
 export const briefAdapter: ExportAdapter = {
   id: 'brief',
   destination: 'speckit',
   path: '.context/brief.md',
   fileTitle: 'Brief',
   title: 'Brief para /speckit.specify',
-  detail: 'Reglas recomendadas',
-  help: 'Las reglas recomendadas (DEBERÍA) de negocio, arquitectura y datos. Las obligatorias solo se citan por su ID.',
+  detail: 'Reglas recomendadas y contexto',
+  help: 'Las reglas recomendadas de negocio, arquitectura y datos, más producto, glosario y decisiones clave. Las obligatorias solo se citan por su ID.',
   tab: 'brief.md',
   includes: isShould,
-  renderBlock: (items, includeProposed) =>
-    renderSectionsBlock(sections, items.filter(isShould), includeProposed, {
-      tail: constitutionReference(items, includeProposed),
-    }),
+  renderBlock: (items, includeProposed, context) => {
+    const exported = itemsForExport(items, includeProposed)
+    return renderSectionsBlock(sections, items.filter(isShould), includeProposed, {
+      head: productSection(context.product),
+      tail: joinSections(glossarySection(exported), decisionsSection(exported), constitutionReference(items, includeProposed)),
+    })
+  },
 }

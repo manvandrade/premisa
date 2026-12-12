@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { citedIds, exportStaleness } from '../src/core/export-staleness'
+import { createExportRegistry } from '../src/core/export-registry'
+import { citedIds, exportFileState, exportStaleness } from '../src/core/export-staleness'
 
 const brief = `# Brief
 
@@ -86,5 +87,35 @@ describe('exportStaleness with enabled documents', () => {
     const files = { agents: null, constitution: null, brief }
     expect(exportStaleness(items, files).stale).toBe(true)
     expect(exportStaleness(items, files, { enabled: ['agents', 'constitution'] }).stale).toBe(false)
+  })
+})
+
+describe('exportFileState', () => {
+  it('reads a missing file as new, a file that would change as stale and an identical one as current', () => {
+    expect(exportFileState(null, 'x\n')).toBe('new')
+    expect(exportFileState('', 'x\n')).toBe('new')
+    expect(exportFileState('viejo\n', 'x\n')).toBe('stale')
+    expect(exportFileState('x\n', 'x\n')).toBe('current')
+  })
+})
+
+describe('exportStaleness with the next content of each file', () => {
+  it('marks a file stale when writing would change it, even if it cites the same ids', () => {
+    const agents = '<!-- premisa:start -->\n\n### AR-001 Capas\n\n<!-- premisa:end -->\n'
+    const onlyAr = [{ id: 'AR-001', type: 'AR' as const, status: 'confirmado' as const, severity: 'must' as const }]
+    const registry = createExportRegistry({
+      destinations: [{ id: 'agents', label: 'AGENTS.md', detail: '' }],
+      adapters: [{ id: 'agents', destination: 'agents', path: 'AGENTS.md', title: '', detail: '', tab: '', includes: (item) => item.type === 'AR', renderBlock: () => '' }],
+    })
+
+    const sameIds = exportStaleness(onlyAr, { agents }, { registry })
+    expect(sameIds.byDoc.agents.stale).toBe(false)
+
+    const changed = exportStaleness(onlyAr, { agents }, { registry, next: { agents: `# Título\n\n${agents}` } })
+    expect(changed.byDoc.agents).toMatchObject({ stale: true, entering: [], leaving: [] })
+    expect(changed.stale).toBe(true)
+
+    const same = exportStaleness(onlyAr, { agents }, { registry, next: { agents } })
+    expect(same.stale).toBe(false)
   })
 })

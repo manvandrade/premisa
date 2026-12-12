@@ -8,6 +8,7 @@ const SOURCE_PATTERN = /^.+#L[1-9]\d*$/
 
 const idSchema = z.string().regex(ID_PATTERN, 'Invalid id')
 const sourceSchema = z.string().regex(SOURCE_PATTERN, 'Invalid source')
+const textSchema = (message: string) => z.string().trim().min(1, message)
 const globSchema = z.string().trim().min(1, 'Empty glob')
 const scopeSchema = z.union([z.literal('global'), z.array(globSchema).min(1, 'Scope list is empty')], 'Scope must be global or a list of globs')
 
@@ -42,6 +43,9 @@ const architectureSchema = z
     layer: z.string().min(1).optional(),
     kind: z.enum(['capa', 'patron']).optional(),
     stance: z.enum(['usar', 'evitar']).optional(),
+    decision: textSchema('Decision is empty').optional(),
+    reason: textSchema('Reason is empty').optional(),
+    rejected_alternative: textSchema('Rejected alternative is empty').optional(),
   })
   .strict()
 
@@ -64,6 +68,7 @@ const dataSchema = z
   .object({
     type: z.literal('DT'),
     ...commonShape,
+    definition: textSchema('Definition is empty').optional(),
     fields: z.array(fieldSchema).min(1),
     relations: z.array(relationSchema).optional(),
   })
@@ -102,6 +107,14 @@ export function itemSchemaFor(prefixes: IdPrefixes = DEFAULT_ID_PREFIXES) {
         code: 'custom',
         path: ['layer'],
         message: 'At least one of layer or kind is required',
+      })
+    }
+
+    if (value.type === 'AR' && value.decision === undefined && (value.reason !== undefined || value.rejected_alternative !== undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['decision'],
+        message: 'Decision is required with reason or rejected_alternative',
       })
     }
   })

@@ -4,6 +4,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { GripVertical, Plus, X } from 'lucide-react'
+import { Textarea } from '@/components/ui/textarea'
 import { useRef, useState, type ReactNode } from 'react'
 import { MissingContextNotice } from '@/components/notices'
 import { defaultRegistry } from '../../core/adapters'
@@ -29,6 +30,7 @@ const languages = [{ value: 'es', label: 'Español' }]
 
 export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: () => void }) {
   const [name, setName] = useState(data.project)
+  const [product, setProduct] = useState(data.product ?? '')
   const [language, setLanguage] = useState(data.language === 'es' || !data.language ? 'es' : data.language)
   const [layers, setLayers] = useState(() => data.layers.map((name, index) => ({ id: `${index}-${name}`, name })))
   const [destinations, setDestinations] = useState<Destinations>(() => configuredDestinations({ destinations: data.destinations }, defaultRegistry))
@@ -45,7 +47,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
       await apiFetch('/api/config', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name, language, layers: layers.map((layer) => layer.name), destinations, idPrefixes: prefixes }),
+        body: JSON.stringify({ name, product, language, layers: layers.map((layer) => layer.name), destinations, idPrefixes: prefixes }),
       })
       onSaved()
       showSuccessToast('Ajustes guardados')
@@ -96,6 +98,17 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
       <section className="mt-6 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
         <Row label="Nombre del proyecto" hint="Aparece en el tablero y en los archivos generados.">
           <Input aria-label="Nombre del proyecto" value={name} onChange={(event) => setName(event.target.value)} />
+        </Row>
+
+        <Row label="Producto" hint="Qué es y para quién. Abre el brief que lee tu agente antes de escribir specs." align="start">
+          <Textarea
+            aria-label="Producto"
+            rows={3}
+            maxLength={4000}
+            placeholder="Ej.: App de reservas de Box Hyrox. Los socios reservan clases y los coaches gestionan los cupos."
+            value={product}
+            onChange={(event) => setProduct(event.target.value)}
+          />
         </Row>
 
         <Row label="Idioma de salida" hint="Idioma en que se escriben los archivos generados.">

@@ -4,6 +4,7 @@ import matter from 'gray-matter'
 import { buildIndex } from './build-index'
 import { exportStaleness, type ExportStaleness } from './export-staleness'
 import { readExportFiles } from './write-exports'
+import { itemToExport, renderExportFile } from './render-export'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
 import { defaultRegistry } from './adapters'
@@ -38,6 +39,10 @@ export type BoardViewItem = {
   layer?: string
   kind?: 'capa' | 'patron'
   stance?: 'usar' | 'evitar'
+  decision?: string
+  reason?: string
+  rejectedAlternative?: string
+  definition?: string
   command?: string
   body?: string
   document?: string
@@ -72,6 +77,8 @@ export type BoardView = {
   project: string
   layers: string[]
   language: string
+  /** Producto text from config.yml ('' when unset). */
+  product: string
   destinations: Destinations
   idPrefixes: IdPrefixes
   items: BoardViewItem[]
@@ -99,6 +106,7 @@ export function presentBoard(root: string): BoardView {
     project: config.ok ? configuredName(config.config as Record<string, unknown>, projectName(root)) : projectName(root),
     layers: config.ok ? config.config.layers : [],
     language: config.ok ? configuredLanguage(config.config as Record<string, unknown>) : 'es',
+    product: config.ok ? (config.config.product ?? '').trim() : '',
     destinations,
     idPrefixes: config.ok ? readIdPrefixes(config.config as Record<string, unknown>) : { ...DEFAULT_ID_PREFIXES },
     items,
@@ -107,11 +115,33 @@ export function presentBoard(root: string): BoardView {
     activity: readActivity(root),
     reviewer: readReviewer(root),
     // Only enabled destinations can make the board ask for a new export.
-    exports: exportStaleness(items, readExportFiles(root), {
-      enabled: enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id),
-    }),
+    exports: boardExports(root, loaded.items, items, config.ok ? config.config.product : undefined, destinations),
     summary: index.counts,
   }
+}
+
+/** Same rule as Generar: a generated file is stale when writing the confirmed items would change it. */
+function boardExports(
+  root: string,
+  loaded: readonly LoadedItem[],
+  items: readonly BoardViewItem[],
+  rawProduct: string | undefined,
+  destinations: Destinations,
+): ExportStaleness {
+  const files = readExportFiles(root)
+  const exportItems = loaded.map((entry) => itemToExport(entry.item, entry.body))
+  const product = rawProduct?.trim()
+  const context = product ? { product } : {}
+  const next: Record<string, string | undefined> = {}
+  for (const adapter of defaultRegistry.adapters) {
+    const rendered = renderExportFile(adapter, exportItems, files[adapter.id] ?? null, false, context)
+    // Broken markers: Generar cannot write either, so the id comparison decides.
+    if (rendered.ok) next[adapter.id] = rendered.content
+  }
+  return exportStaleness(items, files, {
+    enabled: enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id),
+    next,
+  })
 }
 
 function toView(root: string, entry: LoadedItem): BoardViewItem {
@@ -145,10 +175,14 @@ function toView(root: string, entry: LoadedItem): BoardViewItem {
     if (item.layer !== undefined) view.layer = item.layer
     if (item.kind !== undefined) view.kind = item.kind
     if (item.stance !== undefined) view.stance = item.stance
+    if (item.decision !== undefined) view.decision = item.decision
+    if (item.reason !== undefined) view.reason = item.reason
+    if (item.rejected_alternative !== undefined) view.rejectedAlternative = item.rejected_alternative
   } else if (item.type === 'HR') {
     view.when = item.when
     view.command = item.command
   } else if (item.type === 'DT') {
+    if (item.definition !== undefined) view.definition = item.definition
     view.fields = item.fields.map((field) => ({
       name: field.name,
       type: field.type,

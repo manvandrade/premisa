@@ -1,6 +1,6 @@
 import { sortByDestination } from './destinations'
 import type { ItemType } from './id-prefixes'
-import type { ExportItem } from './render-export'
+import type { ExportContext, ExportItem } from './render-export'
 import type { Severity } from './severity'
 
 /** What an adapter needs to decide whether an item goes to its file. A missing severity reads as should. */
@@ -40,7 +40,7 @@ export type ExportAdapter = {
   /** Whether this file holds the item, status aside (counts, staleness, item view). */
   includes(item: AdapterItem): boolean
   /** The full marked block, START_MARKER to END_MARKER, ending with a newline. */
-  renderBlock(items: readonly ExportItem[], includeProposed: boolean): string
+  renderBlock(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext): string
 }
 
 export type ExportRegistry = {

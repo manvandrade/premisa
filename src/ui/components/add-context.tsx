@@ -606,7 +606,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       ) : null}
       <label className="block">
         <span className={labelClass}>Severidad</span>
-        <span className={hintClass}>DEBE si es obligatoria; DEBERÍA si es una recomendación.</span>
+        <span className={hintClass}>Obligatoria si siempre se cumple; Recomendada si es una buena práctica.</span>
         <select className={inputClass} value={severity} onChange={(event) => setSeverity(event.target.value)}>
           <option value="">Sin indicar (se lee {severityLabel.should})</option>
           {SEVERITIES.map((option) => (

@@ -24,7 +24,16 @@ export type ExportItem = {
   command?: string
   fields?: { name: string; type: string; rule?: string }[]
   relations?: { target: string; cardinality: string }[]
+  /** AR key decision: only the brief writes it (Decisiones clave). */
+  decision?: string
+  reason?: string
+  rejectedAlternative?: string
+  /** DT glossary entry: only the brief writes it (Glosario). */
+  definition?: string
 }
+
+/** Project data an adapter may need besides the items (from config.yml). */
+export type ExportContext = { product?: string }
 
 /** A titled section of a generated file holding every exported item of one type. */
 export type ExportSection = { title: string; type: ExportItem['type'] }
@@ -68,6 +77,9 @@ export function itemToExport(item: Item, body = ''): ExportItem {
       ...(item.layer !== undefined ? { layer: item.layer } : {}),
       ...(item.kind !== undefined ? { kind: item.kind } : {}),
       ...(item.stance !== undefined ? { stance: item.stance } : {}),
+      ...(item.decision !== undefined ? { decision: item.decision } : {}),
+      ...(item.reason !== undefined ? { reason: item.reason } : {}),
+      ...(item.rejected_alternative !== undefined ? { rejectedAlternative: item.rejected_alternative } : {}),
     }
   }
   if (item.type === 'HR') {
@@ -76,6 +88,7 @@ export function itemToExport(item: Item, body = ''): ExportItem {
   return {
     ...common,
     type: 'DT',
+    ...(item.definition !== undefined ? { definition: item.definition } : {}),
     fields: item.fields.map((field) => ({
       name: field.name,
       type: field.type,
@@ -126,19 +139,22 @@ export function renderItem(item: ExportItem): string[] {
 
 /**
  * Shared block layout: one `## title` section per type, items sorted by id.
- * `items` must already be the adapter's own items. `lead` goes right after the
- * start marker; `tail` after the sections (and replaces the empty message).
+ * `items` must already be the adapter's own items. `lead` is a note right after
+ * the start marker; `head` and `tail` are content before and after the type
+ * sections. Only content (sections, head, tail) replaces the empty message.
  */
 export function renderSectionsBlock(
   sectionList: readonly ExportSection[],
   items: readonly ExportItem[],
   includeProposed: boolean,
-  extra: { lead?: readonly string[]; tail?: readonly string[] } = {},
+  extra: { lead?: readonly string[]; head?: readonly string[]; tail?: readonly string[] } = {},
 ): string {
   const selected = itemsForExport(items, includeProposed)
   const lines = [START_MARKER, '']
   if (extra.lead && extra.lead.length > 0) lines.push(...extra.lead, '')
+  const head = extra.head ?? []
   const tail = extra.tail ?? []
+  if (head.length > 0) lines.push(...head)
   const sections = sectionList
     .map((section) => ({
       title: section.title,
@@ -146,11 +162,11 @@ export function renderSectionsBlock(
     }))
     .filter((section) => section.blocks.length > 0)
 
-  if (sections.length === 0 && tail.length === 0) {
+  if (sections.length === 0 && head.length === 0 && tail.length === 0) {
     lines.push(includeProposed ? 'Sin ítems para exportar todavía' : 'Sin ítems confirmados todavía')
   } else {
     sections.forEach((section, index) => {
-      if (index > 0) lines.push('')
+      if (index > 0 || head.length > 0) lines.push('')
       lines.push(`## ${section.title}`, '')
       section.blocks.forEach((block, itemIndex) => {
         if (itemIndex > 0) lines.push('')
@@ -159,7 +175,7 @@ export function renderSectionsBlock(
     })
   }
   if (tail.length > 0) {
-    if (sections.length > 0) lines.push('')
+    if (sections.length > 0 || head.length > 0) lines.push('')
     lines.push(...tail)
   }
 
@@ -167,8 +183,13 @@ export function renderSectionsBlock(
   return `${lines.join('\n')}\n`
 }
 
-export function renderExportBlock(adapter: ExportAdapter, items: readonly ExportItem[], includeProposed: boolean): string {
-  return adapter.renderBlock(items, includeProposed)
+export function renderExportBlock(
+  adapter: ExportAdapter,
+  items: readonly ExportItem[],
+  includeProposed: boolean,
+  context: ExportContext = {},
+): string {
+  return adapter.renderBlock(items, includeProposed, context)
 }
 
 /** The adapter's block merged into the file between premisa markers; text outside them is kept. */
@@ -177,13 +198,18 @@ export function renderExportFile(
   items: readonly ExportItem[],
   existing: string | null,
   includeProposed: boolean,
+  context: ExportContext = {},
 ): MergeBlockResult {
-  const merged = mergePremisaBlock(existing, renderExportBlock(adapter, items, includeProposed))
+  const merged = mergePremisaBlock(existing, renderExportBlock(adapter, items, includeProposed, context))
   if (!merged.ok) return merged
   if ((existing === null || existing.length === 0) && adapter.fileTitle) {
     return { ok: true, content: `# ${adapter.fileTitle}\n\n${merged.content}` }
   }
   return merged
+}
+
+export function markerInText(text: string | undefined): boolean {
+  return text !== undefined && (text.includes(START_MARKER) || text.includes(END_MARKER))
 }
 
 export function markerInExportItem(item: ExportItem): boolean {
@@ -198,6 +224,10 @@ export function markerInExportItem(item: ExportItem): boolean {
     item.kind,
     item.stance,
     item.flow,
+    item.decision,
+    item.reason,
+    item.rejectedAlternative,
+    item.definition,
     ...(item.appliesTo ?? []),
     ...(item.related ?? []),
     ...(item.fields ?? []).flatMap((field) => [field.name, field.type, field.rule ?? '']),

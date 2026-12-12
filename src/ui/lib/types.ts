@@ -28,6 +28,10 @@ export type BoardItem = {
   layer?: string
   kind?: 'capa' | 'patron'
   stance?: 'usar' | 'evitar'
+  decision?: string
+  reason?: string
+  rejectedAlternative?: string
+  definition?: string
   command?: string
   body?: string
   document?: string
@@ -99,6 +103,8 @@ export type BoardData = {
   project: string
   layers: string[]
   language?: string
+  /** Producto text from config.yml, used by the brief. */
+  product?: string
   destinations?: Destinations
   idPrefixes?: IdPrefixes
   items: BoardItem[]
