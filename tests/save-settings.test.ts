@@ -101,3 +101,15 @@ describe('saveSettings', () => {
     expect(saveSettings(root, { name: '', language: 'es', layers: ['API', ' '], destinations: { speckit: true, agents: true } }).ok).toBe(false)
   })
 })
+
+describe('saveSettings destination order', () => {
+  it('writes agents first and speckit last in config.yml', () => {
+    const root = copyProject()
+    saveSettings(root, { name: '', language: 'es', layers: ['API'], destinations: { speckit: true, agents: false } })
+    const loaded = loadConfig(root)
+    if (!loaded.ok) throw new Error('config did not load')
+    const keys = Object.keys(loaded.config.destinations as Record<string, unknown>)
+    expect(keys[0]).toBe('agents')
+    expect(keys.at(-1)).toBe('speckit')
+  })
+})

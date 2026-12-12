@@ -84,7 +84,7 @@ export function createApp(root: string): Hono {
     if (!input) return c.json({ code: 'invalid', message: 'Invalid export' }, 400)
     const result = writeExports(root, input.files, input.includeProposed)
     if (!result.ok) {
-      const status = result.code === 'missing-context' ? 404 : 400
+      const status = result.code === 'missing-context' ? 404 : result.code === 'destination-disabled' ? 403 : 400
       return c.json(result, status)
     }
     return c.json({ written: result.written })

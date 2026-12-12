@@ -66,7 +66,7 @@ export function Sidebar({
           onClick={() => onNavigate('review')}
           trailing={
             reviewCount > 0 ? (
-              <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[10px] leading-none font-semibold text-gray-900">
+              <span className="grid min-w-6 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-normal text-status-proposed-text tabular-nums">
                 {reviewCount}
               </span>
             ) : null
@@ -168,7 +168,7 @@ function ProjectMenu({
           <div className="px-2 py-1.5">
             <p className="text-[11px] font-medium text-gray-400">En .context</p>
             <p className="mt-1 text-[13px] leading-5 text-gray-900">
-              {countLabel(snapshot.confirmed, 'confirmado', 'confirmados')}
+              <span className="text-status-confirmed-text">{countLabel(snapshot.confirmed, 'confirmado', 'confirmados')}</span>
               <span className="text-gray-300"> · </span>
               {snapshot.proposed} por revisar
             </p>
@@ -196,7 +196,7 @@ function ProjectMenu({
               <Icon size={15} strokeWidth={2} className="text-gray-900" />
               <span className="min-w-0 flex-1">{action.label}</span>
               {action.badge && action.badge > 0 ? (
-                <span className="grid size-5 place-items-center rounded-full bg-[#f6e6a4] text-[11px] leading-none font-semibold text-gray-900">
+                <span className="grid min-w-6 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-status-proposed-text tabular-nums">
                   {action.badge}
                 </span>
               ) : null}

@@ -9,6 +9,10 @@ const edgeStyle = { stroke: '#d1d5dc', strokeWidth: 1.25 }
 const markerEnd = { type: MarkerType.ArrowClosed, color: '#99a1af', width: 16, height: 16 }
 const labelStyle = { fill: '#99a1af', fontSize: 12, fontWeight: 500 }
 const labelBg = { fill: '#ffffff' }
+// Relations of the selected entity: same accent and weight as its selection ring.
+const activeEdgeStyle = { stroke: 'var(--selection)', strokeWidth: 2 }
+const activeMarkerEnd = { type: MarkerType.ArrowClosed, color: 'var(--selection)', width: 16, height: 16 }
+const activeLabelStyle = { fill: 'var(--selection-label)', fontSize: 12, fontWeight: 600 }
 const hiddenHandle = '!size-1 !border-0 !bg-transparent'
 
 type EntityData = { item: BoardItem; height: number; selected: boolean; onSelect: (id: string) => void }
@@ -31,20 +35,24 @@ export function EntityDiagram({
     data: { item: node.item, height: node.height, selected: node.item.id === selectedId, onSelect } satisfies EntityData,
     draggable: false,
   }))
-  const edges: Edge[] = layout.edges.map((edge) => ({
+  const edges: Edge[] = layout.edges.map((edge) => {
+    const active = edge.source === selectedId || edge.target === selectedId
+    return {
     id: edge.id,
     source: edge.source,
     target: edge.target,
     label: edge.label,
     type: 'route',
     data: { points: edge.points, labelX: edge.labelX, labelY: edge.labelY } satisfies RouteData,
-    style: edgeStyle,
-    markerEnd,
-    labelStyle,
+    style: active ? activeEdgeStyle : edgeStyle,
+    markerEnd: active ? activeMarkerEnd : markerEnd,
+    labelStyle: active ? activeLabelStyle : labelStyle,
     labelBgStyle: labelBg,
     labelBgPadding: [6, 2] as [number, number],
     labelBgBorderRadius: 4,
-  }))
+    zIndex: active ? 1 : 0,
+    }
+  })
 
   return (
     <div className="-mx-4 overflow-x-auto overscroll-x-contain px-4">
@@ -76,19 +84,25 @@ export function EntityDiagram({
 function EntityNode({ data }: NodeProps) {
   const { item, height, selected, onSelect } = data as EntityData
   const proposed = item.status === 'propuesto'
-  const tone = proposed ? 'border-dashed border-[#d4a04a] bg-[#fff8e8]' : 'border-gray-200 bg-white'
+  const fill = proposed ? 'border-dashed bg-status-proposed-soft' : 'bg-white'
+  // Selected: the --selection colour, with a soft 2 px halo like shadcn focus rings.
+  const outline = selected
+    ? 'border-selection ring-1 ring-selection/10'
+    : proposed
+      ? 'border-status-proposed-border hover:border-slate-500'
+      : 'border-gray-200 hover:border-gray-300'
   return (
     <button
       type="button"
       style={{ width: ENTITY_WIDTH, height }}
-      className={`pointer-events-auto! flex cursor-pointer flex-col overflow-hidden rounded-xl border p-3 text-left ${tone} ${selected ? 'ring-2 ring-gray-900/15' : ''}`}
+      className={`pointer-events-auto! flex cursor-pointer flex-col overflow-hidden rounded-xl border p-3 text-left transition-[border-color,box-shadow] duration-150 ${fill} ${outline}`}
       onClick={() => onSelect(item.id)}
     >
       <Handle type="target" position={Position.Left} className={hiddenHandle} />
       <span className="flex items-center gap-2">
         <IdPill id={item.id} />
         <span className="truncate font-semibold text-gray-900">{item.title}</span>
-        {proposed ? <span className="ml-auto rounded bg-[#fbf3dc] px-1.5 py-0.5 text-xs font-medium text-[#9a6b12]">Propuesto</span> : null}
+        {proposed ? <span className="ml-auto rounded bg-status-proposed-soft px-1.5 py-0.5 text-xs font-medium text-status-proposed-text">Propuesto</span> : null}
       </span>
       <ul className="mt-3 space-y-1.5 text-sm">
         {(item.fields ?? []).map((field) => (

@@ -1,8 +1,9 @@
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IdPill, StatusTag } from '@/components/item-badges'
-import { ArrowDown, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, Search, SquareCheck, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, GitCommitHorizontal, GitMerge, ListChecks, Search, SquareCheck, X, type LucideIcon } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
+import { PreviewRow, PreviewSection } from '@/components/fitted-preview'
 import { LayerStack } from '@/components/layer-stack'
 import { EntityDiagram } from '@/components/entity-diagram'
 import { ENTITY_WIDTH, layoutEntities } from '@/lib/entity-layout'
@@ -334,7 +335,7 @@ export function ReviewScreen({
                             <IdPill id={row.id} />
                             <span className="min-w-0 flex-1 truncate text-gray-900">{row.title}</span>
                             {row.tone === 'error' ? (
-                              <span className="shrink-0 text-xs font-medium text-[#b42318]">error :{row.line}</span>
+                              <span className="shrink-0 text-xs font-medium text-status-error-text">error :{row.line}</span>
                             ) : (
                               <span className="shrink-0 font-mono text-xs text-gray-400 tabular-nums">:{row.line}</span>
                             )}
@@ -385,6 +386,31 @@ function pairKey(left: string, right: string): string {
 
 const kindLabel: Record<string, string> = { capa: 'Capa', patron: 'Patrón' }
 
+/**
+ * Soft crossfade when `key` changes, without remounting: focus stays on the
+ * button that moved to the next item.
+ */
+function useCrossfade<T extends HTMLElement>(key: string) {
+  const ref = useRef<T>(null)
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    const element = ref.current
+    if (!element?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    element.animate(
+      [
+        { opacity: 0.35, transform: 'translateY(3px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }, [key])
+  return ref
+}
+
 function ReviewDetail({
   data,
   row,
@@ -422,6 +448,7 @@ function ReviewDetail({
   const confirming = pendingId === row.id
   const refs = item ? referenceIds(item) : []
   const missing = item ? missingRefs(data, item) : []
+  const detailRef = useCrossfade<HTMLElement>(row.id)
   const referenceLabel =
     refs.length === 0
       ? 'Las referencias existen'
@@ -429,7 +456,7 @@ function ReviewDetail({
         ? `Referencias a ${joinSpanish(refs)} existen`
         : `Falta ${joinSpanish(missing)}`
   return (
-    <Card asChild className="@container min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5"><article id="review-detail" aria-label={`Detalle de ${row.id}`}>
+    <Card asChild className="@container min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5"><article ref={detailRef} id="review-detail" aria-label={`Detalle de ${row.id}`}>
       <header>
         {/* Same layout for every item: meta and navigation on one row, title below, actions after. */}
         <div className="flex items-center gap-3">
@@ -482,11 +509,11 @@ function ReviewDetail({
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-gray-100 px-3 py-2.5 text-sm text-gray-700">
             <li className="inline-flex items-center gap-1.5"><Check size={14} /> Formato válido</li>
             <li className="inline-flex items-center gap-1.5">
-              {duplicateTitle(data, item) ? <X size={14} className="text-[#b42318]" /> : <Check size={14} />}
+              {duplicateTitle(data, item) ? <X size={14} className="text-status-error" /> : <Check size={14} />}
               {duplicateTitle(data, item) ? 'Hay un duplicado parecido' : 'Sin duplicados parecidos'}
             </li>
             <li className="inline-flex items-center gap-1.5">
-              {missing.length === 0 ? <Check size={14} /> : <X size={14} className="text-[#b42318]" />}
+              {missing.length === 0 ? <Check size={14} /> : <X size={14} className="text-status-error" />}
               {referenceLabel}
             </li>
           </ul>
@@ -527,13 +554,9 @@ function ReviewDetail({
             <Detail label="Capa" value={item.layer} />
             <Detail label="Clase" value={item.kind ? kindLabel[item.kind] : undefined} />
             {item.stance ? (
-              <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
+              <div className="flex items-center gap-3 border-t border-gray-100 py-2 first:border-t-0">
                 <span className="w-24 shrink-0 text-gray-400">Postura</span>
-                {item.stance === 'evitar' ? (
-                  <span className="inline-flex items-center gap-1.5 text-[#9f1239]"><X size={14} /> Evitar</span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5"><Check size={14} /> Usar</span>
-                )}
+                <StanceTag stance={item.stance} />
               </div>
             ) : null}
             <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order !== undefined ? ` · ${item.order}` : ''}` : undefined} />
@@ -734,30 +757,28 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
           <thead className="text-xs text-gray-400">
             <tr>
               <th className="w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={patterns.map((item) => item.id)} label="Seleccionar todos los patrones" /></th>
-              <th className="pb-2 font-medium">ID</th>
-              <th className="pb-2 font-medium">Postura</th>
-              <th className="pb-2 font-medium">Patrón</th>
-              <th className="pb-2 font-medium">Por qué</th>
-              <th className="pb-2 font-medium">Estado</th>
+              <th className="w-24 pr-4 pb-2 font-medium">ID</th>
+              <th className="w-28 pr-4 pb-2 font-medium">Postura</th>
+              <th className="w-[34%] pr-6 pb-2 font-medium">Patrón</th>
+              <th className="pr-6 pb-2 font-medium">Por qué</th>
+              <th className="w-28 pr-2 pb-2 font-medium">Estado</th>
               <th className="w-12 pb-2"><span className="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
             {patterns.map((item) => (
               <tr key={item.id} className={`cursor-pointer border-t border-gray-100 ${selection.has(item.id) ? 'bg-gray-100' : ''}`} onClick={() => onOpenItem(item.id)}>
-                <td data-cell="select" className="py-1"><RowCheckbox selection={selection} id={item.id} /></td>
-                <td className="py-3"><IdPill id={item.id} /></td>
-                <td data-label="Postura" className="py-3">
-                  {item.stance === 'evitar' ? (
-                    <span className="inline-flex items-center gap-1.5 text-[#9f1239]"><X size={14} /> Evitar</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5"><Check size={14} /> Usar</span>
-                  )}
+                <td data-cell="select" className="py-1 align-middle"><RowCheckbox selection={selection} id={item.id} /></td>
+                <td className="py-3.5 pr-4 align-middle whitespace-nowrap"><IdPill id={item.id} /></td>
+                <td data-label="Postura" className="py-3.5 pr-4 align-middle whitespace-nowrap">
+                  <StanceTag stance={item.stance === 'evitar' ? 'evitar' : 'usar'} />
                 </td>
-                <td data-label="Patrón" className="py-3 font-medium">{item.title}</td>
-                <td data-label="Por qué" className="py-3 text-gray-500">{item.body || '—'}</td>
-                <td data-label="Estado" className="py-3"><ItemStatus item={item} /></td>
-                <td data-cell="menu" className="py-1 text-right"><ItemRowMenu item={item} actions={actions} /></td>
+                <td data-label="Patrón" className="py-3.5 pr-6 align-middle leading-5 font-medium text-gray-900">{item.title}</td>
+                <td data-label="Por qué" className="py-3.5 pr-6 align-middle leading-5 text-gray-500">
+                  {item.body ? <span className="line-clamp-2" title={plainBody(item.body)}><InlineMarkdown text={item.body} /></span> : '—'}
+                </td>
+                <td data-label="Estado" className="py-3.5 pr-2 align-middle whitespace-nowrap"><ItemStatus item={item} /></td>
+                <td data-cell="menu" className="py-1 text-right align-middle"><ItemRowMenu item={item} actions={actions} /></td>
               </tr>
             ))}
           </tbody>
@@ -767,6 +788,35 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
       </section></Card>
     </>
   )
+}
+
+/** Item bodies are markdown: drop list dashes and bold marks, keep `code` as code. */
+function InlineMarkdown({ text }: { text: string }) {
+  const parts = plainBody(text, true).split(/(`[^`]+`)/)
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.startsWith('`') && part.endsWith('`') && part.length > 2 ? (
+          <code key={index} className="rounded bg-gray-100 px-1 py-px font-mono text-[12px] text-gray-700">
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          <Fragment key={index}>{part}</Fragment>
+        ),
+      )}
+    </>
+  )
+}
+
+function plainBody(text: string, keepCode = false): string {
+  const clean = text
+    .split('\n')
+    .map((line) => line.replace(/^\s*[-*]\s+/, ''))
+    .join(' ')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return keepCode ? clean : clean.replace(/`([^`]+)`/g, '$1')
 }
 
 function EntityView({ items, actions }: { items: BoardItem[]; actions: RowActions }) {
@@ -782,13 +832,13 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
           <h2 className="font-semibold text-gray-900">Entidades y relaciones</h2>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-gray-400">Exportar</span>
-            <Button variant="outline" size="sm" onClick={() => downloadText('entidades.svg', entitySvg(items), 'image/svg+xml')}>
+            <Button variant="outline" size="xs" onClick={() => downloadText('entidades.svg', entitySvg(items), 'image/svg+xml')}>
               SVG
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void downloadSvgPng('entidades.png', entitySvg(items))}>
+            <Button variant="outline" size="xs" onClick={() => void downloadSvgPng('entidades.png', entitySvg(items))}>
               PNG
             </Button>
-            <Button variant="outline" size="sm" onClick={() => downloadText('entidades.mmd', entityMermaid(items), 'text/plain')}>
+            <Button variant="outline" size="xs" onClick={() => downloadText('entidades.mmd', entityMermaid(items), 'text/plain')}>
               Mermaid
             </Button>
           </div>
@@ -827,6 +877,90 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
   )
 }
 
+/** Rows shown in a stacked column before "Ver las N reglas". */
+const PIPELINE_PREVIEW = 4
+
+/**
+ * One moment of the pipeline. Side by side, the three columns share one capped height and
+ * scroll inside, with a fade while rows are hidden below. Stacked, each column shows its first
+ * rows and a button for the rest, so a long column never pushes the next one off screen.
+ */
+function PipelineColumn({ moment, items, onOpenItem }: { moment: string; items: BoardItem[]; onOpenItem: (id: string) => void }) {
+  const [expanded, setExpanded] = useState(false)
+  const [fade, setFade] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
+  const hidden = expanded ? 0 : Math.max(0, items.length - PIPELINE_PREVIEW)
+
+  useEffect(() => {
+    const element = body.current
+    if (!element) return
+    const measure = () =>
+      setFade(element.scrollHeight > element.clientHeight + 1 && element.scrollTop + element.clientHeight < element.scrollHeight - 4)
+    measure()
+    element.addEventListener('scroll', measure, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(element)
+    return () => {
+      element.removeEventListener('scroll', measure)
+      observer?.disconnect()
+    }
+  }, [items.length])
+
+  return (
+    <PreviewSection
+      icon={pipelineIcon[moment] ?? ListChecks}
+      label={momentTitle[moment] ?? moment}
+      hint={momentHint[moment]}
+      count={items.length}
+      className="relative @3xl:flex-1 @3xl:basis-0"
+      bodyRef={body}
+      bodyClassName="@3xl:max-h-[26rem] @3xl:overflow-y-auto @3xl:overscroll-contain"
+      after={
+        <>
+          {fade ? (
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-12 rounded-b-xl bg-gradient-to-t from-white to-transparent @3xl:block"
+              aria-hidden="true"
+            />
+          ) : null}
+          {items.length > PIPELINE_PREVIEW ? (
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-gray-100 px-3 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 @3xl:hidden"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? 'Mostrar menos' : `Ver ${hidden === 1 ? 'otra regla' : `las ${items.length} reglas`}`}
+              <ChevronDown size={14} className={expanded ? 'rotate-180' : ''} aria-hidden="true" />
+            </button>
+          ) : null}
+        </>
+      }
+    >
+      {items.length === 0 ? <li className="px-3 py-2.5 text-[13px] text-gray-400">Sin reglas en este momento.</li> : null}
+      {items.map((item, index) => (
+        <PreviewRow
+          key={item.id}
+          id={item.id}
+          proposed={item.status === 'propuesto'}
+          title={item.title}
+          label={item.title}
+          detail={item.command}
+          onOpen={() => onOpenItem(item.id)}
+          // Collapsed stacked columns hide the extra rows; side by side they are always there.
+          className={!expanded && index >= PIPELINE_PREVIEW ? 'hidden @3xl:block' : ''}
+        />
+      ))}
+    </PreviewSection>
+  )
+}
+
+const pipelineIcon: Record<string, LucideIcon> = {
+  commit: GitCommitHorizontal,
+  tarea: ListChecks,
+  merge: GitMerge,
+}
+
 function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejected: RejectedItem[]; actions: RowActions }) {
   const { onOpenItem } = actions
   const selection = useRowSelection(items)
@@ -844,45 +978,29 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
           <h2 className="font-semibold text-gray-900">Pipeline</h2>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-gray-400">Exportar</span>
-            <Button variant="outline" size="sm" onClick={() => downloadText('pipeline.svg', pipelineSvg(items), 'image/svg+xml')}>
+            <Button variant="outline" size="xs" onClick={() => downloadText('pipeline.svg', pipelineSvg(items), 'image/svg+xml')}>
               SVG
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void downloadPipelinePng(items)}>
+            <Button variant="outline" size="xs" onClick={() => void downloadPipelinePng(items)}>
               PNG
             </Button>
-            <Button variant="outline" size="sm" onClick={() => downloadText('pipeline.mmd', pipelineMermaid(items), 'text/plain')}>
+            <Button variant="outline" size="xs" onClick={() => downloadText('pipeline.mmd', pipelineMermaid(items), 'text/plain')}>
               Mermaid
             </Button>
           </div>
         </header>
-        <div className="flex flex-col gap-3 md:flex-row md:items-stretch">
-          {moments.map((moment, index) => (
-            <Fragment key={moment}>
-              {index > 0 ? <span className="rotate-90 self-center text-lg text-gray-400 md:rotate-0" aria-hidden="true">→</span> : null}
-              <div className="min-w-0 flex-1 rounded-xl bg-gray-100 p-3">
-                <p className="font-semibold text-gray-900">{momentTitle[moment]}</p>
-                <p className="mt-0.5 text-xs text-gray-400">{momentHint[moment]}</p>
-                <ul className="mt-3 space-y-2">
-                  {items.some((item) => item.when === moment) ? null : <li className="text-sm text-gray-400">Sin reglas en este momento.</li>}
-                  {items
-                    .filter((item) => item.when === moment)
-                    .map((item) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className="w-full cursor-pointer overflow-hidden rounded-lg border border-gray-200 bg-white text-left"
-                          onClick={() => onOpenItem(item.id)}
-                        >
-                          <span className="block bg-gray-100 px-3 py-1.5 text-xs text-gray-500">{item.id}</span>
-                          <span className="block px-3 pt-2 text-sm font-semibold text-gray-900">{item.title}</span>
-                          <span className="block px-3 pt-1 pb-2.5 font-mono text-xs text-gray-400">{item.command}</span>
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </div>
-            </Fragment>
-          ))}
+        {/* Width of the card, not the window, decides the layout: side by side from 48rem. */}
+        <div className="@container">
+          <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-stretch">
+            {moments.map((moment, index) => (
+              <Fragment key={moment}>
+                {index > 0 ? (
+                  <ArrowRight size={16} className="shrink-0 rotate-90 self-center text-gray-400 @3xl:rotate-0" aria-hidden="true" />
+                ) : null}
+                <PipelineColumn moment={moment} items={items.filter((item) => item.when === moment)} onOpenItem={onOpenItem} />
+              </Fragment>
+            ))}
+          </div>
         </div>
       </section></Card>
       <Card asChild className="p-4"><section>
@@ -1018,8 +1136,8 @@ function entitySvg(items: BoardItem[]): string {
             `<text x="${x + 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="#101828">${escapeXml(field.name)}</text><text x="${x + ENTITY_WIDTH - 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="#99a1af" text-anchor="end">${escapeXml(field.type)}</text>`,
         )
         .join('')
-      const stroke = proposed ? '#d4a04a' : '#e5e7eb'
-      const fill = proposed ? '#fff8e8' : '#ffffff'
+      const stroke = proposed ? statusColor('--status-proposed-border', '#90a1b9') : '#e5e7eb'
+      const fill = proposed ? statusColor('--status-proposed-soft', '#f1f5f9') : '#ffffff'
       const dash = proposed ? ' stroke-dasharray="4 3"' : ''
       return `<rect x="${x}" y="${y}" width="${ENTITY_WIDTH}" height="${node.height}" rx="12" fill="${fill}" stroke="${stroke}"${dash}/><text x="${x + 16}" y="${y + 30}" font-size="12" fill="#6a7282">${escapeXml(node.item.id)}</text><text x="${x + 72}" y="${y + 30}" font-size="14" font-weight="600" fill="#101828">${escapeXml(node.item.title)}</text>${fields}`
     })
@@ -1076,7 +1194,8 @@ const EXPORT_PATH: Record<ExportDocName, string> = {
 function exportTargets(data: BoardData, type: ItemType): string[] {
   const destinations = data.destinations ?? { speckit: true, agents: true }
   if (type === 'BR' || type === 'DT') return destinations.speckit ? [EXPORT_PATH.brief] : []
-  return [...(destinations.speckit ? [EXPORT_PATH.constitution] : []), ...(destinations.agents ? [EXPORT_PATH.agents] : [])]
+  // AGENTS.md first, Spec Kit last (shared destination order).
+  return [...(destinations.agents ? [EXPORT_PATH.agents] : []), ...(destinations.speckit ? [EXPORT_PATH.constitution] : [])]
 }
 
 /** Generated files that cite this id inside their premisa block today. */
@@ -1129,8 +1248,8 @@ export function ItemScreen({
   if (!item && rejected) {
     return (
       <div>
-        <button type="button" className="cursor-pointer text-sm text-gray-500 underline-offset-2 hover:underline" onClick={onBack}>Volver</button>
-        <h1 className="mt-3 text-2xl font-semibold break-words sm:text-[28px]">{rejected.title}</h1>
+        <button type="button" className="group inline-flex cursor-pointer items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900" onClick={onBack}><ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />Volver</button>
+        <h1 className="mt-5 text-2xl font-semibold break-words sm:text-[28px]">{rejected.title}</h1>
         <p className="mt-3 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]">
           {rejected.id} no se puede leer: en la línea {rejected.line}, {rejected.field}: {rejected.message}
         </p>
@@ -1140,8 +1259,11 @@ export function ItemScreen({
   if (!item) return <p className="text-sm text-gray-500">Ese ítem no está en el contexto.</p>
   return (
     <div>
-      <button type="button" className="cursor-pointer text-sm text-gray-500" onClick={onBack}>{typeTitle[item.type]}</button>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+      <button type="button" className="group inline-flex cursor-pointer items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900" onClick={onBack}>
+        <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+        {typeTitle[item.type]}
+      </button>
+      <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm text-gray-500">
             <IdPill id={item.id} />
@@ -1241,7 +1363,12 @@ export function ItemScreen({
             <h2 className="mb-3 font-semibold">Detalles</h2>
             <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order ? ` · paso ${item.order}` : ''}` : undefined} />
             <Detail label="Capa" value={item.layer} />
-            <Detail label="Postura" value={item.stance === 'usar' ? 'Usar' : item.stance === 'evitar' ? 'Evitar' : undefined} />
+            {item.stance ? (
+              <div className="flex items-center gap-3 border-t border-gray-100 py-2 first:border-t-0">
+                <span className="w-24 shrink-0 text-gray-400">Postura</span>
+                <StanceTag stance={item.stance} />
+              </div>
+            ) : null}
             <Detail label="Comando" value={item.command} />
             <Detail label="Aplica a" value={item.appliesTo?.join(', ')} />
             <Detail label="Fuente" value={item.sourcePreview ? `.context/${item.sourcePreview.file}:${item.sourcePreview.focus}` : item.source} />
@@ -1283,8 +1410,7 @@ export function ItemScreen({
                 {copied ? 'Copiado' : 'Copiar'}
               </Button>
             </header>
-            <pre className="overflow-x-auto rounded-lg bg-gray-100 p-3 text-xs leading-5 text-gray-900">{item.document}</pre>
-            {item.body ? <p className="mt-3 text-sm">{item.body}</p> : null}
+            <pre className="overflow-x-auto rounded-lg bg-gray-100 px-4 py-3 text-xs leading-5 text-gray-900">{item.document}</pre>
           </section></Card>
         </div>
         <Card asChild className="p-4"><aside>
@@ -1337,6 +1463,8 @@ function FieldTable({ item }: { item: BoardItem }) {
 function SourceBlock({ item }: { item: BoardItem }) {
   const preview = item.sourcePreview
   if (!preview) return null
+  // Gutter as wide as the longest line number, so 2- and 3-digit files keep the same left edge.
+  const gutter = `${String(Math.max(...preview.lines.map((line) => line.number), 0)).length}ch`
   return (
     <div className="mt-5">
       <div className="flex items-center justify-between gap-3 text-sm">
@@ -1351,13 +1479,26 @@ function SourceBlock({ item }: { item: BoardItem }) {
       </div>
       <pre id={`origen-${item.id}`} className="mt-3 overflow-x-auto rounded-lg bg-gray-100 py-2 font-mono text-[13px] leading-6 text-gray-900">
         {preview.lines.map((line) => (
-          <div key={line.number} className={line.number === preview.focus ? 'bg-[#f6e7a3]' : undefined}>
-            <span className="mr-4 inline-block w-6 text-right text-gray-400 tabular-nums">{line.number}</span>
+          <div key={line.number} className={`border-l-2 px-4 ${line.number === preview.focus ? 'border-source-focus-border bg-source-focus' : 'border-transparent'}`}>
+            <span className="mr-4 inline-block text-right text-gray-400 tabular-nums" style={{ width: gutter }}>{line.number}</span>
             {line.text}
           </div>
         ))}
       </pre>
     </div>
+  )
+}
+
+/** Usar / Evitar of a pattern, in the confirmed and error colours of the palette. */
+function StanceTag({ stance }: { stance: 'usar' | 'evitar' }) {
+  return stance === 'evitar' ? (
+    <span className="inline-flex items-center gap-1 rounded-md bg-status-error-soft px-1.5 py-0.5 text-xs font-medium text-status-error-text">
+      <X size={12} strokeWidth={2.5} aria-hidden="true" /> Evitar
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-md bg-status-confirmed-soft px-1.5 py-0.5 text-xs font-medium text-status-confirmed-text">
+      <Check size={12} strokeWidth={2.5} aria-hidden="true" /> Usar
+    </span>
   )
 }
 
@@ -1375,7 +1516,7 @@ function Detail({ label, value }: { label: string; value?: string }) {
 
 function ItemStatus({ item }: { item: BoardItem }) {
   if (item.status === 'propuesto') return <StatusTag tone="propuesto" />
-  return <span className="inline-flex items-center gap-1 text-sm text-gray-700"><Check size={14} /> Confirmado</span>
+  return <StatusTag tone="confirmado" />
 }
 
 function EmptyPanel({ children }: { children: string }) {
@@ -1540,4 +1681,10 @@ function ItemRowMenu({ item, actions }: { item: BoardItem; actions: RowActions }
       ]}
     />
   )
+}
+
+/** Current value of a status colour token, so exported SVGs match the palette on screen. */
+function statusColor(token: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback
 }

@@ -7,13 +7,12 @@ import { ApiError, apiFetch } from '@/lib/api'
 import type { BoardItem, IdPrefixes } from '@/lib/types'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
-const sampleNotes = `## Reservas
-Cada socio reserva clases desde la app.
-Una reserva guarda el socio, la clase y su estado:
-confirmada, en espera o cancelada.
+const sampleNotes = `## Nombre del módulo
+Qué hace y quién lo usa.
+Qué datos guarda cada registro y qué estados puede tener.
 
-Si la clase está llena, el socio queda en lista de espera.
-Si cancela con menos de 2 horas, se le descuenta la clase.`
+Si ocurre una condición, entonces pasa un resultado.
+Si se rompe una regla, qué responde el sistema.`
 
 const outcomes: { type: ItemType; title: string; detail: string }[] = [
   { type: 'BR', title: 'Reglas de negocio', detail: 'Si pasa algo, entonces qué hacer' },
@@ -41,7 +40,7 @@ export function AddContext({
   const ids = items.map((item) => item.id)
   const [mode, setMode] = useState<'agent' | 'manual'>('agent')
   const [content, setContent] = useState(sampleNotes)
-  const [name, setName] = useState('notas-reservas')
+  const [name, setName] = useState('notas-ejemplo')
   const [savedPath, setSavedPath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [agentNotice, setAgentNotice] = useState<string | null>(null)
@@ -252,7 +251,7 @@ function AgentFlow({
         <StepTitle number="3" title="Revisa lo que proponga" />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-start gap-2 text-sm text-gray-700">
-            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#e8b031]" />
+            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-status-proposed" />
             <span>
               Esperando archivos nuevos en .context/items/. Aparecerán en Revisión como propuestos.
             </span>

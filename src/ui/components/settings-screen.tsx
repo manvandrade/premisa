@@ -1,7 +1,13 @@
 import { Button } from '@/components/ui/button'
-import { ChevronDown, GripVertical, Plus, X } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { GripVertical, Plus, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { MissingContextNotice } from '@/components/notices'
+import { sortByDestination } from '../../core/destinations'
+import { showSuccessToast } from '@/components/undo-toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
 import type { BoardData, Destinations, IdPrefixes, ItemType } from '@/lib/types'
@@ -11,6 +17,11 @@ const prefixLabels: { type: ItemType; label: string }[] = [
   { type: 'AR', label: 'Arquitectura' },
   { type: 'DT', label: 'Estructuras de datos' },
   { type: 'HR', label: 'Reglas de calidad' },
+]
+
+const destinationOptions: { key: keyof Destinations; label: string; detail: string }[] = [
+  { key: 'agents', label: 'AGENTS.md', detail: 'Instrucciones para agentes en la raíz del repo' },
+  { key: 'speckit', label: 'Spec Kit', detail: '.specify/memory/constitution.md y .context/brief.md' },
 ]
 
 const defaultPrefixes: IdPrefixes = { BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' }
@@ -38,6 +49,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
         body: JSON.stringify({ name, language, layers: layers.map((layer) => layer.name), destinations, idPrefixes: prefixes }),
       })
       onSaved()
+      showSuccessToast('Ajustes guardados')
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'No se pudo guardar la configuración.')
     } finally {
@@ -84,28 +96,22 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
 
       <section className="mt-6 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
         <Row label="Nombre del proyecto" hint="Aparece en el tablero y en los archivos generados.">
-          <input
-            className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-gray-900"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
+          <Input aria-label="Nombre del proyecto" value={name} onChange={(event) => setName(event.target.value)} />
         </Row>
 
         <Row label="Idioma de salida" hint="Idioma en que se escriben los archivos generados.">
-          <span className="relative block">
-            <select
-              className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white pr-9 pl-3 text-sm text-gray-900 outline-none focus:border-gray-900"
-              value={language}
-              onChange={(event) => setLanguage(event.target.value)}
-            >
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger aria-label="Idioma de salida" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
               {languageOptions.map((option) => (
-                <option key={option.value} value={option.value}>
+                <SelectItem key={option.value} value={option.value}>
                   {option.label}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-            <ChevronDown size={16} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-gray-400" />
-          </span>
+            </SelectContent>
+          </Select>
         </Row>
 
         <Row label="Capas de arquitectura" hint="Arrastra para cambiar el orden. La vista de Arquitectura dibuja una franja por capa." align="start">
@@ -114,7 +120,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
             {layers.map((layer, index) => (
               <div
                 key={layer.id}
-                className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2"
+                className="group flex items-center gap-1.5"
                 draggable
                 onDragStart={() => {
                   dragIndex.current = index
@@ -131,61 +137,81 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                 }}
               >
                 <GripVertical size={16} className="shrink-0 cursor-grab text-gray-400" />
-                <span className="w-4 shrink-0 text-sm text-gray-400">{index + 1}</span>
-                <input
-                  className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 outline-none"
+                <span className="w-4 shrink-0 text-right text-sm text-gray-400 tabular-nums">{index + 1}</span>
+                <Input
+                  className="ml-1 flex-1"
                   value={layer.name}
                   aria-label={`Capa ${index + 1}`}
                   onChange={(event) =>
                     setLayers((current) => current.map((item) => (item.id === layer.id ? { ...item, name: event.target.value } : item)))
                   }
                 />
-                <button
+                <Button
                   type="button"
-                  className="grid size-6 shrink-0 cursor-pointer place-items-center text-gray-400 hover:text-gray-900"
+                  variant="ghost"
+                  size="icon"
+                  className="text-gray-400 hover:text-gray-900"
                   aria-label={`Quitar ${layer.name}`}
                   onClick={() => setLayers((current) => current.filter((item) => item.id !== layer.id))}
                 >
-                  <X size={14} />
-                </button>
+                  <X />
+                </Button>
               </div>
             ))}
-            <button
+            <Button
               type="button"
-              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-gray-300 py-2.5 text-sm text-gray-400 hover:bg-gray-50"
+              variant="outline"
+              className="border-dashed text-gray-500"
               onClick={() => setLayers((current) => [...current, { id: `new-${current.length}-${Date.now()}`, name: 'Nueva capa' }])}
             >
-              <Plus size={14} />
+              <Plus />
               Agregar capa
-            </button>
+            </Button>
           </div>
         </Row>
 
         <Row label="Prefijos de ID" hint="Los IDs nuevos usan este prefijo. Los que ya existen no cambian." align="start">
-          <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-            {prefixLabels.map((prefix) => (
-              <label key={prefix.type} className="flex items-center gap-3 text-sm text-gray-900">
-                <span className="min-w-0">{prefix.label}</span>
-                <input
-                  value={prefixes[prefix.type]}
-                  aria-label={`Prefijo de ${prefix.label}`}
-                  spellCheck={false}
-                  maxLength={4}
-                  className="w-16 shrink-0 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-sm font-medium uppercase outline-none focus:border-gray-300"
-                  onChange={(event) => {
-                    const value = event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4)
-                    setPrefixes((current) => ({ ...current, [prefix.type]: value }))
-                  }}
-                />
-              </label>
-            ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {prefixLabels.map((prefix) => {
+              const inputId = `prefix-${prefix.type}`
+              const value = prefixes[prefix.type]
+              return (
+                <div key={prefix.type} className="flex flex-col gap-1.5">
+                  <Label htmlFor={inputId} className="font-normal text-gray-700">
+                    {prefix.label}
+                  </Label>
+                  <Input
+                    id={inputId}
+                    value={value}
+                    spellCheck={false}
+                    maxLength={4}
+                    className="font-mono font-medium uppercase"
+                    onChange={(event) => {
+                      const next = event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4)
+                      setPrefixes((current) => ({ ...current, [prefix.type]: next }))
+                    }}
+                  />
+                  <p className="text-xs text-gray-400">
+                    Ej.: <span className="font-mono">{value || '—'}-001</span>
+                  </p>
+                </div>
+              )
+            })}
           </div>
         </Row>
 
         <Row label="Destinos" hint="Archivos que premisa puede escribir al generar." align="start">
-          <div className="flex flex-col gap-3">
-            <Toggle label="Spec Kit (constitution y brief)" on={destinations.speckit} onChange={(speckit) => setDestinations((current) => ({ ...current, speckit }))} />
-            <Toggle label="AGENTS.md" on={destinations.agents} onChange={(agents) => setDestinations((current) => ({ ...current, agents }))} />
+          <div className="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200">
+            {sortByDestination(destinationOptions, (option) => option.key).map((option) => (
+              <Destination
+                key={option.key}
+                id={`destination-${option.key}`}
+                label={option.label}
+                detail={option.detail}
+                checked={destinations[option.key]}
+                onChange={(value) => setDestinations((current) => ({ ...current, [option.key]: value }))}
+              />
+            ))}
           </div>
         </Row>
       </section>
@@ -205,14 +231,14 @@ function Row({ label, hint, align = 'center', children }: { label: string; hint:
   )
 }
 
-function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (value: boolean) => void }) {
+function Destination({ id, label, detail, checked, onChange }: { id: string; label: string; detail: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className="flex cursor-pointer items-center gap-3 text-left text-sm text-gray-900" onClick={() => onChange(!on)}>
-      <span className={`relative h-5 w-9 shrink-0 rounded-full ${on ? 'bg-gray-900' : 'bg-gray-300'}`}>
-        <span className={`absolute top-0.5 size-4 rounded-full bg-white ${on ? 'left-4' : 'left-0.5'}`} />
-      </span>
-      {label}
-    </button>
+    <div className="flex items-center justify-between gap-4 px-3.5 py-3">
+      <Label htmlFor={id} className="flex-col items-start gap-1 font-normal">
+        <span className="font-medium text-gray-900">{label}</span>
+        <span className="text-xs leading-5 text-gray-400">{detail}</span>
+      </Label>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </div>
   )
 }
-

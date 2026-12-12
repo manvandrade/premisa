@@ -1,5 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { loadConfig } from './config'
+import { configuredDestinations, enabledExportDocs } from './destinations'
 import { loadContext } from './load-context'
 import {
   EXPORT_DOCS,
@@ -18,6 +20,7 @@ export type WriteExportsResult =
   | { ok: false; code: 'missing-context'; message: string }
   | { ok: false; code: 'invalid-markers'; file: ExportDoc; message: string }
   | { ok: false; code: 'marker-in-content'; id: string; message: string }
+  | { ok: false; code: 'destination-disabled'; file: ExportDoc; message: string }
 
 export function readExportFiles(root: string): ExportFiles {
   const files = {} as ExportFiles
@@ -32,6 +35,14 @@ export function writeExports(root: string, docs: readonly ExportDoc[], includePr
   const loaded = loadContext(root)
   if (loaded.errors.some((error) => error.field === 'context')) {
     return { ok: false, code: 'missing-context', message: 'Context not found' }
+  }
+
+  // Ajustes decides which files premisa may write: refuse a disabled destination before touching anything.
+  const config = loadConfig(root)
+  const enabled = enabledExportDocs(config.ok ? configuredDestinations(config.config as Record<string, unknown>) : { agents: true, speckit: true })
+  const disabled = docs.find((doc) => !enabled.includes(doc))
+  if (disabled) {
+    return { ok: false, code: 'destination-disabled', file: disabled, message: 'Destination is disabled in config.yml' }
   }
 
   const items = loaded.items.map((entry) => itemToExport(entry.item, entry.body))

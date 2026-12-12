@@ -537,6 +537,31 @@ describe('premisa api', () => {
     expect(readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')).toBe(agents)
   })
 
+  it('refuses to write a document whose destination is off in config.yml', async () => {
+    const dir = copyProject('test-project')
+    const configFile = path.join(dir, '.context', 'config.yml')
+    writeFileSync(configFile, readFileSync(configFile, 'utf8').replace('speckit: true', 'speckit: false'))
+    const app = createApp(dir)
+
+    const refused = await app.request('/api/exports', {
+      method: 'POST',
+      body: JSON.stringify({ files: ['agents', 'brief'], includeProposed: false }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ code: 'destination-disabled', file: 'brief' })
+    expect(existsSync(path.join(dir, 'AGENTS.md'))).toBe(false)
+    expect(existsSync(path.join(dir, '.context', 'brief.md'))).toBe(false)
+
+    const allowed = await app.request('/api/exports', {
+      method: 'POST',
+      body: JSON.stringify({ files: ['agents'], includeProposed: false }),
+      headers: { 'content-type': 'application/json' },
+    })
+    expect(allowed.status).toBe(200)
+    expect(await allowed.json()).toEqual({ written: ['agents'] })
+  })
+
   it('can include proposed items and refuses broken markers without writing', async () => {
     const dir = copyProject('test-project')
     const app = createApp(dir)

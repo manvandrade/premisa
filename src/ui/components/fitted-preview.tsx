@@ -1,5 +1,5 @@
 import { ArrowRight, Check, type LucideIcon } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { TruncatedText } from '@/components/truncated-text'
 
 /**
@@ -84,37 +84,72 @@ export function FittedPreview({
 export function PreviewSection({
   icon: Icon,
   label,
+  hint,
   count,
   tone = 'neutral',
   className = '',
+  bodyRef,
+  bodyClassName = '',
+  after,
   children,
 }: {
   icon: LucideIcon
   label: string
+  /** Optional second line under the label, e.g. when the rule runs. */
+  hint?: string
   count: number
   tone?: 'neutral' | 'positive' | 'negative'
   className?: string
+  /** Scroll container of the rows, for callers that cap its height. */
+  bodyRef?: Ref<HTMLDivElement>
+  bodyClassName?: string
+  /** Rendered after the rows, inside the card (fades, "show more" buttons). */
+  after?: ReactNode
   children: ReactNode
 }) {
   const iconTone = tone === 'positive' ? 'text-[#3f6212]' : tone === 'negative' ? 'text-[#9f1239]' : 'text-gray-500'
   return (
     <section className={`flex min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white ${className}`}>
       <header className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2">
-        <Icon size={14} className={`shrink-0 ${iconTone}`} aria-hidden="true" />
-        <h4 className="text-xs font-semibold tracking-wide text-gray-700 uppercase">{label}</h4>
+        <Icon size={14} className={`shrink-0 ${iconTone} ${hint ? 'self-start mt-0.5' : ''}`} aria-hidden="true" />
+        <div className="min-w-0">
+          <h4 className="text-xs font-semibold tracking-wide text-gray-700 uppercase">{label}</h4>
+          {hint ? <p className="mt-0.5 truncate text-[11px] text-gray-400">{hint}</p> : null}
+        </div>
         <span className="ml-auto grid min-w-5 place-items-center rounded-full bg-gray-100 px-1.5 text-[11px] font-semibold text-gray-600">
           {count}
         </span>
       </header>
-      <ul className="divide-y divide-gray-100">{children}</ul>
+      <div ref={bodyRef} className={bodyClassName}>
+        <ul className="divide-y divide-gray-100">{children}</ul>
+      </div>
+      {after}
     </section>
   )
 }
 
 /** One row of a PreviewSection: status, title clamped to two lines and an optional mono detail. */
-export function PreviewRow({ proposed, title, label, detail }: { proposed: boolean; title: string; label: string; detail?: string | null }) {
-  return (
-    <li className="flex gap-2.5 px-3 py-2.5">
+export function PreviewRow({
+  proposed,
+  title,
+  label,
+  detail,
+  id,
+  onOpen,
+  className = '',
+}: {
+  proposed: boolean
+  title: string
+  label: string
+  detail?: string | null
+  /** Shown at the right edge (full views; the board card leaves it out). */
+  id?: string
+  /** Makes the whole row a button. */
+  onOpen?: () => void
+  className?: string
+}) {
+  const body = (
+    <>
       <RuleStatus proposed={proposed} />
       <div className="min-w-0 flex-1">
         <TruncatedText as="p" text={label} className="line-clamp-2 text-[13px] leading-[18px] font-medium text-gray-900" />
@@ -123,6 +158,18 @@ export function PreviewRow({ proposed, title, label, detail }: { proposed: boole
           <TruncatedText as="code" text={detail} className="mt-1 block truncate font-mono text-[11px] text-gray-400" />
         ) : null}
       </div>
+      {id ? <span className="shrink-0 font-mono text-[11px] leading-[18px] text-gray-400">{id}</span> : null}
+    </>
+  )
+  return (
+    <li className={className}>
+      {onOpen ? (
+        <button type="button" className="flex w-full cursor-pointer gap-2.5 px-3 py-2.5 text-left hover:bg-gray-50" onClick={onOpen}>
+          {body}
+        </button>
+      ) : (
+        <div className="flex gap-2.5 px-3 py-2.5">{body}</div>
+      )}
     </li>
   )
 }
@@ -130,12 +177,12 @@ export function PreviewRow({ proposed, title, label, detail }: { proposed: boole
 function RuleStatus({ proposed }: { proposed: boolean }) {
   return proposed ? (
     <span
-      className="mt-[3px] size-3 shrink-0 rounded-full border border-dashed border-[#d4a04a] bg-[#fff8e8]"
+      className="mt-[3px] size-3 shrink-0 rounded-full border border-dashed border-status-proposed-border bg-status-proposed-soft"
       aria-label="Por revisar"
       title="Por revisar"
     />
   ) : (
-    <span className="mt-[3px] grid size-3 shrink-0 place-items-center rounded-full bg-gray-900" aria-label="Confirmada" title="Confirmada">
+    <span className="mt-[3px] grid size-3 shrink-0 place-items-center rounded-full bg-status-confirmed" aria-label="Confirmada" title="Confirmada">
       <Check size={8} strokeWidth={3} className="text-white" />
     </span>
   )

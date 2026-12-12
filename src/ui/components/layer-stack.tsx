@@ -114,7 +114,7 @@ function LayerCard({
     // Board card: one header row with the count and toggle at the right edge; items open below it.
     return (
       <Collapsible open={open && !empty} onOpenChange={onToggle} disabled={empty} className="rounded-xl border border-gray-200 bg-white">
-        <CollapsibleTrigger className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left enabled:cursor-pointer enabled:hover:bg-gray-50 disabled:cursor-default @xl:px-4">
+        <CollapsibleTrigger className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-none enabled:cursor-pointer enabled:hover:bg-gray-50 disabled:cursor-default @xl:px-4">
           {heading}
           <span className="ml-auto flex shrink-0 items-center gap-2">
             {empty ? (
@@ -124,7 +124,7 @@ function LayerCard({
                 <span className="grid min-w-5 place-items-center rounded-full bg-gray-100 px-1.5 text-[11px] font-semibold text-gray-600">
                   {items.length}
                 </span>
-                <ChevronDown size={16} className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <ChevronDown size={16} className={`text-gray-400 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
               </>
             )}
           </span>

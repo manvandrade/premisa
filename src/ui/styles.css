@@ -23,7 +23,42 @@
   --ring: var(--color-gray-400);
   --sidebar: var(--color-gray-50);
   --warning: #c2410c;
+  /* Selected element in diagrams (entity outline and its relations). */
+  --selection: var(--color-gray-900);
+  --selection-label: var(--color-gray-900);
+
+  /*
+   * Item status palette (Option 4 · Cielo y piedra). Change only these lines to switch palettes.
+   * solid: bars and dots · soft: tag and fill backgrounds · text: tag text · border: dashed outline of proposed items.
+   * Tried as well:
+   * Option 5 · Océano: cyan-600/50/700 · slate-300/100/600, border slate-400 · rose-500/50/700.
+   * Option 6 · Marino: blue-900/100/900 · blue-200/50/600, border blue-300 · red-500/50/700.
+   * Option 8 · Ciruela y arena: purple-700/50/700 · stone-200/100/600, border stone-400 · orange-600/50/700.
+   * Option 9 · Lima eléctrica: lime-500/100/800 · zinc-300/100/600, border zinc-400 · rose-600/50/700.
+   * Option 10 · Cobalto: blue-600/50/700 · sky-200/50/700, border sky-300 · rose-500/50/700.
+   */
+  --status-confirmed: var(--color-sky-600);
+  --status-confirmed-soft: var(--color-sky-50);
+  --status-confirmed-text: var(--color-sky-700);
+  /* Proposed: slate, a cool neutral that sits well next to the sky blue (stone looked muddy beside it). */
+  --status-proposed: var(--color-slate-300);
+  --status-proposed-soft: var(--color-slate-100);
+  --status-proposed-text: var(--color-slate-700);
+  --status-proposed-border: var(--color-slate-400);
+  --status-error: var(--color-red-500);
+  --status-error-soft: var(--color-red-50);
+  --status-error-text: var(--color-red-700);
   --success: #3f6212;
+  /* Focused line in the source preview (Fuente). */
+  --source-focus: var(--color-amber-100);
+  --source-focus-border: var(--color-amber-400);
+  /* Diff preview (Generar): added and removed lines. */
+  --diff-add: var(--color-emerald-50);
+  --diff-add-border: var(--color-emerald-400);
+  --diff-add-text: var(--color-emerald-700);
+  --diff-del: var(--color-red-50);
+  --diff-del-border: var(--color-red-400);
+  --diff-del-text: var(--color-red-700);
 }
 
 @theme inline {
@@ -48,7 +83,102 @@
   --color-sidebar: var(--sidebar);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-source-focus: var(--source-focus);
+  --color-source-focus-border: var(--source-focus-border);
+  --color-diff-add: var(--diff-add);
+  --color-diff-add-border: var(--diff-add-border);
+  --color-diff-add-text: var(--diff-add-text);
+  --color-diff-del: var(--diff-del);
+  --color-diff-del-border: var(--diff-del-border);
+  --color-diff-del-text: var(--diff-del-text);
+  --color-selection: var(--selection);
+  --color-status-confirmed: var(--status-confirmed);
+  --color-status-confirmed-soft: var(--status-confirmed-soft);
+  --color-status-confirmed-text: var(--status-confirmed-text);
+  --color-status-proposed: var(--status-proposed);
+  --color-status-proposed-soft: var(--status-proposed-soft);
+  --color-status-proposed-text: var(--status-proposed-text);
+  --color-status-proposed-border: var(--status-proposed-border);
+  --color-status-error: var(--status-error);
+  --color-status-error-soft: var(--status-error-soft);
+  --color-status-error-text: var(--status-error-text);
   --font-sans: ui-sans-serif, system-ui, sans-serif;
+
+  /* Motion: one curve and three speeds for the whole app. */
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-screen-in: screen-in 360ms var(--ease-premium) backwards;
+  --animate-rise-in: rise-in 480ms var(--ease-premium) backwards;
+  --animate-soft-in: soft-in 220ms ease-out backwards;
+  --animate-bar-grow: bar-grow 800ms var(--ease-premium) backwards;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes soft-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@layer base {
+  /* Every control eases its hover and focus colours the same way. */
+  button,
+  a,
+  [role='button'],
+  [role='menuitem'],
+  tr {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, text-decoration-color;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-premium);
+  }
+}
+
+/* Text links: a quiet underline that darkens on hover. */
+:where(button, a).underline {
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+:where(button, a).underline:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Children enter one after another (cap at 6 steps so long lists never wait). */
+.motion-stagger > :not(.motion-none) {
+  animation: rise-in 480ms var(--ease-premium) backwards;
+}
+.motion-stagger > :nth-child(2) { animation-delay: 50ms; }
+.motion-stagger > :nth-child(3) { animation-delay: 100ms; }
+.motion-stagger > :nth-child(4) { animation-delay: 150ms; }
+.motion-stagger > :nth-child(5) { animation-delay: 200ms; }
+.motion-stagger > :nth-child(n + 6) { animation-delay: 250ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 body {
