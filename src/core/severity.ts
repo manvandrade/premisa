@@ -6,7 +6,7 @@ export type Severity = (typeof SEVERITIES)[number]
 export const DEFAULT_SEVERITY: Severity = 'should'
 
 /** How the UI reads each value. The file keeps must / should. */
-export const severityLabel: Readonly<Record<Severity, string>> = { must: 'DEBE', should: 'DEBERÍA' }
+export const severityLabel: Readonly<Record<Severity, string>> = { must: 'Obligatoria', should: 'Recomendada' }
 
 export function itemSeverity(item: { severity?: Severity }): Severity {
   return item.severity ?? DEFAULT_SEVERITY

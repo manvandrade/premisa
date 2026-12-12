@@ -11,7 +11,7 @@ export function TypeBadge({ type }: { type: ItemType }) {
   return <Badge variant="type">{type}</Badge>
 }
 
-/** DEBE / DEBERÍA. An item without severity reads as DEBERÍA. */
+/** Obligatoria / Recomendada. An item without severity reads as Recomendada. */
 export function SeverityTag({ severity }: { severity?: Severity }) {
   const value = itemSeverity({ severity })
   return <Badge variant={value}>{severityLabel[value]}</Badge>

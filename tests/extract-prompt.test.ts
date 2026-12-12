@@ -53,8 +53,8 @@ describe('buildExtractPrompt', () => {
 
       Campos:
       - BR: id, type, title, status, when, then. Opcionales: applies_to, flow, order, related.
-      - AR: id, type, title, status, source. Al menos uno de layer o kind (kind es capa o patron). Opcional: stance (usar o evitar), related.
-      - DT: id, type, title, status, fields (cada campo tiene name y type; rule es opcional). Opcionales: relations (target DT-NNN y cardinality 1-1, 1-N o N-N), related.
+      - AR: id, type, title, status, source. Al menos uno de layer o kind (kind es capa o patron). Opcionales: stance (usar o evitar), decision, reason, rejected_alternative, related.
+      - DT: id, type, title, status, fields (cada campo tiene name y type; rule es opcional). Opcionales: definition, relations (target DT-NNN y cardinality 1-1, 1-N o N-N), related.
       - HR: id, type, title, status, command, when (commit, tarea o merge). Opcional: related.
       - Opcionales en todos los tipos: severity, scope, origin.
       - Todos llevan source. No añadas claves que no estén en esta lista: el esquema las rechaza.
@@ -72,6 +72,7 @@ describe('buildExtractPrompt', () => {
       - Cada capa es una AR con kind capa y layer igual al nombre exacto de la capa. title describe su responsabilidad.
       - Las prácticas obligatorias sin comando ejecutable (tipado estricto, sin secretos en el código, validar la entrada, atomicidad, códigos de error, tipos de test) son AR con kind patron y stance usar; las prohibiciones llevan stance evitar. Si la práctica pertenece a una capa, añade también layer.
       - Las dependencias con otros sistemas (solo lo consume X, solo habla con Y) son AR con kind patron.
+      - Si la fuente explica una decisión de arquitectura, decision es lo que se decidió, reason por qué y rejected_alternative la opción que se descartó. reason y rejected_alternative solo van si hay decision. No los escribas si la fuente no da el motivo o la alternativa.
 
       DT:
       - Una DT por colección, con todos los campos de la fuente. Cada campo lleva name y type exactos; las notas del campo (requerido, único, opcional, default, enum, rangos) van en rule.
@@ -79,6 +80,7 @@ describe('buildExtractPrompt', () => {
       - Cada clave foránea genera una relación. Si la colección X tiene \`y_id\` que apunta a Y, la relación se escribe en la DT de Y: target es el id de la DT de X y cardinality 1-N, salvo que la fuente diga otra cardinalidad. Ninguna clave foránea queda sin relación.
       - Una colección que une otras dos se queda con dos relaciones 1-N; no escribas N-N entre las otras dos.
       - Crea primero todas las DT para conocer sus ids y después escribe las relaciones.
+      - definition es qué significa la entidad en el negocio, en una frase (Socio: persona con membresía activa que puede reservar clases). Escríbela solo si la fuente lo explica; no la deduzcas de los campos.
 
       HR:
       - when según dónde corre la comprobación: hook pre-commit → commit; pipeline de CI, pull request o merge → merge; criterio para dar una tarea por terminada → tarea.
@@ -103,10 +105,11 @@ describe('buildExtractPrompt', () => {
       - <título> | cuando: <condición> | entonces: <consecuencia> [| aplica a: <colección>, <colección>] [| flujo: <acción> | orden: <n>] [| severidad: debe|debería] [| alcance: global|<glob>, <glob>] [| origen: <quién y por qué>]
 
       ## Arquitectura (AR)
-      - <título> | capa: <una de las capas> | tipo: capa|patron | postura: usar|evitar [| severidad: debe|debería] [| alcance: …] [| origen: …]
+      - <título> | capa: <una de las capas> | tipo: capa|patron | postura: usar|evitar [| decisión: <qué se decidió> | motivo: <por qué> | descartado: <alternativa>] [| severidad: debe|debería] [| alcance: …] [| origen: …]
 
       ## Estructuras de datos (DT)
       ### <colección>
+      [- definición: <qué significa en el negocio>]
       - <campo>: <tipo> [— <regla>]
       - relaciones: -> <colección> (1-1|1-N|N-N)
       [- severidad: debe|debería | alcance: … | origen: …]
@@ -120,8 +123,8 @@ describe('buildExtractPrompt', () => {
 
       Correspondencia de la fuente con las claves:
       - BR: cuando → when, entonces → then, aplica a → applies_to (lista), flujo → flow, orden → order (entero).
-      - AR: capa → layer, tipo → kind, postura → stance.
-      - DT: el título \`### <colección>\` → title. Cada línea \`campo: tipo — regla\` → un elemento de fields con name, type y rule. \`-> <colección> (cardinalidad)\` → un elemento de relations.
+      - AR: capa → layer, tipo → kind, postura → stance, decisión → decision, motivo → reason, descartado → rejected_alternative.
+      - DT: el título \`### <colección>\` → title. definición → definition. Cada línea \`campo: tipo — regla\` → un elemento de fields con name, type y rule. \`-> <colección> (cardinalidad)\` → un elemento de relations.
       - HR: comando → command, cuándo → when.
       - Todos: severidad → severity (debe → must, debería → should), alcance → scope (global o lista de globs), origen → origin. En DT van en la línea \`- severidad: …\` bajo el título.
 
@@ -137,10 +140,11 @@ describe('buildExtractPrompt', () => {
       - Email único | cuando: se crea un socio con un email existente | entonces: se rechaza el alta | aplica a: socios | severidad: debe
 
       ## Arquitectura (AR)
-      - Módulos NestJS por dominio | capa: services | tipo: patron | postura: usar | severidad: debería
+      - Módulos NestJS por dominio | capa: services | tipo: patron | postura: usar | severidad: debería | decisión: un módulo por dominio | motivo: cada dominio cambia sin tocar los demás | descartado: un módulo por capa técnica
 
       ## Estructuras de datos (DT)
       ### socios
+      - definición: persona con membresía que puede reservar clases
       - _id: ObjectId
       - email: string — requerido, único, índice único
       - relaciones: -> reservas (1-N)
@@ -170,7 +174,7 @@ describe('buildExtractPrompt', () => {
       - status siempre es propuesto, nunca confirmado.
       - when de una BR es texto libre; when de una HR solo admite commit, tarea o merge.
       - kind solo admite capa o patron (sin tilde); stance solo admite usar o evitar.
-      - severity solo admite must o should, en inglés: nunca debe, debería ni DEBE.
+      - severity solo admite must o should, en inglés: nunca debe, debería, obligatoria ni recomendada.
       - scope es global o una lista; un glob suelto también va dentro de una lista.
       - Una AR con kind capa sin layer no aparece en la vista de capas.
       - Cada campo de una DT necesita name y type. Sin el tipo no hay DT: menciónalo al final.
@@ -215,6 +219,9 @@ describe('buildExtractPrompt', () => {
       layer: API
       kind: capa
       stance: usar
+      decision: La API valida cada entrada antes de llegar a los servicios
+      reason: Los servicios reciben siempre datos válidos
+      rejected_alternative: Validar en cada servicio
       source: sources/notas-coaches.md#L1
       ---
       Texto tomado de la fuente.
@@ -227,6 +234,7 @@ describe('buildExtractPrompt', () => {
       title: Ejemplo de datos
       status: propuesto
       severity: must
+      definition: Persona con membresía que puede reservar clases
       fields:
         - name: id
           type: string

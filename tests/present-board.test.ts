@@ -74,3 +74,24 @@ describe('presentBoard', () => {
     expect(board.issues.some((issue) => issue.code === 'missing-context')).toBe(true)
   })
 })
+describe('presentBoard export state', () => {
+  it('flags a generated file as stale when its content differs from what Generar would write', async () => {
+    const { cpSync, mkdtempSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { writeExports } = await import('../src/core/write-exports')
+    const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-board-')), 'project')
+    cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+
+    expect(writeExports(dir, ['agents', 'constitution', 'brief'], false)).toMatchObject({ ok: true })
+    expect(presentBoard(dir).exports.stale).toBe(false)
+
+    // Same ids, different text inside the block: writing would change the file.
+    const brief = path.join(dir, '.context', 'brief.md')
+    const { readFileSync: read } = await import('node:fs')
+    writeFileSync(brief, read(brief, 'utf8').replace('## Negocio', '## Negocio (viejo)'))
+    const board = presentBoard(dir)
+    expect(board.exports.stale).toBe(true)
+    expect(board.exports.byDoc.brief?.stale).toBe(true)
+    expect(board.exports.byDoc.agents?.stale).toBe(false)
+  })
+})

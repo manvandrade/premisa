@@ -7,7 +7,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Check, Clock, Copy, FileText, Info, Settings } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { diffCounts, diffLines } from '../../core/diff-lines'
-import { exportStaleness, type LeavingReason } from '../../core/export-staleness'
+import { exportFileState, exportStaleness, type ExportFileState, type LeavingReason } from '../../core/export-staleness'
+import { Badge } from '@/components/ui/badge'
 import { itemSeverity } from '../../core/severity'
 import { defaultRegistry } from '../../core/adapters'
 import { configuredDestinations, enabledAdapters, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
@@ -55,8 +56,11 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
     Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, destinations[adapter.destination] !== false])),
   )
   const [includeProposed, setIncludeProposed] = useState(false)
-  const [tab, setTab] = useState<string>(DOCS[0] ?? '')
+  // Empty until the user picks a tab: then the first file that needs writing is shown.
+  const [tab, setTab] = useState<string>('')
   const [current, setCurrent] = useState<ExportFiles>(EMPTY_FILES)
+  // Until the files are read, every file would look new: show no state yet.
+  const [filesLoaded, setFilesLoaded] = useState(false)
   const [writing, setWriting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
@@ -69,7 +73,9 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
     let alive = true
     apiFetch<ExportFiles>('/api/exports')
       .then((files) => {
-        if (alive) setCurrent(normalizeFiles(files))
+        if (!alive) return
+        setCurrent(normalizeFiles(files))
+        setFilesLoaded(true)
       })
       .catch(() => undefined)
     return () => {
@@ -78,6 +84,7 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
   }, [])
 
   const items = useMemo(() => data.items.map(toExportItem), [data.items])
+  const product = data.product?.trim() ?? ''
   const selected = useMemo(() => itemsForExport(items, includeProposed), [items, includeProposed])
   const pending = useMemo(() => {
     const proposed = includeProposed ? [] : data.items.filter((item) => item.status === 'propuesto').map((item) => item.id)
@@ -88,13 +95,14 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
   const plans = useMemo(() => {
     return Object.fromEntries(
       DOCS.map((doc) => {
-        const rendered = renderExportFile(ADAPTER[doc]!, items, current[doc] ?? null, includeProposed)
+        const rendered = renderExportFile(ADAPTER[doc]!, items, current[doc] ?? null, includeProposed, product ? { product } : {})
         if (!rendered.ok) return [doc, { ok: false as const }]
         const lines = diffLines(current[doc] ?? '', rendered.content)
-        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(ADAPTER[doc]!, selected) }]
+        const state = exportFileState(current[doc], rendered.content)
+        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(ADAPTER[doc]!, selected), state }]
       }),
-    ) as Record<string, { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number }>
-  }, [DOCS, items, current, includeProposed, selected])
+    ) as Record<string, { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number; state: ExportFileState }>
+  }, [DOCS, items, current, includeProposed, selected, product])
 
   // Ids that are in a generated file today and would leave it on the next write.
   const leaving = useMemo(() => {
@@ -105,20 +113,27 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
   }, [DOCS, data.items, current, includeProposed])
   const backToReview = new Set(DOCS.flatMap((doc) => leaving[doc].filter((entry) => entry.reason === 'proposed').map((entry) => entry.id)))
 
+  const stateOf = (doc: string): ExportFileState | null => {
+    const plan = plans[doc]
+    return filesLoaded && plan?.ok ? plan.state : null
+  }
   const selectedDocs = DOCS.filter((doc) => checked[doc])
+  // Only files that would change count for the button; current ones are skipped by the server anyway.
+  const toWrite = selectedDocs.filter((doc) => stateOf(doc) !== 'current')
+  const firstPending = DOCS.find((doc) => stateOf(doc) === 'stale') ?? DOCS.find((doc) => stateOf(doc) === 'new')
   const blocked = selectedDocs.some((doc) => !plans[doc].ok) || items.some((item) => markerInExportItem(item) && (includeProposed || item.status === 'confirmado'))
-  const activeTab = DOCS.includes(tab) ? tab : DOCS[0]
+  const activeTab = DOCS.includes(tab) ? tab : (firstPending ?? DOCS[0])
   const active = activeTab ? plans[activeTab] : null
 
   async function writeFiles() {
-    if (selectedDocs.length === 0 || writing || blocked) return
+    if (toWrite.length === 0 || writing || blocked) return
     setWriting(true)
     setNotice(null)
     try {
       const result = await apiFetch<{ written: string[] }>('/api/exports', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ files: selectedDocs, includeProposed }),
+        body: JSON.stringify({ files: toWrite, includeProposed }),
       })
       setCurrent(normalizeFiles(await apiFetch<ExportFiles>('/api/exports')))
       setNotice(
@@ -217,7 +232,7 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
         </div>
       ) : null}
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-2">
         <Card asChild className="p-4"><section>
           <Collapsible>
@@ -254,13 +269,19 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
                     onCheckedChange={(value) => setChecked((current) => ({ ...current, [doc]: value === true }))}
                   />
                   <Label htmlFor={`export-${doc}`} className="block min-w-0 flex-1 cursor-pointer font-normal leading-normal">
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="text-sm font-medium">{label.title}</span>
-                      {plan.ok ? <DiffStat added={plan.added} removed={plan.removed} /> : <span className="text-xs text-status-error-text">marcas rotas</span>}
+                    {/* Title and diff on one row; the diff never shrinks, the title wraps. State goes with the detail, never squeezed next to the title. */}
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-sm leading-snug font-medium text-balance break-words">{label.title}</span>
+                      <span className="shrink-0 pt-px">
+                        {plan.ok ? <DiffStat added={plan.added} removed={plan.removed} /> : <span className="text-xs whitespace-nowrap text-status-error-text">marcas rotas</span>}
+                      </span>
                     </span>
                     {label.path !== label.title ? <span className="mt-0.5 block truncate font-mono text-xs text-gray-400" title={label.path}>{label.path}</span> : null}
-                    <span className="mt-0.5 block text-xs text-gray-500">
-                      {label.detail} · {plan.ok ? countLabel(plan.count) : '—'}
+                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
+                      <FileStateBadge state={stateOf(doc)} />
+                      <span>
+                        {label.detail} · {plan.ok ? countLabel(plan.count) : '—'}
+                      </span>
                     </span>
                     {leaving[doc].map((entry) => (
                       <span key={entry.id} className="mt-0.5 block text-xs text-diff-del-text">
@@ -299,9 +320,12 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
                 onClick={() => setTab(doc)}
               >
                 {ADAPTER[doc]!.tab}
+                {stateOf(doc) === 'stale' || stateOf(doc) === 'new' ? (
+                  <span className={`ml-1.5 inline-block size-1.5 rounded-full align-middle ${stateOf(doc) === 'stale' ? 'bg-amber-500' : 'bg-gray-400'}`} aria-label={stateOf(doc) === 'stale' ? 'desactualizado' : 'nuevo'} />
+                ) : null}
               </button>
             ))}
-            <span className="mb-2 ml-auto hidden shrink-0 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
+            <span className="ml-auto hidden shrink-0 self-center pt-1 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
           </div>
           <div className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-gray-900">
             {active?.ok ? (
@@ -322,14 +346,14 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
               <p className="px-4 text-sm text-status-error-text">Las marcas de premisa en este archivo están rotas. No se puede escribir.</p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
-            <div>
+          <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               {notice ? <p className="mb-1 text-xs text-gray-700">{notice}</p> : null}
               <p className="text-xs text-gray-400">Lo que está fuera de las marcas premisa:start y premisa:end no se toca.</p>
             </div>
-            <Button className="shrink-0" disabled={writing || selectedDocs.length === 0 || blocked} onClick={() => void writeFiles()}>
+            <Button className="w-full shrink-0 justify-center pointer-coarse:h-11 sm:w-auto" disabled={writing || toWrite.length === 0 || blocked} onClick={() => void writeFiles()}>
               <FileText size={15} />
-              {writing ? 'Escribiendo…' : writeLabel(selectedDocs.length)}
+              {writing ? 'Escribiendo…' : filesLoaded && selectedDocs.length > 0 && toWrite.length === 0 ? 'Todo al día' : writeLabel(toWrite.length)}
             </Button>
           </div>
         </section></Card>
@@ -360,10 +384,18 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
   )
 }
 
+const fileStateLabel: Record<Exclude<ExportFileState, 'current'>, string> = { stale: 'Desactualizado', new: 'Nuevo' }
+
+/** Same rule as the board: stale when writing would change a file that already exists. */
+function FileStateBadge({ state }: { state: ExportFileState | null }) {
+  if (state === null || state === 'current') return null
+  return <Badge variant={state}>{fileStateLabel[state]}</Badge>
+}
+
 function DiffStat({ added, removed }: { added: number; removed: number }) {
-  if (added === 0 && removed === 0) return <span className="text-xs text-gray-400">al día</span>
+  if (added === 0 && removed === 0) return <span className="text-xs whitespace-nowrap text-gray-400">Al día</span>
   return (
-    <span className="shrink-0 text-xs font-medium tabular-nums">
+    <span className="shrink-0 text-xs font-medium whitespace-nowrap tabular-nums">
       {added > 0 ? <span className="text-diff-add-text">+{added}</span> : null}
       {added > 0 && removed > 0 ? ' ' : null}
       {removed > 0 ? <span className="text-diff-del-text">-{removed}</span> : null}
@@ -417,6 +449,10 @@ function toExportItem(item: BoardItem): ExportItem {
     command: item.command,
     fields: item.fields,
     relations: item.relations,
+    decision: item.decision,
+    reason: item.reason,
+    rejectedAlternative: item.rejectedAlternative,
+    definition: item.definition,
   }
 }
 

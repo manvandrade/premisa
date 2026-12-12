@@ -12,8 +12,8 @@ const STATUS_LINE = /^(\s*status\s*:\s*)(["']?)(propuesto|confirmado)\2(.*)$/
 
 export const KEY_ORDER: Record<Item['type'], readonly string[]> = {
   BR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
-  AR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'layer', 'kind', 'stance', 'related', 'source'],
-  DT: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'fields', 'relations', 'related', 'source'],
+  AR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'layer', 'kind', 'stance', 'decision', 'reason', 'rejected_alternative', 'related', 'source'],
+  DT: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'definition', 'fields', 'relations', 'related', 'source'],
   HR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'command', 'when', 'related', 'source'],
 }
 

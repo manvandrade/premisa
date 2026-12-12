@@ -12,6 +12,8 @@ export type SettingsInput = {
   /** Destination id → on/off, for the registered destinations. */
   destinations: Record<string, boolean>
   idPrefixes?: IdPrefixes
+  /** Producto section of the brief. Empty removes it; undefined keeps the current one. */
+  product?: string
 }
 
 export type SaveSettingsResult = { ok: true } | { ok: false; message: string }
@@ -41,6 +43,11 @@ export function saveSettings(root: string, input: SettingsInput): SaveSettingsRe
     ...input.destinations,
   }
   next.destinations = Object.fromEntries(sortByDestination(Object.entries(merged), ([name]) => name))
+  if (input.product !== undefined) {
+    const product = input.product.replace(/\r\n/g, '\n').trim()
+    if (product.length === 0) delete next.product
+    else next.product = product
+  }
   if (input.idPrefixes) {
     const prefixes = normalizeIdPrefixes(input.idPrefixes)
     if (!prefixes) return { ok: false, message: 'Invalid prefix' }

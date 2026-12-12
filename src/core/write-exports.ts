@@ -4,7 +4,7 @@ import { defaultRegistry } from './adapters'
 import { loadConfig } from './config'
 import { configuredDestinations, enabledAdapters, findAdapter, type ExportAdapter, type ExportRegistry } from './export-registry'
 import { loadContext } from './load-context'
-import { itemToExport, markerInExportItem, renderExportFile } from './render-export'
+import { itemToExport, markerInExportItem, markerInText, renderExportFile, type ExportContext } from './render-export'
 import { writeFileAtomic } from './write-item'
 
 /** Adapter id → current file content, or null when the file does not exist. */
@@ -59,11 +59,17 @@ export function writeExports(
     return { ok: false, code: 'marker-in-content', id: tainted.item.id, itemFile: tainted.file, message: 'Item contains premisa markers' }
   }
 
+  const product = config.ok ? config.config.product?.trim() : undefined
+  if (markerInText(product)) {
+    return { ok: false, code: 'marker-in-content', id: 'product', itemFile: path.join(root, '.context', 'config.yml'), message: 'Product contains premisa markers' }
+  }
+  const context: ExportContext = product ? { product } : {}
+
   const items = entries.map((entry) => entry.item)
   const existing = readExportFiles(root, registry)
   const next = new Map<string, string>()
   for (const adapter of adapters) {
-    const rendered = renderExportFile(adapter, items, existing[adapter.id] ?? null, includeProposed)
+    const rendered = renderExportFile(adapter, items, existing[adapter.id] ?? null, includeProposed, context)
     if (!rendered.ok) {
       return { ok: false, code: 'invalid-markers', file: adapter.id, message: 'Premisa markers are invalid' }
     }

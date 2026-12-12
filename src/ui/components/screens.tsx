@@ -564,6 +564,10 @@ function ReviewDetail({
             <SeverityDetail item={item} />
             <Detail label="Alcance" value={scopeText(item.scope)} />
             <Detail label="Origen" value={item.origin} />
+            <Detail label="Definición" value={item.definition} />
+            <Detail label="Decisión" value={item.decision} />
+            <Detail label="Por qué" value={item.reason} />
+            <Detail label="Descartada" value={item.rejectedAlternative} />
             <Detail label="Capa" value={item.layer} />
             <Detail label="Clase" value={item.kind ? kindLabel[item.kind] : undefined} />
             {item.stance ? (
@@ -1369,6 +1373,10 @@ export function ItemScreen({
             <SeverityDetail item={item} />
             <Detail label="Alcance" value={scopeText(item.scope)} />
             <Detail label="Origen" value={item.origin} />
+            <Detail label="Definición" value={item.definition} />
+            <Detail label="Decisión" value={item.decision} />
+            <Detail label="Por qué" value={item.reason} />
+            <Detail label="Descartada" value={item.rejectedAlternative} />
             <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order ? ` · paso ${item.order}` : ''}` : undefined} />
             <Detail label="Capa" value={item.layer} />
             {item.stance ? (
