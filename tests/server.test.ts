@@ -504,28 +504,33 @@ describe('premisa api', () => {
 
     const agents = readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
     expect(agents).toContain('Usa pnpm. No subas archivos .env.')
-    expect(agents).toContain('### AR-001 Solo presentación: no aplica reglas de negocio')
-    expect(agents).toContain('- Capa: Frontend')
-    expect(agents).toContain('El frontend no decide si una reserva es válida.')
+    expect(agents).toContain('Contexto de producto y reglas de negocio: ver `.context/brief.md`')
     expect(agents).toContain('### HR-001 Lint sin errores')
     expect(agents).toContain('- Comando: `pnpm lint`')
+    expect(agents).not.toContain('AR-001')
     expect(agents).not.toContain('viejo')
     expect(agents).not.toContain('Cancelación tardía')
     expect(agents).not.toContain('HR-004')
 
-    const brief = readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')
-    expect(brief).toContain('### BR-001 Choque de horario')
-    expect(brief).toContain('- Entonces: Rechazar por choque de horario')
-    expect(brief).toContain('### DT-001 Socio')
-    expect(brief).toContain('- id: string')
-    expect(brief).toContain('- membresia_vence: fecha')
-    expect(brief).not.toContain('Cancelación tardía')
-    expect(brief).not.toContain('### DT-003')
-
+    // must → constitution; should (or no severity) → brief, which references the must ids.
     const constitution = readFileSync(path.join(dir, '.specify', 'memory', 'constitution.md'), 'utf8')
     expect(constitution.startsWith('# Constitution\n')).toBe(true)
-    expect(constitution).toContain('## Arquitectura')
-    expect(constitution).toContain('## Calidad')
+    expect(constitution).toContain('### AR-001 Solo presentación: no aplica reglas de negocio')
+    expect(constitution).toContain('- Capa: Frontend')
+    expect(constitution).toContain('El frontend no decide si una reserva es válida.')
+    expect(constitution).toContain('### BR-001 Choque de horario')
+    expect(constitution).toContain('- Entonces: Rechazar por choque de horario')
+    expect(constitution).toContain('### DT-001 Socio')
+    expect(constitution).toContain('- membresia_vence: fecha')
+    expect(constitution).not.toContain('## Calidad')
+
+    const brief = readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')
+    expect(brief).toContain('### BR-003 ')
+    expect(brief).toContain('### DT-002 ')
+    expect(brief).not.toContain('### BR-001')
+    expect(brief).toContain('(no se repiten aquí): BR-001, BR-002, AR-001, AR-002, DT-001.')
+    expect(brief).not.toContain('Cancelación tardía')
+    expect(brief).not.toContain('### DT-003')
 
     const again = await app.request('/api/exports', {
       method: 'POST',

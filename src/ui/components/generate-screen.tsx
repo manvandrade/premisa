@@ -3,10 +3,12 @@ import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Check, Clock, Copy, FileText, Settings } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Check, Clock, Copy, FileText, Info, Settings } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { diffCounts, diffLines } from '../../core/diff-lines'
-import { exportStaleness } from '../../core/export-staleness'
+import { exportStaleness, type LeavingReason } from '../../core/export-staleness'
+import { itemSeverity } from '../../core/severity'
 import { defaultRegistry } from '../../core/adapters'
 import { configuredDestinations, enabledAdapters, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
 import {
@@ -36,6 +38,11 @@ function destinationFiles(id: string): string {
 
 type ExportFiles = Record<string, string | null>
 
+const leavingText: Record<LeavingReason, string> = {
+  proposed: 'volvió a revisión',
+  moved: 'cambió de severidad y va a otro archivo',
+  removed: 'ya no existe',
+}
 const EMPTY_FILES: ExportFiles = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, null]))
 
 export function GenerateScreen({ data, onReview, onOpenSettings }: { data: BoardData; onReview: () => void; onOpenSettings: () => void }) {
@@ -93,8 +100,8 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
   const leaving = useMemo(() => {
     const staleness = exportStaleness(data.items, current)
     return Object.fromEntries(
-      DOCS.map((doc) => [doc, includeProposed ? (staleness.byDoc[doc]?.leaving ?? []).filter((entry) => entry.reason === 'removed') : (staleness.byDoc[doc]?.leaving ?? [])]),
-    ) as Record<string, { id: string; reason: 'proposed' | 'removed' }[]>
+      DOCS.map((doc) => [doc, includeProposed ? (staleness.byDoc[doc]?.leaving ?? []).filter((entry) => entry.reason !== 'proposed') : (staleness.byDoc[doc]?.leaving ?? [])]),
+    ) as Record<string, { id: string; reason: LeavingReason }[]>
   }, [DOCS, data.items, current, includeProposed])
   const backToReview = new Set(DOCS.flatMap((doc) => leaving[doc].filter((entry) => entry.reason === 'proposed').map((entry) => entry.id)))
 
@@ -213,7 +220,27 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-2">
         <Card asChild className="p-4"><section>
-          <h2 className="font-semibold">Destinos</h2>
+          <Collapsible>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">Destinos</h2>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="icon" className="size-7 text-gray-400 hover:text-gray-900 data-[state=open]:text-gray-900" aria-label="Qué va en cada archivo" title="Qué va en cada archivo">
+                  <Info size={16} />
+                </Button>
+              </CollapsibleTrigger>
+            </div>
+            <CollapsibleContent className="mt-2 rounded-lg bg-gray-50 px-3 py-2.5 text-xs leading-relaxed text-gray-600">
+              <p className="font-medium text-gray-900">Qué va en cada archivo</p>
+              <ul className="mt-1.5 space-y-1.5">
+                {DOCS.filter((doc) => ADAPTER[doc]!.help).map((doc) => (
+                  <li key={doc}>
+                    <span className="font-medium text-gray-900">{ADAPTER[doc]!.tab}</span>: {ADAPTER[doc]!.help}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2">Cada regla aparece en un solo archivo. Si un ítem no indica si es obligatorio, cuenta como recomendado.</p>
+            </CollapsibleContent>
+          </Collapsible>
           <div className="mt-2 divide-y divide-gray-100">
             {DOCS.map((doc) => {
               const plan = plans[doc]
@@ -231,13 +258,13 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
                       <span className="text-sm font-medium">{label.title}</span>
                       {plan.ok ? <DiffStat added={plan.added} removed={plan.removed} /> : <span className="text-xs text-status-error-text">marcas rotas</span>}
                     </span>
-                    <span className="mt-0.5 block text-xs text-gray-400">{label.path}</span>
-                    <span className="block text-xs text-gray-400">
+                    {label.path !== label.title ? <span className="mt-0.5 block truncate font-mono text-xs text-gray-400" title={label.path}>{label.path}</span> : null}
+                    <span className="mt-0.5 block text-xs text-gray-500">
                       {label.detail} · {plan.ok ? countLabel(plan.count) : '—'}
                     </span>
                     {leaving[doc].map((entry) => (
                       <span key={entry.id} className="mt-0.5 block text-xs text-diff-del-text">
-                        Sale {entry.id}: {entry.reason === 'proposed' ? 'volvió a revisión' : 'ya no existe'}
+                        Sale {entry.id}: {leavingText[entry.reason]}
                       </span>
                     ))}
                   </Label>
@@ -374,6 +401,7 @@ function toExportItem(item: BoardItem): ExportItem {
     id: item.id,
     type: item.type,
     status: item.status,
+    severity: itemSeverity(item),
     title: item.title,
     source: item.source,
     body: item.body ?? '',

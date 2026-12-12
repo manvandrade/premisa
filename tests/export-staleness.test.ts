@@ -44,12 +44,32 @@ describe('exportStaleness', () => {
       generated: true,
       cited: ['BR-001', 'BR-003', 'DT-001'],
       stale: true,
-      entering: ['BR-002'],
+      // Without severity every BR, AR and DT reads as should, so the brief also expects AR-001.
+      entering: ['AR-001', 'BR-002'],
       leaving: [{ id: 'BR-003', reason: 'proposed' }],
     })
-    expect(result.byDoc.agents).toEqual({ generated: true, stale: false, cited: ['AR-001'], entering: [], leaving: [] })
+    expect(result.byDoc.agents).toEqual({
+      generated: true,
+      stale: true,
+      cited: ['AR-001'],
+      entering: [],
+      leaving: [{ id: 'AR-001', reason: 'moved' }],
+    })
     expect(result.byDoc.constitution).toEqual({ generated: false, stale: false, cited: [], entering: [], leaving: [] })
     expect(result.stale).toBe(true)
+  })
+
+  it('follows severity: a must item belongs to the constitution, not the brief', () => {
+    const moved = items.map((item) => (item.id === 'BR-001' ? { ...item, severity: 'must' as const } : item))
+    const constitution = '<!-- premisa:start -->\n\n### AR-001 Capas\n\n<!-- premisa:end -->\n'
+    const result = exportStaleness(moved, { brief, constitution, agents: null })
+
+    expect(result.byDoc.brief.leaving).toEqual([
+      { id: 'BR-001', reason: 'moved' },
+      { id: 'BR-003', reason: 'proposed' },
+    ])
+    expect(result.byDoc.constitution.entering).toEqual(['BR-001'])
+    expect(result.byDoc.constitution.leaving).toEqual([{ id: 'AR-001', reason: 'moved' }])
   })
 
   it('marks ids that no longer exist as removed', () => {

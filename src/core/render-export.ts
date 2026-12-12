@@ -1,11 +1,14 @@
 import type { ExportAdapter } from './export-registry'
 import type { Item } from './item'
+import { itemSeverity, type Severity } from './severity'
 import { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
 
 export type ExportItem = {
   id: string
   type: 'BR' | 'AR' | 'DT' | 'HR'
   status: 'propuesto' | 'confirmado'
+  /** Resolved: a missing severity reads as should. */
+  severity: Severity
   title: string
   source: string
   body: string
@@ -34,13 +37,14 @@ export function itemsForExport(items: readonly ExportItem[], includeProposed: bo
 }
 
 export function exportItemCount(adapter: ExportAdapter, items: readonly ExportItem[]): number {
-  return items.filter((item) => adapter.types.includes(item.type)).length
+  return items.filter((item) => adapter.includes(item)).length
 }
 
 export function itemToExport(item: Item, body = ''): ExportItem {
   const common = {
     id: item.id,
     status: item.status,
+    severity: itemSeverity(item),
     title: item.title,
     source: item.source,
     body: body.replace(/\r\n/g, '\n').trim(),
@@ -120,10 +124,21 @@ export function renderItem(item: ExportItem): string[] {
   return lines
 }
 
-/** Shared block layout: one `## title` section per type, items sorted by id. */
-export function renderSectionsBlock(sectionList: readonly ExportSection[], items: readonly ExportItem[], includeProposed: boolean): string {
+/**
+ * Shared block layout: one `## title` section per type, items sorted by id.
+ * `items` must already be the adapter's own items. `lead` goes right after the
+ * start marker; `tail` after the sections (and replaces the empty message).
+ */
+export function renderSectionsBlock(
+  sectionList: readonly ExportSection[],
+  items: readonly ExportItem[],
+  includeProposed: boolean,
+  extra: { lead?: readonly string[]; tail?: readonly string[] } = {},
+): string {
   const selected = itemsForExport(items, includeProposed)
   const lines = [START_MARKER, '']
+  if (extra.lead && extra.lead.length > 0) lines.push(...extra.lead, '')
+  const tail = extra.tail ?? []
   const sections = sectionList
     .map((section) => ({
       title: section.title,
@@ -131,7 +146,7 @@ export function renderSectionsBlock(sectionList: readonly ExportSection[], items
     }))
     .filter((section) => section.blocks.length > 0)
 
-  if (sections.length === 0) {
+  if (sections.length === 0 && tail.length === 0) {
     lines.push(includeProposed ? 'Sin ítems para exportar todavía' : 'Sin ítems confirmados todavía')
   } else {
     sections.forEach((section, index) => {
@@ -142,6 +157,10 @@ export function renderSectionsBlock(sectionList: readonly ExportSection[], items
         lines.push(...block)
       })
     })
+  }
+  if (tail.length > 0) {
+    if (sections.length > 0) lines.push('')
+    lines.push(...tail)
   }
 
   lines.push('', END_MARKER)
