@@ -1,6 +1,11 @@
+import path from 'node:path'
 import { Command } from 'commander'
 import { formatIssue, runCheck } from '../core/check'
-import { exportAgents } from '../core/export-agents'
+import { defaultRegistry } from '../core/adapters'
+import { findAdapter } from '../core/export-registry'
+import { loadContext } from '../core/load-context'
+import { exportItemCount, itemToExport, itemsForExport } from '../core/render-export'
+import { exportFilePath, writeExports } from '../core/write-exports'
 import { initContext } from '../core/init-context'
 
 const program = new Command()
@@ -32,30 +37,38 @@ program
     for (const warning of result.warnings) console.log(warning)
   })
 
-const exportCommand = program.command('export').description('Export confirmed context into project files')
-
-exportCommand
-  .command('agents')
+program
+  .command('export')
+  .argument('<target>', `file to generate: ${defaultRegistry.adapters.map((adapter) => adapter.id).join(', ')}`)
   .argument('[dir]', 'project directory', process.cwd())
-  .description('Write confirmed AR and HR items into AGENTS.md')
-  .action((dir: string) => {
-    const result = exportAgents(dir)
-    if (!result.ok) {
-      if (result.code === 'check') {
-        for (const issue of result.issues) console.log(formatIssue(issue))
-      } else if (result.code === 'marker-in-content') {
-        console.log(`marker-in-content ${result.id} ${result.file}`)
-      } else {
-        console.log('invalid-markers')
-      }
+  .description('Write confirmed context into one generated file, between premisa markers')
+  .action((target: string, dir: string) => {
+    const adapter = findAdapter(defaultRegistry, target)
+    if (!adapter) {
+      console.log(`unknown-export ${target}`)
       process.exitCode = 1
       return
     }
-    if (!result.changed) {
-      console.log('AGENTS.md sin cambios')
+    const root = path.resolve(dir)
+    const check = runCheck(root)
+    if (check.exitCode !== 0) {
+      for (const issue of check.issues) console.log(formatIssue(issue))
+      process.exitCode = 1
       return
     }
-    console.log(`${result.file}: ${result.count} ítems`)
+    const result = writeExports(root, [adapter.id], false)
+    if (!result.ok) {
+      if (result.code === 'marker-in-content') console.log(`marker-in-content ${result.id} ${result.itemFile}`)
+      else console.log(result.code)
+      process.exitCode = 1
+      return
+    }
+    if (!result.written.includes(adapter.id)) {
+      console.log(`${adapter.path} sin cambios`)
+      return
+    }
+    const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
+    console.log(`${exportFilePath(root, adapter)}: ${exportItemCount(adapter, items)} ítems`)
   })
 
 program.parse()

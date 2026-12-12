@@ -6,7 +6,8 @@ import { Switch } from '@/components/ui/switch'
 import { GripVertical, Plus, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { MissingContextNotice } from '@/components/notices'
-import { sortByDestination } from '../../core/destinations'
+import { defaultRegistry } from '../../core/adapters'
+import { configuredDestinations } from '../../core/export-registry'
 import { showSuccessToast } from '@/components/undo-toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
@@ -19,10 +20,8 @@ const prefixLabels: { type: ItemType; label: string }[] = [
   { type: 'HR', label: 'Reglas de calidad' },
 ]
 
-const destinationOptions: { key: keyof Destinations; label: string; detail: string }[] = [
-  { key: 'agents', label: 'AGENTS.md', detail: 'Instrucciones para agentes en la raíz del repo' },
-  { key: 'speckit', label: 'Spec Kit', detail: '.specify/memory/constitution.md y .context/brief.md' },
-]
+/** Destinations come from the export registry, already in destination order. */
+const destinationOptions = defaultRegistry.destinations.map((destination) => ({ key: destination.id, label: destination.label, detail: destination.detail }))
 
 const defaultPrefixes: IdPrefixes = { BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' }
 
@@ -32,7 +31,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
   const [name, setName] = useState(data.project)
   const [language, setLanguage] = useState(data.language === 'es' || !data.language ? 'es' : data.language)
   const [layers, setLayers] = useState(() => data.layers.map((name, index) => ({ id: `${index}-${name}`, name })))
-  const [destinations, setDestinations] = useState<Destinations>(data.destinations ?? { speckit: true, agents: true })
+  const [destinations, setDestinations] = useState<Destinations>(() => configuredDestinations({ destinations: data.destinations }, defaultRegistry))
   const [prefixes, setPrefixes] = useState<IdPrefixes>(data.idPrefixes ?? defaultPrefixes)
   const dragIndex = useRef<number | null>(null)
   const [saving, setSaving] = useState(false)
@@ -202,13 +201,13 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
 
         <Row label="Destinos" hint="Archivos que premisa puede escribir al generar." align="start">
           <div className="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200">
-            {sortByDestination(destinationOptions, (option) => option.key).map((option) => (
+            {destinationOptions.map((option) => (
               <Destination
                 key={option.key}
                 id={`destination-${option.key}`}
                 label={option.label}
                 detail={option.detail}
-                checked={destinations[option.key]}
+                checked={destinations[option.key] !== false}
                 onChange={(value) => setDestinations((current) => ({ ...current, [option.key]: value }))}
               />
             ))}

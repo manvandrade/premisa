@@ -25,7 +25,9 @@ import { nextPendingId, reviewKeyAction } from '@/lib/review-keys'
 import { AmberNotice, checkboxClass, Segmented, SelectionStrip } from '@/components/controls'
 import { RowMenu } from '@/components/row-menu'
 import { cardinalityLabel, missingContext } from '@/lib/format'
-import type { BoardData, BoardItem, ExportDocName, ItemType, RejectedItem } from '@/lib/types'
+import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
+import { defaultRegistry } from '../../core/adapters'
+import { adaptersForType, configuredDestinations } from '../../core/export-registry'
 
 
 const typeTitle: Record<ItemType, string> = {
@@ -1184,25 +1186,17 @@ function downloadBlob(filename: string, blob: Blob) {
   URL.revokeObjectURL(url)
 }
 
-const EXPORT_PATH: Record<ExportDocName, string> = {
-  constitution: '.specify/memory/constitution.md',
-  brief: '.context/brief.md',
-  agents: 'AGENTS.md',
-}
-
-/** Destinations an item of this type is written to, following the enabled destinations. */
+/** Enabled files an item of this type is written to, in destination order (from the export registry). */
 function exportTargets(data: BoardData, type: ItemType): string[] {
-  const destinations = data.destinations ?? { speckit: true, agents: true }
-  if (type === 'BR' || type === 'DT') return destinations.speckit ? [EXPORT_PATH.brief] : []
-  // AGENTS.md first, Spec Kit last (shared destination order).
-  return [...(destinations.agents ? [EXPORT_PATH.agents] : []), ...(destinations.speckit ? [EXPORT_PATH.constitution] : [])]
+  const destinations = configuredDestinations({ destinations: data.destinations }, defaultRegistry)
+  return adaptersForType(defaultRegistry, destinations, type).map((adapter) => adapter.path)
 }
 
 /** Generated files that cite this id inside their premisa block today. */
 function generatedFilesWith(data: BoardData, id: string): string[] {
   const byDoc = data.exports?.byDoc
   if (!byDoc) return []
-  return (Object.keys(EXPORT_PATH) as ExportDocName[]).filter((doc) => byDoc[doc]?.cited.includes(id)).map((doc) => EXPORT_PATH[doc])
+  return defaultRegistry.adapters.filter((adapter) => byDoc[adapter.id]?.cited.includes(id)).map((adapter) => adapter.path)
 }
 
 export function ItemScreen({

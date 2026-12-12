@@ -65,6 +65,6 @@ describe('exportStaleness with enabled documents', () => {
   it('ignores documents outside the enabled list', () => {
     const files = { agents: null, constitution: null, brief }
     expect(exportStaleness(items, files).stale).toBe(true)
-    expect(exportStaleness(items, files, ['agents', 'constitution']).stale).toBe(false)
+    expect(exportStaleness(items, files, { enabled: ['agents', 'constitution'] }).stale).toBe(false)
   })
 })

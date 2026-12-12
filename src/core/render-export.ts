@@ -1,17 +1,6 @@
+import type { ExportAdapter } from './export-registry'
 import type { Item } from './item'
 import { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
-
-/** Ordered by destination: AGENTS.md first, Spec Kit last (see destinations.ts). */
-export const EXPORT_DOCS = ['agents', 'constitution', 'brief'] as const
-
-export type ExportDoc = (typeof EXPORT_DOCS)[number]
-
-/** Destination (config.yml `destinations` key) each document belongs to. */
-export const EXPORT_DOC_DESTINATION: Record<ExportDoc, 'agents' | 'speckit'> = {
-  agents: 'agents',
-  constitution: 'speckit',
-  brief: 'speckit',
-}
 
 export type ExportItem = {
   id: string
@@ -34,32 +23,8 @@ export type ExportItem = {
   relations?: { target: string; cardinality: string }[]
 }
 
-export const EXPORT_PATHS: Record<ExportDoc, string> = {
-  constitution: '.specify/memory/constitution.md',
-  brief: '.context/brief.md',
-  agents: 'AGENTS.md',
-}
-
-const FILE_TITLE: Record<ExportDoc, string> = {
-  constitution: 'Constitution',
-  brief: 'Brief',
-  agents: 'Instrucciones para agentes',
-}
-
-const SECTIONS: Record<ExportDoc, Array<{ title: string; type: ExportItem['type'] }>> = {
-  constitution: [
-    { title: 'Arquitectura', type: 'AR' },
-    { title: 'Calidad', type: 'HR' },
-  ],
-  agents: [
-    { title: 'Arquitectura', type: 'AR' },
-    { title: 'Calidad', type: 'HR' },
-  ],
-  brief: [
-    { title: 'Negocio', type: 'BR' },
-    { title: 'Estructuras', type: 'DT' },
-  ],
-}
+/** A titled section of a generated file holding every exported item of one type. */
+export type ExportSection = { title: string; type: ExportItem['type'] }
 
 export function itemsForExport(items: readonly ExportItem[], includeProposed: boolean): ExportItem[] {
   return items
@@ -68,9 +33,8 @@ export function itemsForExport(items: readonly ExportItem[], includeProposed: bo
     .sort((left, right) => compareIds(left.id, right.id))
 }
 
-export function exportItemCount(doc: ExportDoc, items: readonly ExportItem[]): number {
-  const types = new Set(SECTIONS[doc].map((section) => section.type))
-  return items.filter((item) => types.has(item.type)).length
+export function exportItemCount(adapter: ExportAdapter, items: readonly ExportItem[]): number {
+  return items.filter((item) => adapter.types.includes(item.type)).length
 }
 
 export function itemToExport(item: Item, body = ''): ExportItem {
@@ -156,10 +120,11 @@ export function renderItem(item: ExportItem): string[] {
   return lines
 }
 
-export function renderExportBlock(doc: ExportDoc, items: readonly ExportItem[], includeProposed: boolean): string {
+/** Shared block layout: one `## title` section per type, items sorted by id. */
+export function renderSectionsBlock(sectionList: readonly ExportSection[], items: readonly ExportItem[], includeProposed: boolean): string {
   const selected = itemsForExport(items, includeProposed)
   const lines = [START_MARKER, '']
-  const sections = SECTIONS[doc]
+  const sections = sectionList
     .map((section) => ({
       title: section.title,
       blocks: selected.filter((item) => item.type === section.type).map(renderItem),
@@ -183,16 +148,21 @@ export function renderExportBlock(doc: ExportDoc, items: readonly ExportItem[], 
   return `${lines.join('\n')}\n`
 }
 
+export function renderExportBlock(adapter: ExportAdapter, items: readonly ExportItem[], includeProposed: boolean): string {
+  return adapter.renderBlock(items, includeProposed)
+}
+
+/** The adapter's block merged into the file between premisa markers; text outside them is kept. */
 export function renderExportFile(
-  doc: ExportDoc,
+  adapter: ExportAdapter,
   items: readonly ExportItem[],
   existing: string | null,
   includeProposed: boolean,
 ): MergeBlockResult {
-  const merged = mergePremisaBlock(existing, renderExportBlock(doc, items, includeProposed))
+  const merged = mergePremisaBlock(existing, renderExportBlock(adapter, items, includeProposed))
   if (!merged.ok) return merged
-  if (existing === null || existing.length === 0) {
-    return { ok: true, content: `# ${FILE_TITLE[doc]}\n\n${merged.content}` }
+  if ((existing === null || existing.length === 0) && adapter.fileTitle) {
+    return { ok: true, content: `# ${adapter.fileTitle}\n\n${merged.content}` }
   }
   return merged
 }

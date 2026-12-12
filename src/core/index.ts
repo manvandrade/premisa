@@ -11,17 +11,20 @@ export {
 } from './check'
 export { configSchema, loadConfig, type ContextConfig, type LoadConfigResult } from './config'
 export { buildExtractPrompt } from './extract-prompt'
+export { defaultRegistry } from './adapters'
 export {
-  AGENTS_MD_TYPES,
-  END_MARKER,
-  START_MARKER,
-  exportAgents,
-  mergeAgentsMd,
-  renderAgentsBlock,
-  type AgentsEntry,
-  type ExportAgentsResult,
-  type MergeAgentsResult,
-} from './export-agents'
+  adaptersForType,
+  configuredDestinations,
+  createExportRegistry,
+  enabledAdapters,
+  findAdapter,
+  type Destinations,
+  type ExportAdapter,
+  type ExportDestination,
+  type ExportRegistry,
+} from './export-registry'
+export { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
+export { readExportFiles, writeExports, type ExportFiles, type WriteExportsResult } from './write-exports'
 export { initContext, type InitContextResult } from './init-context'
 export { itemSchema, type Item } from './item'
 export { loadContext, type LoadContextResult, type LoadedItem } from './load-context'
