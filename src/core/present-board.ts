@@ -4,6 +4,7 @@ import matter from 'gray-matter'
 import { buildIndex } from './build-index'
 import { exportStaleness, type ExportStaleness } from './export-staleness'
 import { readExportFiles } from './write-exports'
+import { blockEdited, readLock } from './export-lock'
 import { itemToExport, renderExportFile } from './render-export'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
@@ -138,9 +139,14 @@ function boardExports(
     // Broken markers: Generar cannot write either, so the id comparison decides.
     if (rendered.ok) next[adapter.id] = rendered.content
   }
+  const lock = readLock(root)
+  const edited = Object.fromEntries(
+    defaultRegistry.adapters.map((adapter) => [adapter.id, blockEdited(lock, adapter.path, files[adapter.id] ?? null)]),
+  )
   return exportStaleness(items, files, {
     enabled: enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id),
     next,
+    edited,
   })
 }
 

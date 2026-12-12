@@ -6,6 +6,7 @@ import { configuredDestinations, enabledAdapters, findAdapter, type ExportAdapte
 import { loadContext } from './load-context'
 import { itemToExport, markerInExportItem, markerInText, renderExportFile, type ExportContext } from './render-export'
 import { writeFileAtomic } from './write-item'
+import { updateLock } from './export-lock'
 
 /** Adapter id → current file content, or null when the file does not exist. */
 export type ExportFiles = Record<string, string | null>
@@ -85,6 +86,12 @@ export function writeExports(
     writeFileAtomic(file, content)
     written.push(adapter.id)
   }
+  // Every file asked for is now what premisa generates: record its block hash and ids.
+  updateLock(
+    root,
+    Object.fromEntries(adapters.map((adapter) => [adapter.path, next.get(adapter.id)!])),
+    registry.adapters.map((adapter) => adapter.path),
+  )
   return { ok: true, written }
 }
 

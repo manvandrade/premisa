@@ -95,6 +95,7 @@ export type DocStaleness = {
   cited: string[]
   entering: string[]
   leaving: { id: string; reason: 'proposed' | 'moved' | 'removed' }[]
+  edited: boolean
 }
 
 export type ExportStaleness = { stale: boolean; byDoc: Record<ExportDocName, DocStaleness> }

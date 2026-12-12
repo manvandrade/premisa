@@ -39,6 +39,11 @@ export type ExportAdapter = {
   help?: string
   /** Whether this file holds the item, status aside (counts, staleness, item view). */
   includes(item: AdapterItem): boolean
+  /**
+   * Ids the file mentions in any form, for the header inside the markers. Defaults to
+   * the exported items it holds; an adapter that also cites other ids adds them here.
+   */
+  includedIds?(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext): string[]
   /** The full marked block, START_MARKER to END_MARKER, ending with a newline. */
   renderBlock(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext): string
 }

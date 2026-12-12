@@ -85,11 +85,15 @@ describe('buildExtractPrompt', () => {
       HR:
       - when según dónde corre la comprobación: hook pre-commit → commit; pipeline de CI, pull request o merge → merge; criterio para dar una tarea por terminada → tarea.
       - Si un hook o pipeline corre varios pasos, crea una HR por paso y momento. Un mismo comando en dos momentos son dos HR.
-      - command: usa el comando exacto si aparece en cualquier parte de la fuente (por ejemplo en los criterios de aceptación). Si solo aparece el nombre del paso y la fuente usa npm, el comando es \`npm run <paso>\`, y las opciones van tras \`--\` (test --coverage → \`npm run test -- --coverage\`). Si el paso es una descripción sin nombre de script, usa \`npm run <descripción-en-kebab-case>\`, escribe en el cuerpo «Comando derivado, confirmar.» y menciónalo en el informe.
+      - command: usa el comando exacto si aparece en cualquier parte de la fuente (por ejemplo en los criterios de aceptación). Si solo aparece el nombre del paso (lint, typecheck, test --coverage), el comando es \`<gestor> run <paso>\` y las opciones van tras \`--\` (test --coverage → \`npm run test -- --coverage\`). <gestor> es el que nombre la fuente (npm, pnpm, yarn); si no nombra ninguno y el stack es JavaScript o TypeScript (Node, NestJS, React…), usa npm. Si el paso es una descripción sin nombre de script, usa \`<gestor> run <descripción-en-kebab-case>\`.
+      - Cuando el comando no aparece literal en la fuente, escribe en el cuerpo «Comando derivado, confirmar.» y menciónalo en el informe: la persona lo corrige al revisar. No dejes una comprobación sin HR solo porque la fuente no escriba el comando. Solo si el stack no es JavaScript ni TypeScript y la fuente no da ningún comando, no crees la HR y menciónalo en el informe.
       - Los umbrales (coverage ≥ 90 %, sin warnings) van en title y en el cuerpo.
 
       Severidad, alcance y origen (todos los tipos):
-      - severity es must o should, en inglés. must si la fuente lo plantea como obligatorio (debe, siempre, nunca, no se permite, obligatorio); should si es una recomendación (debería, preferible, se recomienda). Si la fuente no lo deja claro, no escribas severity: el ítem se trata como should y la persona lo ve al revisar.
+      - severity es must o should, en inglés. Decide por lo que dice la fuente, aunque no use esas palabras:
+        - must: las reglas de negocio, las restricciones (no, nunca, solo, exclusivo, prohibido), los requisitos (requerido, obligatorio, debe, siempre), el stack y las dependencias que la fuente fija, las estructuras de datos que define y cada comprobación de calidad o paso de CI.
+        - should: lo que la fuente presenta como sugerencia, preferencia o ideal (sugerido, recomendado, debería, preferible, idealmente, si es posible).
+        - Si la propia fuente duda (quizás, a definir, por confirmar), no escribas severity: el ítem se trata como should y la persona lo ve al revisar.
       - scope es global o una lista de globs con las rutas a las que se limita la regla (por ejemplo \`src/pagos/**\`). Escribe global solo si la fuente dice que aplica a todo el proyecto. Si no dice nada, no escribas scope. No inventes rutas.
       - origin es quién definió la regla y por qué, en una frase (por ejemplo: Dirección del box, para evitar clases llenas). Escríbelo solo si la fuente lo dice. No repite source.
 
@@ -269,7 +273,7 @@ describe('buildExtractPrompt', () => {
       - Cada clave foránea tiene su relación.
       - Cada paso de cada hook o pipeline tiene su HR.
       - Cada layer usada existe en \`.context/config.yml\`.
-      - Cada regla que la fuente plantea con debe, siempre, nunca o debería tiene severity.
+      - Cada ítem tiene severity, salvo los que la propia fuente deja en duda.
 
       Al terminar, corre \`premisa check\` y corrige tus propios errores.
 
@@ -303,11 +307,25 @@ describe('buildExtractPrompt', () => {
   it('explains severity, scope and origin', () => {
     expect(prompt).toContain('Opcionales en todos los tipos: severity, scope, origin.')
     expect(prompt).toContain('severity es must o should')
-    expect(prompt).toContain('Si la fuente no lo deja claro, no escribas severity')
+    expect(prompt).toContain('Decide por lo que dice la fuente, aunque no use esas palabras')
+    expect(prompt).toContain('Si la propia fuente duda (quizás, a definir, por confirmar), no escribas severity')
     expect(prompt).toContain('scope es global o una lista de globs')
     expect(prompt).toContain('origin es quién definió la regla y por qué')
     expect(prompt).toContain('severidad → severity (debe → must, debería → should)')
     expect(prompt).toContain('severity solo admite must o should')
+  })
+
+  it('treats requirements written in plain words as must', () => {
+    expect(prompt).toContain('las estructuras de datos que define')
+    expect(prompt).toContain('cada comprobación de calidad o paso de CI')
+    expect(prompt).toContain('el stack y las dependencias que la fuente fija')
+  })
+
+  it('derives the quality command when the source names the step but not the package manager', () => {
+    expect(prompt).toContain('si no nombra ninguno y el stack es JavaScript o TypeScript (Node, NestJS, React…), usa npm')
+    expect(prompt).toContain('Cuando el comando no aparece literal en la fuente, escribe en el cuerpo «Comando derivado, confirmar.»')
+    expect(prompt).toContain('No dejes una comprobación sin HR solo porque la fuente no escriba el comando.')
+    expect(prompt).not.toContain('y la fuente usa npm')
   })
 
   it('shows severity in every example', () => {

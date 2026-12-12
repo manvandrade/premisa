@@ -15,6 +15,8 @@ export type DocStaleness = {
   entering: string[]
   /** proposed: back in review; moved: still confirmed but now belongs to another file (severity); removed: gone. */
   leaving: { id: string; reason: LeavingReason }[]
+  /** The block changed by hand since premisa wrote it (hash differs from .context/premisa.lock). */
+  edited: boolean
 }
 
 /** byDoc is keyed by adapter id. */
@@ -62,6 +64,8 @@ export function exportStaleness(
      * also stale if writing would change it (format, product, glossary…), not only its ids.
      */
     next?: Record<string, string | undefined>
+    /** Adapter ids whose block was edited by hand (from the lock); computed by the caller, which can hash. */
+    edited?: Record<string, boolean>
   } = {},
 ): ExportStaleness {
   const registry = options.registry ?? defaultRegistry
@@ -72,7 +76,7 @@ export function exportStaleness(
     const doc = adapter.id
     const content = files[doc]
     if (content === null || content === undefined) {
-      byDoc[doc] = { generated: false, stale: false, cited: [], entering: [], leaving: [] }
+      byDoc[doc] = { generated: false, stale: false, cited: [], entering: [], leaving: [], edited: false }
       continue
     }
     const cited = citedIds(content)
@@ -84,7 +88,14 @@ export function exportStaleness(
       .map((id) => ({ id, reason: leavingReason(byId.get(id)) }))
     const nextContent = options.next?.[doc]
     const changed = nextContent !== undefined && exportFileState(content, nextContent) === 'stale'
-    byDoc[doc] = { generated: true, stale: changed || entering.length > 0 || leaving.length > 0, cited, entering, leaving }
+    byDoc[doc] = {
+      generated: true,
+      stale: changed || entering.length > 0 || leaving.length > 0,
+      cited,
+      entering,
+      leaving,
+      edited: options.edited?.[doc] === true,
+    }
   }
   return { stale: enabled.some((doc) => byDoc[doc]?.stale === true), byDoc }
 }
