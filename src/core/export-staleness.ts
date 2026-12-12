@@ -1,8 +1,11 @@
 import { END_MARKER, START_MARKER } from './premisa-block'
 import { defaultRegistry } from './adapters'
 import type { ExportRegistry } from './export-registry'
+import type { Severity } from './severity'
 
-type StalenessItem = { id: string; type: 'BR' | 'AR' | 'DT' | 'HR'; status: 'propuesto' | 'confirmado' }
+type StalenessItem = { id: string; type: 'BR' | 'AR' | 'DT' | 'HR'; status: 'propuesto' | 'confirmado'; severity?: Severity }
+
+export type LeavingReason = 'proposed' | 'moved' | 'removed'
 
 export type DocStaleness = {
   generated: boolean
@@ -10,7 +13,8 @@ export type DocStaleness = {
   /** Ids cited in the file today. */
   cited: string[]
   entering: string[]
-  leaving: { id: string; reason: 'proposed' | 'removed' }[]
+  /** proposed: back in review; moved: still confirmed but now belongs to another file (severity); removed: gone. */
+  leaving: { id: string; reason: LeavingReason }[]
 }
 
 /** byDoc is keyed by adapter id. */
@@ -59,13 +63,18 @@ export function exportStaleness(
       continue
     }
     const cited = citedIds(content)
-    const expected = items.filter((item) => item.status === 'confirmado' && adapter.types.includes(item.type)).map((item) => item.id)
+    const expected = items.filter((item) => item.status === 'confirmado' && adapter.includes(item)).map((item) => item.id)
     const entering = expected.filter((id) => !cited.includes(id)).sort()
     const leaving = cited
       .filter((id) => !expected.includes(id))
       .sort()
-      .map((id) => ({ id, reason: byId.get(id)?.status === 'propuesto' ? ('proposed' as const) : ('removed' as const) }))
+      .map((id) => ({ id, reason: leavingReason(byId.get(id)) }))
     byDoc[doc] = { generated: true, stale: entering.length > 0 || leaving.length > 0, cited, entering, leaving }
   }
   return { stale: enabled.some((doc) => byDoc[doc]?.stale === true), byDoc }
+}
+
+function leavingReason(item: StalenessItem | undefined): LeavingReason {
+  if (item === undefined) return 'removed'
+  return item.status === 'propuesto' ? 'proposed' : 'moved'
 }

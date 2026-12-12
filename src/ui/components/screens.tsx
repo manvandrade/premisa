@@ -29,7 +29,7 @@ import { RowMenu } from '@/components/row-menu'
 import { cardinalityLabel, missingContext } from '@/lib/format'
 import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
 import { defaultRegistry } from '../../core/adapters'
-import { adaptersForType, configuredDestinations } from '../../core/export-registry'
+import { adaptersForItem, configuredDestinations } from '../../core/export-registry'
 
 
 const typeTitle: Record<ItemType, string> = {
@@ -1197,10 +1197,10 @@ function downloadBlob(filename: string, blob: Blob) {
   URL.revokeObjectURL(url)
 }
 
-/** Enabled files an item of this type is written to, in destination order (from the export registry). */
-function exportTargets(data: BoardData, type: ItemType): string[] {
+/** Enabled files this item is written to (by type and severity), in destination order. */
+function exportTargets(data: BoardData, item: BoardItem): string[] {
   const destinations = configuredDestinations({ destinations: data.destinations }, defaultRegistry)
-  return adaptersForType(defaultRegistry, destinations, type).map((adapter) => adapter.path)
+  return adaptersForItem(defaultRegistry, destinations, item).map((adapter) => adapter.path)
 }
 
 /** Generated files that cite this id inside their premisa block today. */
@@ -1386,7 +1386,7 @@ export function ItemScreen({
               label="Se exporta a"
               value={
                 item.status === 'confirmado'
-                  ? exportTargets(data, item.type).join(' · ') || undefined
+                  ? exportTargets(data, item).join(' · ') || undefined
                   : 'Nada mientras esté propuesto'
               }
             />

@@ -22,10 +22,10 @@ function adapter(id: string): ExportAdapter {
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
 const items: ExportItem[] = [
-  { id: 'AR-002', type: 'AR', status: 'confirmado', title: 'API primero', layer: 'API', source: 'sources/ar.md#L1', body: '' },
-  { id: 'AR-001', type: 'AR', status: 'confirmado', title: 'Solo presentación', layer: 'Frontend', source: 'sources/ar.md#L2', body: '' },
-  { id: 'BR-009', type: 'BR', status: 'propuesto', title: 'Tarde', then: 'Rechazar', when: 'Llegó tarde', source: 'sources/br.md#L1', body: '' },
-  { id: 'HR-001', type: 'HR', status: 'confirmado', title: 'Lint sin errores', command: 'pnpm lint', when: 'commit', source: 'sources/hr.md#L1', body: '' },
+  { id: 'AR-002', type: 'AR', status: 'confirmado', severity: 'must', title: 'API primero', layer: 'API', source: 'sources/ar.md#L1', body: '' },
+  { id: 'AR-001', type: 'AR', status: 'confirmado', severity: 'must', title: 'Solo presentación', layer: 'Frontend', source: 'sources/ar.md#L2', body: '' },
+  { id: 'BR-009', type: 'BR', status: 'propuesto', severity: 'must', title: 'Tarde', then: 'Rechazar', when: 'Llegó tarde', source: 'sources/br.md#L1', body: '' },
+  { id: 'HR-001', type: 'HR', status: 'confirmado', severity: 'should', title: 'Lint sin errores', command: 'pnpm lint', when: 'commit', source: 'sources/hr.md#L1', body: '' },
 ]
 
 function testProjectItems() {
@@ -99,19 +99,23 @@ describe('renderExportBlock', () => {
     const agents = renderExportBlock(adapter('agents'), items, false)
 
     expect(brief).toContain('## Negocio')
+    expect(brief).toContain('## Arquitectura')
     expect(brief).toContain('## Estructuras')
     expect(brief).toContain('### BR-003 Membresía vencida')
-    expect(brief).toContain('### DT-001 Socio')
-    expect(brief).not.toContain('### AR-001')
+    expect(brief).toContain('### DT-002 ')
+    expect(brief).not.toContain('### DT-001')
     expect(brief).not.toContain('Cancelación tardía')
     expect(brief).not.toContain('### DT-003')
 
+    expect(constitution).toContain('## Negocio')
     expect(constitution).toContain('## Arquitectura')
-    expect(constitution).toContain('## Calidad')
+    expect(constitution).toContain('## Estructuras')
+    expect(constitution).not.toContain('## Calidad')
     expect(constitution).toContain('El frontend no decide si una reserva es válida.')
+    expect(constitution).toContain('### DT-001 Socio')
     expect(constitution).not.toContain('### BR-003')
 
-    expect(agents).toContain('## Arquitectura')
+    expect(agents).not.toContain('## Arquitectura')
     expect(agents).toContain('## Calidad')
     expect(agents).toContain('### HR-001 Lint sin errores')
     expect(agents).not.toContain('### BR-003')
@@ -133,16 +137,14 @@ describe('renderExportBlock', () => {
 describe('renderExportFile', () => {
   it('writes confirmed items inside the markers and keeps text outside them', () => {
     const existing = 'Usa pnpm.\n\n<!-- premisa:start -->\n- viejo\n<!-- premisa:end -->\n'
-    const rendered = renderExportFile(adapter('agents'), items, existing, false)
+    const rendered = renderExportFile(adapter('constitution'), items, existing, false)
     expect(rendered.ok).toBe(true)
     if (!rendered.ok) return
     expect(rendered.content.startsWith('Usa pnpm.\n')).toBe(true)
     expect(rendered.content).toContain('### AR-001 Solo presentación')
     expect(rendered.content).toContain('- Capa: Frontend')
     expect(rendered.content.indexOf('AR-001')).toBeLessThan(rendered.content.indexOf('AR-002'))
-    expect(rendered.content).toContain('### HR-001 Lint sin errores')
-    expect(rendered.content).toContain('- Comando: `pnpm lint`')
-    expect(rendered.content).toContain('- Cuando: commit')
+    expect(rendered.content).not.toContain('HR-001')
     expect(rendered.content).not.toContain('viejo')
     expect(rendered.content).not.toContain('BR-009')
   })

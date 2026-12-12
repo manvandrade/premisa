@@ -42,6 +42,8 @@ const cli = 'src/cli/index.ts'
 
 const EMPTY_AGENTS_BLOCK = `<!-- premisa:start -->
 
+Contexto de producto y reglas de negocio: ver \`.context/brief.md\`
+
 Sin ítems confirmados todavía
 
 <!-- premisa:end -->
@@ -78,27 +80,25 @@ function premisa(args: string[]) {
 }
 
 describe('agents adapter block', () => {
-  it('arma el bloque de test-project con los AR y HR confirmados', () => {
+  it('arma el bloque de test-project con la línea al brief y los HR confirmados', () => {
     const block = renderAgentsBlock(fixtureEntries())
-    expect(block).toContain('## Arquitectura')
-    expect(block).toContain('## Calidad')
-    expect(block).toContain('### AR-001 Solo presentación: no aplica reglas de negocio')
-    expect(block).toContain('- Capa: Frontend')
-    expect(block).toContain('El frontend no decide si una reserva es válida.')
+    expect(block.startsWith('<!-- premisa:start -->\n\nContexto de producto y reglas de negocio: ver `.context/brief.md`\n\n## Calidad')).toBe(true)
+    expect(block).not.toContain('## Arquitectura')
     expect(block).toContain('### HR-001 Lint sin errores')
     expect(block).toContain('- Comando: `pnpm lint`')
     expect(block).not.toMatch(/^- type:/m)
     expect(block).not.toMatch(/^- status:/m)
   })
 
-  it('deja fuera BR y DT confirmados, y el DT propuesto', () => {
+  it('deja fuera BR, AR y DT, también el DT propuesto', () => {
     const block = renderAgentsBlock(fixtureEntries())
+    expect(block).not.toContain('AR-001')
     expect(block).not.toContain('BR-003')
     expect(block).not.toContain('DT-001')
     expect(block).not.toContain('DT-003')
   })
 
-  it('escribe la línea vacía cuando no hay AR ni HR confirmados', () => {
+  it('escribe la línea al brief y la línea vacía cuando no hay HR confirmados', () => {
     expect(renderAgentsBlock([])).toBe(EMPTY_AGENTS_BLOCK)
   })
 })
@@ -152,7 +152,7 @@ describe('mergePremisaBlock', () => {
 })
 
 describe('writeExports agents', () => {
-  it('escribe AR y HR confirmados y la segunda vez no toca el archivo', () => {
+  it('escribe los HR confirmados y la segunda vez no toca el archivo', () => {
     const dir = copyProject()
     const file = agentsFile(dir)
     const first = exportAgents(dir)
@@ -175,8 +175,8 @@ describe('writeExports agents', () => {
     const written = readFileSync(file, 'utf8')
     expect(written.startsWith(`${exterior}\r\n`)).toBe(true)
     expect(written.replace(/\r\n/g, '')).not.toContain('\n')
-    expect(written).toContain('AR-005')
-    expect(written).not.toContain('BR-003')
+    expect(written).toContain('HR-003')
+    expect(written).not.toContain('AR-005')
   })
 
   it('no modifica una mención en prosa y exporta igual', () => {
@@ -188,7 +188,7 @@ describe('writeExports agents', () => {
     expect(result).toEqual({ ok: true, written: ['agents'] })
     const written = readFileSync(file, 'utf8')
     expect(written.startsWith(`${mention}\n\n`)).toBe(true)
-    expect(written).toContain('### AR-005')
+    expect(written).toContain('### HR-003')
   })
 
   it('no escribe si los marcadores son inválidos', () => {
@@ -242,7 +242,7 @@ describe('premisa export <target>', () => {
     const brief = premisa(['export', 'brief', dir])
     expect(brief.status).toBe(0)
     expect(brief.stdout).toContain(path.join(dir, '.context', 'brief.md'))
-    expect(readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')).toContain('### BR-001 Choque de horario')
+    expect(readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')).toContain('### BR-003 ')
 
     const unknown = premisa(['export', 'notes', dir])
     expect(unknown.status).toBe(1)

@@ -13,7 +13,7 @@ export { configSchema, loadConfig, type ContextConfig, type LoadConfigResult } f
 export { buildExtractPrompt } from './extract-prompt'
 export { defaultRegistry } from './adapters'
 export {
-  adaptersForType,
+  adaptersForItem,
   configuredDestinations,
   createExportRegistry,
   enabledAdapters,

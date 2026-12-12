@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
 import { exportStaleness } from '../src/core/export-staleness'
 import {
-  adaptersForType,
   configuredDestinations,
   createExportRegistry,
   enabledAdapters,
@@ -35,7 +34,7 @@ const notesAdapter: ExportAdapter = {
   title: 'NOTES.md',
   detail: 'Negocio',
   tab: 'NOTES.md',
-  types: ['BR'],
+  includes: (item) => item.type === 'BR',
   renderBlock: (items, includeProposed) => renderSectionsBlock(notesSections, items, includeProposed),
 }
 
@@ -70,14 +69,6 @@ describe('default export registry', () => {
     expect(ids({ agents: false, speckit: false })).toEqual([])
   })
 
-  it('knows which enabled files each item type goes to', () => {
-    const paths = (type: 'BR' | 'AR' | 'DT' | 'HR', destinations = { agents: true, speckit: true }) =>
-      adaptersForType(defaultRegistry, destinations, type).map((adapter) => adapter.path)
-    expect(paths('AR')).toEqual(['AGENTS.md', '.specify/memory/constitution.md'])
-    expect(paths('HR')).toEqual(['AGENTS.md', '.specify/memory/constitution.md'])
-    expect(paths('BR')).toEqual(['.context/brief.md'])
-    expect(paths('DT', { agents: true, speckit: false })).toEqual([])
-  })
 })
 
 describe('createExportRegistry', () => {

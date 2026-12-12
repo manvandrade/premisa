@@ -1,6 +1,10 @@
 import { sortByDestination } from './destinations'
 import type { ItemType } from './id-prefixes'
 import type { ExportItem } from './render-export'
+import type { Severity } from './severity'
+
+/** What an adapter needs to decide whether an item goes to its file. A missing severity reads as should. */
+export type AdapterItem = { type: ItemType; severity?: Severity }
 
 /**
  * A destination is what Ajustes switches on or off (config.yml `destinations.<id>`).
@@ -27,12 +31,14 @@ export type ExportAdapter = {
   path: string
   /** Heading written above the block when the file does not exist yet. */
   fileTitle?: string
-  /** Labels for Generar: list title, detail line and preview tab. */
+  /** Labels for Generar: list title, short detail (two or three words) and preview tab. */
   title: string
   detail: string
   tab: string
-  /** Item types this file includes (counts, staleness, item view). */
-  types: readonly ItemType[]
+  /** One plain sentence for the "¿Qué va en cada archivo?" panel in Generar. */
+  help?: string
+  /** Whether this file holds the item, status aside (counts, staleness, item view). */
+  includes(item: AdapterItem): boolean
   /** The full marked block, START_MARKER to END_MARKER, ending with a newline. */
   renderBlock(items: readonly ExportItem[], includeProposed: boolean): string
 }
@@ -83,7 +89,7 @@ export function enabledAdapters(registry: ExportRegistry, destinations: Destinat
   return registry.adapters.filter((adapter) => destinations[adapter.destination] !== false)
 }
 
-/** Enabled adapters that include items of this type. */
-export function adaptersForType(registry: ExportRegistry, destinations: Destinations, type: ItemType): ExportAdapter[] {
-  return enabledAdapters(registry, destinations).filter((adapter) => adapter.types.includes(type))
+/** Enabled adapters whose file holds this item. */
+export function adaptersForItem(registry: ExportRegistry, destinations: Destinations, item: AdapterItem): ExportAdapter[] {
+  return enabledAdapters(registry, destinations).filter((adapter) => adapter.includes(item))
 }
