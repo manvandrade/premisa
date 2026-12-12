@@ -27,6 +27,7 @@ export { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } fr
 export { readExportFiles, writeExports, type ExportFiles, type WriteExportsResult } from './write-exports'
 export { initContext, type InitContextResult } from './init-context'
 export { itemSchema, type Item } from './item'
+export { DEFAULT_SEVERITY, itemSeverity, parseScopeInput, SEVERITIES, severityLabel, type Scope, type Severity } from './severity'
 export { loadContext, type LoadContextResult, type LoadedItem } from './load-context'
 export { nextFreeId, type ItemType, type NextFreeIdCode, type NextFreeIdResult } from './next-id'
 export { listSources, saveSource, MAX_SOURCE_BYTES, type SaveSourceCode, type SaveSourceResult } from './save-source'

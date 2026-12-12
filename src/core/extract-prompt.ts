@@ -34,6 +34,7 @@ Campos:
 - AR: id, type, title, status, source. Al menos uno de layer o kind (kind es capa o patron). Opcional: stance (usar o evitar), related.
 - DT: id, type, title, status, fields (cada campo tiene name y type; rule es opcional). Opcionales: relations (target DT-NNN y cardinality 1-1, 1-N o N-N), related.
 - HR: id, type, title, status, command, when (commit, tarea o merge). Opcional: related.
+- Opcionales en todos los tipos: severity, scope, origin.
 - Todos llevan source. No añadas claves que no estén en esta lista: el esquema las rechaza.
 
 Cómo completar cada tipo:
@@ -63,6 +64,11 @@ HR:
 - command: usa el comando exacto si aparece en cualquier parte de la fuente (por ejemplo en los criterios de aceptación). Si solo aparece el nombre del paso y la fuente usa npm, el comando es \`npm run <paso>\`, y las opciones van tras \`--\` (test --coverage → \`npm run test -- --coverage\`). Si el paso es una descripción sin nombre de script, usa \`npm run <descripción-en-kebab-case>\`, escribe en el cuerpo «Comando derivado, confirmar.» y menciónalo en el informe.
 - Los umbrales (coverage ≥ 90 %, sin warnings) van en title y en el cuerpo.
 
+Severidad, alcance y origen (todos los tipos):
+- severity es must o should, en inglés. must si la fuente lo plantea como obligatorio (debe, siempre, nunca, no se permite, obligatorio); should si es una recomendación (debería, preferible, se recomienda). Si la fuente no lo deja claro, no escribas severity: el ítem se trata como should y la persona lo ve al revisar.
+- scope es global o una lista de globs con las rutas a las que se limita la regla (por ejemplo \`src/pagos/**\`). Escribe global solo si la fuente dice que aplica a todo el proyecto. Si no dice nada, no escribas scope. No inventes rutas.
+- origin es quién definió la regla y por qué, en una frase (por ejemplo: Dirección del box, para evitar clases llenas). Escríbelo solo si la fuente lo dice. No repite source.
+
 Lo que no es ítem: objetivo, alcance, exclusiones, endpoints, entregables (README, seed) y criterios de aceptación que no aportan un comando o una regla nueva. No crees ítems con eso; menciónalo en el informe solo si dudas.
 
 Formato ideal de la fuente. Si la fuente lo sigue, traduce cada línea tal cual. Si es texto libre, aplica los mismos criterios.
@@ -72,18 +78,19 @@ Formato ideal de la fuente. Si la fuente lo sigue, traduce cada línea tal cual.
 - <capa> → <capa> → <capa>
 
 ## Reglas de negocio (BR)
-- <título> | cuando: <condición> | entonces: <consecuencia> [| aplica a: <colección>, <colección>] [| flujo: <acción> | orden: <n>]
+- <título> | cuando: <condición> | entonces: <consecuencia> [| aplica a: <colección>, <colección>] [| flujo: <acción> | orden: <n>] [| severidad: debe|debería] [| alcance: global|<glob>, <glob>] [| origen: <quién y por qué>]
 
 ## Arquitectura (AR)
-- <título> | capa: <una de las capas> | tipo: capa|patron | postura: usar|evitar
+- <título> | capa: <una de las capas> | tipo: capa|patron | postura: usar|evitar [| severidad: debe|debería] [| alcance: …] [| origen: …]
 
 ## Estructuras de datos (DT)
 ### <colección>
 - <campo>: <tipo> [— <regla>]
 - relaciones: -> <colección> (1-1|1-N|N-N)
+[- severidad: debe|debería | alcance: … | origen: …]
 
 ## Reglas de calidad (HR)
-- <título> | comando: <comando exacto> | cuándo: commit|tarea|merge
+- <título> | comando: <comando exacto> | cuándo: commit|tarea|merge [| severidad: debe|debería] [| alcance: …] [| origen: …]
 
 ## No crear ítems
 - Contexto, alcance, exclusiones y entregables.
@@ -94,6 +101,7 @@ Correspondencia de la fuente con las claves:
 - AR: capa → layer, tipo → kind, postura → stance.
 - DT: el título \`### <colección>\` → title. Cada línea \`campo: tipo — regla\` → un elemento de fields con name, type y rule. \`-> <colección> (cardinalidad)\` → un elemento de relations.
 - HR: comando → command, cuándo → when.
+- Todos: severidad → severity (debe → must, debería → should), alcance → scope (global o lista de globs), origen → origin. En DT van en la línea \`- severidad: …\` bajo el título.
 
 Ejemplo de fuente bien escrita:
 
@@ -102,25 +110,26 @@ Ejemplo de fuente bien escrita:
 - controllers → services → repositories
 
 ## Reglas de negocio (BR)
-- Socio activo | cuando: el socio está inactivo | entonces: se rechaza la reserva | aplica a: reservas, socios | flujo: reserva | orden: 1
-- Reservas por día | cuando: el socio ya tiene 2 reservas ese día | entonces: se rechaza la reserva | aplica a: reservas | flujo: reserva | orden: 2
-- Email único | cuando: se crea un socio con un email existente | entonces: se rechaza el alta | aplica a: socios
+- Socio activo | cuando: el socio está inactivo | entonces: se rechaza la reserva | aplica a: reservas, socios | flujo: reserva | orden: 1 | severidad: debe
+- Reservas por día | cuando: el socio ya tiene 2 reservas ese día | entonces: se rechaza la reserva | aplica a: reservas | flujo: reserva | orden: 2 | severidad: debe | origen: Dirección del box, para evitar clases llenas
+- Email único | cuando: se crea un socio con un email existente | entonces: se rechaza el alta | aplica a: socios | severidad: debe
 
 ## Arquitectura (AR)
-- Módulos NestJS por dominio | capa: services | tipo: patron | postura: usar
+- Módulos NestJS por dominio | capa: services | tipo: patron | postura: usar | severidad: debería
 
 ## Estructuras de datos (DT)
 ### socios
 - _id: ObjectId
 - email: string — requerido, único, índice único
 - relaciones: -> reservas (1-N)
+- severidad: debe
 ### reservas
 - _id: ObjectId
 - socio_id: ObjectId — referencia a socios, requerido
 - fecha: Date — requerido
 
 ## Reglas de calidad (HR)
-- Lint en pre-commit | comando: npm run lint | cuándo: commit
+- Lint en pre-commit | comando: npm run lint | cuándo: commit | severidad: debe
 - Typecheck en CI | comando: npm run typecheck | cuándo: merge
 
 ## No crear ítems
@@ -139,6 +148,8 @@ Errores frecuentes que debes evitar:
 - status siempre es propuesto, nunca confirmado.
 - when de una BR es texto libre; when de una HR solo admite commit, tarea o merge.
 - kind solo admite capa o patron (sin tilde); stance solo admite usar o evitar.
+- severity solo admite must o should, en inglés: nunca debe, debería ni DEBE.
+- scope es global o una lista; un glob suelto también va dentro de una lista.
 - Una AR con kind capa sin layer no aparece en la vista de capas.
 - Cada campo de una DT necesita name y type. Sin el tipo no hay DT: menciónalo al final.
 - relations.target es el id de la DT destino (por ejemplo DT-002), no el nombre de la colección.
@@ -161,6 +172,7 @@ Antes de terminar, recorre la fuente de arriba abajo y comprueba:
 - Cada clave foránea tiene su relación.
 - Cada paso de cada hook o pipeline tiene su HR.
 - Cada layer usada existe en \`.context/config.yml\`.
+- Cada regla que la fuente plantea con debe, siempre, nunca o debería tiene severity.
 
 Al terminar, corre \`premisa check\` y corrige tus propios errores.
 
@@ -196,6 +208,9 @@ id: BR-901
 type: BR
 title: Ejemplo de regla
 status: propuesto
+severity: must
+scope: global
+origin: Dirección del box, para evitar clases llenas
 when: el socio está inactivo
 then: se rechaza la reserva
 applies_to:
@@ -215,6 +230,7 @@ id: AR-901
 type: AR
 title: Ejemplo de arquitectura
 status: propuesto
+severity: should
 layer: API
 kind: capa
 stance: usar
@@ -230,6 +246,7 @@ id: DT-901
 type: DT
 title: Ejemplo de datos
 status: propuesto
+severity: must
 fields:
   - name: id
     type: string
@@ -251,6 +268,7 @@ id: HR-901
 type: HR
 title: Ejemplo de calidad
 status: propuesto
+severity: must
 command: npm test
 when: commit
 source: ${source}

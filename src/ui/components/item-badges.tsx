@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import type { ItemType } from '@/lib/types'
+import { itemSeverity, severityLabel } from '../../core/severity'
+import type { ItemType, Severity } from '@/lib/types'
 
 export function IdPill({ id, className }: { id: string; className?: string }) {
   return <Badge variant="id" className={className}>{id}</Badge>
@@ -8,6 +9,12 @@ export function IdPill({ id, className }: { id: string; className?: string }) {
 
 export function TypeBadge({ type }: { type: ItemType }) {
   return <Badge variant="type">{type}</Badge>
+}
+
+/** DEBE / DEBERÍA. An item without severity reads as DEBERÍA. */
+export function SeverityTag({ severity }: { severity?: Severity }) {
+  const value = itemSeverity({ severity })
+  return <Badge variant={value}>{severityLabel[value]}</Badge>
 }
 
 export function StatusTag({ tone }: { tone: 'propuesto' | 'error' | 'confirmado' }) {
