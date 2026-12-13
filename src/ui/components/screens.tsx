@@ -1,5 +1,22 @@
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { IdPill, SeverityTag, StatusTag } from '@/components/item-badges'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, GitCommitHorizontal, GitMerge, ListChecks, Search, SquareCheck, X, type LucideIcon } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
@@ -24,7 +41,7 @@ import {
 } from '@/lib/attention'
 import { sameLineGroups } from '../../core/review-checks'
 import { nextPendingId, reviewKeyAction } from '@/lib/review-keys'
-import { AmberNotice, checkboxClass, Segmented, SelectionStrip } from '@/components/controls'
+import { AmberNotice, Segmented, SelectionStrip } from '@/components/controls'
 import { RowMenu } from '@/components/row-menu'
 import { cardinalityLabel, missingContext } from '@/lib/format'
 import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
@@ -206,17 +223,23 @@ export function ReviewScreen({
         </div>
         {proposedRows.length > 0 ? (
           <div className="flex gap-2">
-            <Button
-              variant="outline" size="touch"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm(`¿Descartar los ${proposedRows.length} ítems propuestos? Podrás deshacerlo durante unos segundos.`)) {
-                  void bulk(proposedRows.map((row) => row.id), 'discard')
-                }
-              }}
-            >
-              Descartar todo
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="touch" disabled={busy}>
+                  Descartar todo
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Descartar los {proposedRows.length} ítems propuestos?</AlertDialogTitle>
+                  <AlertDialogDescription>Podrás deshacerlo durante unos segundos.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void bulk(proposedRows.map((row) => row.id), 'discard')}>Descartar todo</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <Button size="touch" disabled={busy} onClick={() => void bulk(proposedRows.map((row) => row.id), 'confirm')}>
               <Check size={16} />
               {pendingId === '*' ? 'Guardando…' : `Confirmar ${proposedRows.length}`}
@@ -232,37 +255,32 @@ export function ReviewScreen({
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Segmented label="Filtrar por tipo" value={tab} options={tabs} onChange={setTab} />
-        <label className="flex h-11 w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm focus-within:border-gray-900 sm:w-80">
-          <Search size={16} className="text-gray-400" aria-hidden />
-          <span className="sr-only">Filtrar por texto o ID</span>
-          <input
+        <div className="relative w-full sm:w-80">
+          <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400" aria-hidden />
+          <Input
             type="search"
+            aria-label="Filtrar por texto o ID"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Filtrar por texto o ID"
-            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-gray-400"
+            className="h-11 bg-white pl-9"
           />
-        </label>
+        </div>
       </div>
 
       <div className="mt-4 grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         <Card asChild className="flex min-h-0 flex-col overflow-hidden max-lg:max-h-[70vh]"><section aria-label="Ítems por revisar">
           <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-gray-100 bg-gray-50 px-4 py-2">
-            <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm font-medium">
-              <input
-                type="checkbox"
-                className={checkboxClass}
-                checked={allChecked}
-                ref={(element) => {
-                  if (element) element.indeterminate = !allChecked && checkedRows.length > 0
-                }}
+            <Label className="flex-1 cursor-pointer gap-3">
+              <Checkbox
+                checked={allChecked ? true : checkedRows.length > 0 ? 'indeterminate' : false}
                 disabled={visibleSelectable.length === 0}
-                onChange={() => setChecked(allChecked ? new Set() : new Set(visibleSelectable.map((row) => row.id)))}
+                onCheckedChange={() => setChecked(allChecked ? new Set() : new Set(visibleSelectable.map((row) => row.id)))}
               />
               <span aria-live="polite">
                 {checkedRows.length > 0 ? `${checkedRows.length} ${checkedRows.length === 1 ? 'seleccionado' : 'seleccionados'}` : 'Seleccionar todo'}
               </span>
-            </label>
+            </Label>
             {checkedRows.length > 0 ? (
               <div className="flex gap-2">
                 <Button variant="outline" size="touch" disabled={busy} onClick={() => void bulk(checkedRows.map((row) => row.id), 'discard')}>
@@ -291,20 +309,15 @@ export function ReviewScreen({
               return (
                 <div key={key} role="group" aria-label={groupLabel}>
                   <div className="sticky top-0 z-10 flex min-h-11 items-center justify-between gap-2 border-b border-gray-100 bg-white px-4 text-sm">
-                    <button type="button" className="flex h-11 cursor-pointer items-center gap-2 font-medium" onClick={() => toggleGroup(key)} aria-expanded={!isCollapsed}>
+                    <Button variant="ghost" className="-ml-2 h-11 px-2 hover:bg-transparent" onClick={() => toggleGroup(key)} aria-expanded={!isCollapsed}>
                       <ChevronDown size={16} className={`text-gray-500 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} aria-hidden />
                       {groupLabel}
                       <span className="font-normal text-gray-400">{group.rows.length}</span>
-                    </button>
+                    </Button>
                     {groupProposed.length > 0 ? (
-                      <button
-                        type="button"
-                        className="h-11 cursor-pointer px-1 font-medium underline underline-offset-2 disabled:opacity-50"
-                        disabled={busy}
-                        onClick={() => void bulk(groupProposed, 'confirm')}
-                      >
+                      <Button variant="link" className="h-11 px-1 text-gray-900 underline" disabled={busy} onClick={() => void bulk(groupProposed, 'confirm')}>
                         Confirmar {groupProposed.length}
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                   {isCollapsed ? null : (
@@ -317,18 +330,17 @@ export function ReviewScreen({
                             selected?.id === row.id ? 'bg-gray-100' : 'hover:bg-gray-50'
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            className={checkboxClass}
+                          <Checkbox
                             aria-label={`Seleccionar ${row.id}`}
                             checked={checked.has(row.id)}
                             disabled={!row.item}
-                            onChange={() => toggle(row.id)}
+                            onCheckedChange={() => toggle(row.id)}
                           />
-                          <button
-                            type="button"
+                          <Button
+                            variant="surface"
+                            size="auto"
                             aria-current={selected?.id === row.id ? 'true' : undefined}
-                            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+                            className="min-h-11 min-w-0 flex-1 shrink gap-2.5 rounded-none"
                             onClick={() => {
                               onSelect(row.id)
                               // List and detail are stacked below lg: bring the detail into view.
@@ -344,7 +356,7 @@ export function ReviewScreen({
                             ) : (
                               <span className="shrink-0 font-mono text-xs text-gray-400 tabular-nums">:{row.line}</span>
                             )}
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
@@ -506,9 +518,11 @@ function ReviewDetail({
       </header>
 
       {row.tone === 'error' ? (
-        <p className="mt-4 rounded-lg border border-alert-error-border bg-alert-error px-3 py-2 text-sm text-alert-error-text">
-          {row.message} · línea {row.line}
-        </p>
+        <Alert variant="error" className="mt-4 px-3 py-2">
+          <AlertDescription>
+            {row.message} · línea {row.line}
+          </AlertDescription>
+        </Alert>
       ) : item ? (
         <>
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-gray-100 px-3 py-2.5 text-sm text-gray-700">
@@ -581,9 +595,9 @@ function ReviewDetail({
             <Detail label="Comando" value={item.command} />
             <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
               <span className="w-24 shrink-0 text-gray-400">Archivo</span>
-              <button type="button" className="cursor-pointer font-mono text-[13px] text-gray-700 underline-offset-2 hover:underline" onClick={() => onOpenItem(item.id)}>
+              <Button variant="link" size="auto" className="font-mono text-[13px] font-normal text-gray-700" onClick={() => onOpenItem(item.id)}>
                 .context/items/{item.id}.md
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -704,39 +718,39 @@ function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActi
           />
         </header>
         <SendBackStrip selection={selection} items={items} noun={['regla seleccionada', 'reglas seleccionadas']} actions={actions} />
-        <table className="stack-table w-full text-left text-sm">
-          <thead className="text-xs text-gray-400">
-            <tr>
-              <th className="w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={rows.map((item) => item.id)} label="Seleccionar todas las reglas" /></th>
-              <th className="pb-2 font-medium">ID</th>
-              <th className="pb-2 font-medium">Si</th>
-              <th className="pb-2 font-medium">Entonces</th>
-              <th className="pb-2 font-medium">Flujo</th>
-              <th className="pb-2 font-medium">Estado</th>
-              <th className="w-12 pb-2"><span className="sr-only">Acciones</span></th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="stack-table w-full text-left text-sm">
+          <TableHeader className="text-xs text-gray-400">
+            <TableRow className="border-gray-100 hover:bg-transparent">
+              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={rows.map((item) => item.id)} label="Seleccionar todas las reglas" /></TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">ID</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Si</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Entonces</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Flujo</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Estado</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">Acciones</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="border-t border-gray-100 py-3 text-gray-500">
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={7} className="p-0 whitespace-normal py-3 text-gray-500">
                   Ninguna regla coincide con este filtro.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : null}
             {rows.map((item) => (
-              <tr key={item.id} className={`cursor-pointer border-t border-gray-100 ${selection.has(item.id) ? 'bg-gray-100' : ''}`} onClick={() => onOpenItem(item.id)}>
-                <td data-cell="select" className="py-1"><RowCheckbox selection={selection} id={item.id} /></td>
-                <td className="py-3 pr-3"><IdPill id={item.id} /></td>
-                <td data-label="Si" className="py-3 pr-3">{item.when}</td>
-                <td data-label="Entonces" className="py-3 pr-3">{item.then}</td>
-                <td data-label="Flujo" className="py-3 pr-3 text-xs whitespace-nowrap text-gray-500">{item.flow ? `${item.flow} · paso ${item.order ?? '?'}` : 'Sin flujo'}</td>
-                <td data-label="Estado" className="py-3"><ItemStatus item={item} /></td>
-                <td data-cell="menu" className="py-1 text-right"><ItemRowMenu item={item} actions={actions} /></td>
-              </tr>
+              <TableRow key={item.id} className="cursor-pointer border-gray-100" data-state={selection.has(item.id) ? 'selected' : undefined} onClick={() => onOpenItem(item.id)}>
+                <TableCell data-cell="select" className="p-0 whitespace-normal py-1"><RowCheckbox selection={selection} id={item.id} /></TableCell>
+                <TableCell className="p-0 whitespace-normal py-3 pr-3"><IdPill id={item.id} /></TableCell>
+                <TableCell data-label="Si" className="p-0 whitespace-normal py-3 pr-3">{item.when}</TableCell>
+                <TableCell data-label="Entonces" className="p-0 whitespace-normal py-3 pr-3">{item.then}</TableCell>
+                <TableCell data-label="Flujo" className="p-0 whitespace-normal py-3 pr-3 text-xs whitespace-nowrap text-gray-500">{item.flow ? `${item.flow} · paso ${item.order ?? '?'}` : 'Sin flujo'}</TableCell>
+                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
+                <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right"><ItemRowMenu item={item} actions={actions} /></TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </section></Card>
       <Card asChild className="p-4"><section>
         <DecisionDiagram items={items} onOpenItem={onOpenItem} />
@@ -771,36 +785,36 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
         {patterns.length > 0 ? (
         <>
         <SendBackStrip selection={selection} items={patterns} noun={['patrón seleccionado', 'patrones seleccionados']} actions={actions} />
-        <table className="stack-table w-full text-left text-sm">
-          <thead className="text-xs text-gray-400">
-            <tr>
-              <th className="w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={patterns.map((item) => item.id)} label="Seleccionar todos los patrones" /></th>
-              <th className="w-24 pr-4 pb-2 font-medium">ID</th>
-              <th className="w-28 pr-4 pb-2 font-medium">Postura</th>
-              <th className="w-[34%] pr-6 pb-2 font-medium">Patrón</th>
-              <th className="pr-6 pb-2 font-medium">Por qué</th>
-              <th className="w-28 pr-2 pb-2 font-medium">Estado</th>
-              <th className="w-12 pb-2"><span className="sr-only">Acciones</span></th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="stack-table w-full text-left text-sm">
+          <TableHeader className="text-xs text-gray-400">
+            <TableRow className="border-gray-100 hover:bg-transparent">
+              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={patterns.map((item) => item.id)} label="Seleccionar todos los patrones" /></TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-24 pr-4 pb-2 font-medium">ID</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-28 pr-4 pb-2 font-medium">Postura</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-[34%] pr-6 pb-2 font-medium">Patrón</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pr-6 pb-2 font-medium">Por qué</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-28 pr-2 pb-2 font-medium">Estado</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">Acciones</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {patterns.map((item) => (
-              <tr key={item.id} className={`cursor-pointer border-t border-gray-100 ${selection.has(item.id) ? 'bg-gray-100' : ''}`} onClick={() => onOpenItem(item.id)}>
-                <td data-cell="select" className="py-1 align-middle"><RowCheckbox selection={selection} id={item.id} /></td>
-                <td className="py-3.5 pr-4 align-middle whitespace-nowrap"><IdPill id={item.id} /></td>
-                <td data-label="Postura" className="py-3.5 pr-4 align-middle whitespace-nowrap">
+              <TableRow key={item.id} className="cursor-pointer border-gray-100" data-state={selection.has(item.id) ? 'selected' : undefined} onClick={() => onOpenItem(item.id)}>
+                <TableCell data-cell="select" className="p-0 whitespace-normal py-1 align-middle"><RowCheckbox selection={selection} id={item.id} /></TableCell>
+                <TableCell className="p-0 whitespace-normal py-3.5 pr-4 align-middle whitespace-nowrap"><IdPill id={item.id} /></TableCell>
+                <TableCell data-label="Postura" className="p-0 whitespace-normal py-3.5 pr-4 align-middle whitespace-nowrap">
                   <StanceTag stance={item.stance === 'evitar' ? 'evitar' : 'usar'} />
-                </td>
-                <td data-label="Patrón" className="py-3.5 pr-6 align-middle leading-5 font-medium text-gray-900">{item.title}</td>
-                <td data-label="Por qué" className="py-3.5 pr-6 align-middle leading-5 text-gray-500">
+                </TableCell>
+                <TableCell data-label="Patrón" className="p-0 whitespace-normal py-3.5 pr-6 align-middle leading-5 font-medium text-gray-900">{item.title}</TableCell>
+                <TableCell data-label="Por qué" className="p-0 whitespace-normal py-3.5 pr-6 align-middle leading-5 text-gray-500">
                   {item.body ? <span className="line-clamp-2" title={plainBody(item.body)}><InlineMarkdown text={item.body} /></span> : '—'}
-                </td>
-                <td data-label="Estado" className="py-3.5 pr-2 align-middle whitespace-nowrap"><ItemStatus item={item} /></td>
-                <td data-cell="menu" className="py-1 text-right align-middle"><ItemRowMenu item={item} actions={actions} /></td>
-              </tr>
+                </TableCell>
+                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3.5 pr-2 align-middle whitespace-nowrap"><ItemStatus item={item} /></TableCell>
+                <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right align-middle"><ItemRowMenu item={item} actions={actions} /></TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         </>
         ) : null}
       </section></Card>
@@ -872,9 +886,9 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
               <ItemStatus item={selected} />
             </p>
             <span className="flex flex-wrap items-center gap-3">
-              <button type="button" className="h-11 cursor-pointer px-1 text-sm font-medium underline underline-offset-2" onClick={() => onOpenItem(selected.id)}>
+              <Button variant="link" className="h-11 px-1 text-gray-900 underline" onClick={() => onOpenItem(selected.id)}>
                 Abrir ficha
-              </button>
+              </Button>
               {selected.status === 'confirmado' ? (
                 <Button variant="outline" size="touch" disabled={actions.busy} onClick={() => void actions.onSendBack([selected.id])}>
                   <SquareCheck size={16} />
@@ -942,15 +956,16 @@ function PipelineColumn({ moment, items, onOpenItem }: { moment: string; items: 
             />
           ) : null}
           {items.length > PIPELINE_PREVIEW ? (
-            <button
-              type="button"
-              className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-gray-100 px-3 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 @3xl:hidden"
+            <Button
+              variant="ghost"
+              size="auto"
+              className="w-full gap-1 rounded-none border-t border-gray-100 px-3 py-2.5 text-[13px] text-gray-700 hover:bg-gray-50 active:scale-100 @3xl:hidden"
               aria-expanded={expanded}
               onClick={() => setExpanded((value) => !value)}
             >
               {expanded ? 'Mostrar menos' : `Ver ${hidden === 1 ? 'otra regla' : `las ${items.length} reglas`}`}
               <ChevronDown size={14} className={expanded ? 'rotate-180' : ''} aria-hidden="true" />
-            </button>
+            </Button>
           ) : null}
         </>
       }
@@ -986,10 +1001,10 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
   return (
     <>
       {rejected.map((item) => (
-        <p key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-alert-error-border bg-alert-error px-4 py-3 text-sm text-alert-error-text">
+        <Alert key={item.id} variant="error" className="flex flex-wrap items-center justify-between gap-3 rounded-xl">
           <span>{item.id} {item.title} no se puede leer: en la línea {item.line}, when: {item.message}</span>
           <Button variant="outline" onClick={() => onOpenItem(item.id)}>Abrir archivo</Button>
-        </p>
+        </Alert>
       ))}
       <Card asChild className="p-4"><section>
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1024,50 +1039,50 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
       <Card asChild className="p-4"><section>
         <h2 className="mb-3 font-semibold">Comandos</h2>
         <SendBackStrip selection={selection} items={items} noun={['regla seleccionada', 'reglas seleccionadas']} actions={actions} />
-        <table className="stack-table w-full text-left text-sm">
-          <thead className="text-xs text-gray-400">
-            <tr>
-              <th className="w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={items.map((item) => item.id)} label="Seleccionar todos los comandos" /></th>
-              <th className="pb-2 font-medium">ID</th>
-              <th className="pb-2 font-medium">Regla</th>
-              <th className="pb-2 font-medium">Comando</th>
-              <th className="pb-2 font-medium">Momento</th>
-              <th className="pb-2 font-medium">Estado</th>
-              <th className="w-12 pb-2"><span className="sr-only">Acciones</span></th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="stack-table w-full text-left text-sm">
+          <TableHeader className="text-xs text-gray-400">
+            <TableRow className="border-gray-100 hover:bg-transparent">
+              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={items.map((item) => item.id)} label="Seleccionar todos los comandos" /></TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">ID</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Regla</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Comando</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Momento</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Estado</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">Acciones</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {items.length === 0 && rejected.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="border-t border-gray-100 py-3 text-gray-500">
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={7} className="p-0 whitespace-normal py-3 text-gray-500">
                   Todavía no hay reglas de calidad.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : null}
             {items.map((item) => (
-              <tr key={item.id} className={`cursor-pointer border-t border-gray-100 ${selection.has(item.id) ? 'bg-gray-100' : ''}`} onClick={() => onOpenItem(item.id)}>
-                <td data-cell="select" className="py-1"><RowCheckbox selection={selection} id={item.id} /></td>
-                <td className="py-3"><IdPill id={item.id} /></td>
-                <td data-label="Regla" className="py-3">{item.title}</td>
-                <td data-label="Comando" className="py-3 font-mono text-xs">{item.command}</td>
-                <td data-label="Momento" className="py-3">{item.when ? momentTitle[item.when] : '—'}</td>
-                <td data-label="Estado" className="py-3"><ItemStatus item={item} /></td>
-                <td data-cell="menu" className="py-1 text-right"><ItemRowMenu item={item} actions={actions} /></td>
-              </tr>
+              <TableRow key={item.id} className="cursor-pointer border-gray-100" data-state={selection.has(item.id) ? 'selected' : undefined} onClick={() => onOpenItem(item.id)}>
+                <TableCell data-cell="select" className="p-0 whitespace-normal py-1"><RowCheckbox selection={selection} id={item.id} /></TableCell>
+                <TableCell className="p-0 whitespace-normal py-3"><IdPill id={item.id} /></TableCell>
+                <TableCell data-label="Regla" className="p-0 whitespace-normal py-3">{item.title}</TableCell>
+                <TableCell data-label="Comando" className="p-0 whitespace-normal py-3 font-mono text-xs">{item.command}</TableCell>
+                <TableCell data-label="Momento" className="p-0 whitespace-normal py-3">{item.when ? momentTitle[item.when] : '—'}</TableCell>
+                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
+                <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right"><ItemRowMenu item={item} actions={actions} /></TableCell>
+              </TableRow>
             ))}
             {rejected.map((item) => (
-              <tr key={item.id} className="border-t border-gray-100">
-                <td data-cell="select" className="py-1" />
-                <td className="py-3"><IdPill id={item.id} /></td>
-                <td data-label="Regla" className="py-3">{item.title}</td>
-                <td data-label="Comando" className="py-3 font-mono text-xs">{item.command ?? '—'}</td>
-                <td data-label="Momento" className="py-3">—</td>
-                <td data-label="Estado" className="py-3"><StatusTag tone="error" /></td>
-                <td className="py-1" />
-              </tr>
+              <TableRow key={item.id} className="border-gray-100 hover:bg-transparent">
+                <TableCell data-cell="select" className="p-0 whitespace-normal py-1" />
+                <TableCell className="p-0 whitespace-normal py-3"><IdPill id={item.id} /></TableCell>
+                <TableCell data-label="Regla" className="p-0 whitespace-normal py-3">{item.title}</TableCell>
+                <TableCell data-label="Comando" className="p-0 whitespace-normal py-3 font-mono text-xs">{item.command ?? '—'}</TableCell>
+                <TableCell data-label="Momento" className="p-0 whitespace-normal py-3">—</TableCell>
+                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3"><StatusTag tone="error" /></TableCell>
+                <TableCell className="p-0 whitespace-normal py-1" />
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </section></Card>
     </>
   )
@@ -1260,21 +1275,20 @@ export function ItemScreen({
   if (!item && rejected) {
     return (
       <div>
-        <button type="button" className="group inline-flex cursor-pointer items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900" onClick={onBack}><ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />Volver</button>
+        <BackButton onClick={onBack}>Volver</BackButton>
         <h1 className="mt-5 text-2xl font-semibold break-words sm:text-[28px]">{rejected.title}</h1>
-        <p className="mt-3 rounded-lg border border-alert-error-border bg-alert-error px-3 py-2 text-sm text-alert-error-text">
-          {rejected.id} no se puede leer: en la línea {rejected.line}, {rejected.field}: {rejected.message}
-        </p>
+        <Alert variant="error" className="mt-3 px-3 py-2">
+          <AlertDescription>
+            {rejected.id} no se puede leer: en la línea {rejected.line}, {rejected.field}: {rejected.message}
+          </AlertDescription>
+        </Alert>
       </div>
     )
   }
   if (!item) return <p className="text-sm text-gray-500">Ese ítem no está en el contexto.</p>
   return (
     <div>
-      <button type="button" className="group inline-flex cursor-pointer items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900" onClick={onBack}>
-        <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
-        {typeTitle[item.type]}
-      </button>
+      <BackButton onClick={onBack}>{typeTitle[item.type]}</BackButton>
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm text-gray-500">
@@ -1312,7 +1326,7 @@ export function ItemScreen({
       </div>
 
       {sendingBack && item.status === 'confirmado' ? (
-        <section id="send-back-panel" aria-labelledby="send-back-title" className="mt-5 rounded-xl border border-gray-900 bg-white p-6">
+        <Card asChild className="mt-5 border-gray-900 p-6"><section id="send-back-panel" aria-labelledby="send-back-title">
           <h2 id="send-back-title" className="font-semibold text-gray-900">
             Volver {item.id} a revisión
           </h2>
@@ -1325,17 +1339,17 @@ export function ItemScreen({
               </AmberNotice>
             </div>
           ) : null}
-          <label className="mt-4 block text-sm text-gray-900" htmlFor="review-note">
+          <Label className="mt-4 font-normal text-gray-900" htmlFor="review-note">
             Motivo (opcional)
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id="review-note"
             ref={noteRef}
             value={note}
             maxLength={2000}
             rows={3}
             placeholder="Ej.: la regla cambió con el nuevo plan de membresías"
-            className="mt-2 block w-full resize-y rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none placeholder:text-gray-400 focus:border-gray-900"
+            className="mt-2 min-h-0 resize-y bg-white"
             onChange={(event) => setNote(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Escape') setSendingBack(false)
@@ -1361,7 +1375,7 @@ export function ItemScreen({
               Volver a revisión
             </Button>
           </div>
-        </section>
+        </section></Card>
       ) : null}
       <div className="mt-5 grid items-start gap-4 lg:grid-cols-[1fr_280px]">
         <div className="space-y-4">
@@ -1457,24 +1471,24 @@ function FieldTable({ item }: { item: BoardItem }) {
   return (
     <div className="mt-4">
       <h3 className="mb-2 text-sm font-semibold">Campos</h3>
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-gray-400">
-          <tr>
-            <th className="pb-2 font-medium">Nombre</th>
-            <th className="pb-2 font-medium">Tipo</th>
-            <th className="pb-2 font-medium">Regla</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table className="w-full text-left text-sm">
+        <TableHeader className="text-xs text-gray-400">
+          <TableRow className="border-gray-100 hover:bg-transparent">
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Nombre</TableHead>
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Tipo</TableHead>
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Regla</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {(item.fields ?? []).map((field) => (
-            <tr key={field.name} className="border-t border-gray-100">
-              <td className="py-2 font-mono text-xs">{field.name}</td>
-              <td className="py-2">{field.type}</td>
-              <td className="py-2 text-gray-500">{field.rule ?? '—'}</td>
-            </tr>
+            <TableRow key={field.name} className="border-gray-100 hover:bg-transparent">
+              <TableCell className="p-0 whitespace-normal py-2 font-mono text-xs">{field.name}</TableCell>
+              <TableCell className="p-0 whitespace-normal py-2">{field.type}</TableCell>
+              <TableCell className="p-0 whitespace-normal py-2 text-gray-500">{field.rule ?? '—'}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
@@ -1491,10 +1505,12 @@ function SourceBlock({ item }: { item: BoardItem }) {
           <span className="font-semibold text-gray-900">Fuente</span>
           <span className="ml-2 text-gray-500">.context/{preview.file}:{preview.focus}</span>
         </p>
-        <a className="inline-flex cursor-pointer items-center gap-1 font-medium text-gray-900" href={`#origen-${item.id}`}>
-          <ExternalLink size={14} />
-          <span className="underline underline-offset-2">Abrir origen</span>
-        </a>
+        <Button asChild variant="link" size="auto" className="gap-1 text-gray-900">
+          <a href={`#origen-${item.id}`}>
+            <ExternalLink size={14} />
+            <span className="underline underline-offset-2">Abrir origen</span>
+          </a>
+        </Button>
       </div>
       <pre id={`origen-${item.id}`} className="mt-3 overflow-x-auto rounded-lg bg-gray-100 py-2 font-mono text-[13px] leading-6 text-gray-900">
         {preview.lines.map((line) => (
@@ -1619,37 +1635,42 @@ function useRowSelection(items: BoardItem[]): RowSelection {
   }
 }
 
+/** «← Volver» link at the top of a detail page. */
+function BackButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <Button variant="link" size="auto" className="group gap-1.5 font-normal text-gray-500 hover:text-gray-900 hover:no-underline" onClick={onClick}>
+      <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+      {children}
+    </Button>
+  )
+}
+
 function HeaderCheckbox({ selection, ids, label }: { selection: RowSelection; ids: string[]; label: string }) {
   const all = ids.length > 0 && ids.every((id) => selection.has(id))
   const some = ids.some((id) => selection.has(id))
   return (
-    <label className="flex h-11 min-w-11 cursor-pointer items-center">
+    <Label className="h-11 min-w-11 cursor-pointer gap-0 font-normal">
       <span className="flex size-11 shrink-0 items-center justify-center">
-      <input
-        type="checkbox"
-        className={checkboxClass}
-        aria-label={label}
-        checked={all}
-        disabled={ids.length === 0}
-        ref={(element) => {
-          if (element) element.indeterminate = some && !all
-        }}
-        onChange={() => (all ? selection.clear() : selection.set(ids))}
-      />
+        <Checkbox
+          aria-label={label}
+          checked={all ? true : some ? 'indeterminate' : false}
+          disabled={ids.length === 0}
+          onCheckedChange={() => (all ? selection.clear() : selection.set(ids))}
+        />
       </span>
       {/* Only visible when the table is shown as cards and this checkbox stands alone. */}
       <span className="stack-only text-sm font-normal text-gray-900" aria-hidden="true">
         {all ? 'Quitar selección' : 'Seleccionar todas'}
       </span>
-    </label>
+    </Label>
   )
 }
 
 function RowCheckbox({ selection, id }: { selection: RowSelection; id: string }) {
   return (
-    <label className="flex size-11 cursor-pointer items-center justify-center" onClick={(event) => event.stopPropagation()}>
-      <input type="checkbox" className={checkboxClass} aria-label={`Seleccionar ${id}`} checked={selection.has(id)} onChange={() => selection.toggle(id)} />
-    </label>
+    <Label className="size-11 cursor-pointer justify-center" onClick={(event) => event.stopPropagation()}>
+      <Checkbox aria-label={`Seleccionar ${id}`} checked={selection.has(id)} onCheckedChange={() => selection.toggle(id)} />
+    </Label>
   )
 }
 

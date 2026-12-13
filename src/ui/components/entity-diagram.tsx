@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { BaseEdge, Handle, MarkerType, Position, ReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import { useMemo } from 'react'
 import { ENTITY_WIDTH, layoutEntities, type Point } from '@/lib/entity-layout'
@@ -92,10 +93,11 @@ function EntityNode({ data }: NodeProps) {
       ? 'border-status-proposed-border hover:border-slate-500'
       : 'border-gray-200 hover:border-gray-300'
   return (
-    <button
-      type="button"
+    <Button
+      variant="surface"
+      size="auto"
       style={{ width: ENTITY_WIDTH, height }}
-      className={`pointer-events-auto! flex cursor-pointer flex-col overflow-hidden rounded-xl border p-3 text-left transition-[border-color,box-shadow] duration-150 ${fill} ${outline}`}
+      className={`pointer-events-auto! flex flex-col items-stretch justify-start gap-0 overflow-hidden rounded-xl border p-3 transition-[border-color,box-shadow] duration-150 ${fill} ${outline}`}
       onClick={() => onSelect(item.id)}
     >
       <Handle type="target" position={Position.Left} className={hiddenHandle} />
@@ -113,7 +115,7 @@ function EntityNode({ data }: NodeProps) {
         ))}
       </ul>
       <Handle type="source" position={Position.Right} className={hiddenHandle} />
-    </button>
+    </Button>
   )
 }
 

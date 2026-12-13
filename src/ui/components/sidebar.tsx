@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { ChevronsUpDown, FileText, LayoutGrid, Plus, Settings, SquareCheck, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import {
@@ -80,7 +81,7 @@ export function Sidebar({
           const row = progress[type]
           const active = screen === type || activeType === type
           return (
-            <button key={type} type="button" className={menuItemClass(active)} onClick={() => onOpenType(type)}>
+            <Button key={type} variant="surface" size="auto" className={menuItemClass(active)} onClick={() => onOpenType(type)}>
               <span className="grid w-7 shrink-0 place-items-center">
                 <span
                   className={`grid h-4.5 min-w-7 place-items-center rounded-[5px] px-1 text-[10px] font-semibold tracking-[0.04em] text-gray-700 group-hover:bg-white ${
@@ -94,7 +95,7 @@ export function Sidebar({
               <span className="shrink-0 text-[10px] font-normal text-gray-400 tabular-nums">
                 {row.confirmed}/{row.total}
               </span>
-            </button>
+            </Button>
           )
         })}
 
@@ -139,9 +140,10 @@ function ProjectMenu({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-white px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+        <Button
+          variant="outline"
+          size="auto"
+          className={`w-full justify-start gap-2.5 bg-white px-2 py-1.5 text-left font-normal hover:bg-white active:scale-100 ${
             open ? 'border-gray-300' : 'border-gray-200 hover:border-gray-300'
           }`}
         >
@@ -151,7 +153,7 @@ function ProjectMenu({
             <span className="block text-[11px] text-gray-400">premisa</span>
           </span>
           <ChevronsUpDown size={14} strokeWidth={2} className="shrink-0 text-gray-400" />
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-xl p-1.5">
         <DropdownMenuLabel className="flex items-center gap-2.5 px-2 py-2 font-normal">
@@ -238,12 +240,12 @@ function NavButton({
   children: ReactNode
 }) {
   return (
-    <button type="button" className={menuItemClass(active)} onClick={onClick}>
+    <Button variant="surface" size="auto" className={menuItemClass(active)} onClick={onClick}>
       <span className="grid w-7 shrink-0 place-items-center">
         <Icon size={16} strokeWidth={2} className="text-gray-900" />
       </span>
       <span className="min-w-0 flex-1">{children}</span>
       {trailing}
-    </button>
+    </Button>
   )
 }

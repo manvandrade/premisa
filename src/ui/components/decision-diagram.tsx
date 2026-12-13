@@ -115,9 +115,10 @@ function DecisionList({ items, flow, onOpen }: { items: BoardItem[]; flow: strin
         <li key={item.id}>
           {connector(index === 0 ? undefined : 'No')}
           <div className={`rounded-xl border ${decisionTone(item.status === 'propuesto')}`}>
-            <button
-              type="button"
-              className={`block w-full cursor-pointer rounded-t-xl px-3 py-2.5 text-left ${item.status === 'propuesto' ? '' : 'hover:bg-gray-50'}`}
+            <Button
+              variant="surface"
+              size="auto"
+              className={`block w-full rounded-none rounded-t-xl px-3 py-2.5 ${item.status === 'propuesto' ? 'hover:bg-transparent' : 'hover:bg-gray-50'}`}
               onClick={() => onOpen(item.id)}
             >
               <span className="flex items-center gap-2 text-xs text-gray-400">
@@ -126,7 +127,7 @@ function DecisionList({ items, flow, onOpen }: { items: BoardItem[]; flow: strin
                 {item.status === 'propuesto' ? <ProposedTag /> : null}
               </span>
               <span className="mt-1.5 block text-sm leading-5 font-medium text-gray-900">{asQuestion(item.when ?? item.title)}</span>
-            </button>
+            </Button>
             <div className="flex items-start gap-2 border-t border-gray-100 bg-gray-100 px-3 py-2 text-sm leading-5 text-gray-900">
               <span className="shrink-0 font-medium text-gray-500">Sí →</span>
               <span className="min-w-0">{item.then ?? ''}</span>
@@ -158,9 +159,10 @@ function DecisionNode({ data }: NodeProps) {
   const onOpen = data.onOpen as (id: string) => void
   const proposed = data.proposed === true
   return (
-    <button
-      type="button"
-      className={`pointer-events-auto! w-[360px] cursor-pointer rounded-xl border px-4 py-3 text-left transition-[border-color] duration-150 ${decisionTone(proposed)}`}
+    <Button
+      variant="surface"
+      size="auto"
+      className={`pointer-events-auto! block w-[360px] rounded-xl border px-4 py-3 transition-[border-color] duration-150 ${decisionTone(proposed)}`}
       onClick={() => onOpen(id)}
     >
       <Handle type="target" position={Position.Top} className="!size-1 !border-0 !bg-transparent" />
@@ -172,7 +174,7 @@ function DecisionNode({ data }: NodeProps) {
       <span className="mt-1.5 block text-[15px] leading-5 font-medium text-gray-900">{question}</span>
       <Handle id="yes" type="source" position={Position.Right} className="!size-1 !border-0 !bg-transparent" />
       <Handle id="no" type="source" position={Position.Bottom} className="!size-1 !border-0 !bg-transparent" />
-    </button>
+    </Button>
   )
 }
 

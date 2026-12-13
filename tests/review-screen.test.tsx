@@ -85,7 +85,7 @@ describe('ReviewScreen keyboard', () => {
     expect(onEdit).toHaveBeenCalledWith('AR-005')
     await user.keyboard(' ')
     expect(screen.getByText('1 seleccionado')).toBeTruthy()
-    expect((screen.getByLabelText('Seleccionar AR-005') as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByLabelText('Seleccionar AR-005').getAttribute('aria-checked')).toBe('true')
     await user.keyboard('x')
     expect(onDiscard).toHaveBeenCalledWith(['AR-005'])
   })

@@ -37,7 +37,7 @@ describe('theme tokens', () => {
         .filter((file) => file !== THEME)
         .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/(?:var\(|themeColor\(')(--[\w-]+)/g)].map((match) => match[1]!)),
     )
-    const missing = [...used].filter((token) => !defined.has(token) && !/^--(color|tw|radix)-|^--gap$/.test(token))
+    const missing = [...used].filter((token) => !defined.has(token) && !/^--(color|tw|radix)-|^--(gap|spacing)$/.test(token))
     expect(missing).toEqual([])
   })
 })

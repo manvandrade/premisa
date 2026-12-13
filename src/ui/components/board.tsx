@@ -1,4 +1,6 @@
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { IdPill, TypeBadge } from '@/components/item-badges'
@@ -168,9 +170,9 @@ function BoardContent({
             <dt className="text-xs text-gray-400">Archivos generados</dt>
             <dd className="mt-0.5 font-medium text-gray-900">
               {data.exports?.stale ? (
-                <button type="button" className="cursor-pointer text-warning-text underline underline-offset-2" onClick={onGenerate}>
+                <Button variant="link" size="auto" className="text-warning-text underline" onClick={onGenerate}>
                   Desactualizados
-                </button>
+                </Button>
               ) : Object.values(data.exports?.byDoc ?? {}).some((doc) => doc.generated) ? (
                 'Al día'
               ) : (
@@ -289,9 +291,9 @@ function TypeCard({
             {confirmed}/{items.length + extra}
           </span>
         </div>
-        <button type="button" className="shrink-0 cursor-pointer text-sm font-medium text-gray-900 underline underline-offset-2" onClick={onOpen}>
+        <Button variant="link" size="auto" className="text-gray-900 underline" onClick={onOpen}>
           Ver vista
-        </button>
+        </Button>
       </header>
       <FittedPreview
         fitted={fitted && !empty}
@@ -347,26 +349,26 @@ function RulePreview({ items }: { items: BoardItem[] }) {
           </li>
         ))}
       </ul>
-      <table className="hidden w-full text-left text-sm @md:table">
-        <thead className="text-xs text-gray-400">
-          <tr>
-            <th className="pb-2 font-medium">ID</th>
-            <th className="pb-2 font-medium">Si</th>
-            <th className="pb-2 font-medium">Entonces</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table className="hidden w-full text-left text-sm @md:table">
+        <TableHeader className="text-xs text-gray-400">
+          <TableRow className="border-gray-100 hover:bg-transparent">
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">ID</TableHead>
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Si</TableHead>
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Entonces</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {items.map((item) => (
-            <tr key={item.id} className="border-t border-gray-100 align-top">
-              <td className="py-2 pr-3 whitespace-nowrap">
+            <TableRow key={item.id} className="border-gray-100 hover:bg-transparent align-top">
+              <TableCell className="p-0 whitespace-normal py-2 pr-3 whitespace-nowrap">
                 <IdPill id={item.id} />
-              </td>
-              <td className="py-2 pr-3 text-gray-900">{item.when}</td>
-              <td className="py-2 text-gray-900">{item.then}</td>
-            </tr>
+              </TableCell>
+              <TableCell className="p-0 whitespace-normal py-2 pr-3 text-gray-900">{item.when}</TableCell>
+              <TableCell className="p-0 whitespace-normal py-2 text-gray-900">{item.then}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
@@ -476,7 +478,11 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function ErrorNotice({ message }: { message: string }) {
-  return <p className="rounded-lg border border-alert-error-border bg-alert-error px-3 py-2 text-sm text-alert-error-text">{message}</p>
+  return (
+    <Alert variant="error" className="px-3 py-2">
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  )
 }
 
 type ReviewActions = {
@@ -566,14 +572,15 @@ function PendingReview({
         ))}
       </ul>
       {hidden > 0 ? (
-        <button
-          type="button"
-          className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-gray-100 px-5 py-3 text-sm font-medium text-gray-900 hover:bg-gray-50"
+        <Button
+          variant="ghost"
+          size="auto"
+          className="w-full gap-1 rounded-none border-t border-gray-100 px-5 py-3 text-gray-900 hover:bg-gray-50 active:scale-100"
           onClick={() => onReview(shown.at(-1)?.id)}
         >
           Ver {hidden === 1 ? 'el pendiente restante' : `los ${hidden} pendientes restantes`}
           <ArrowRight size={14} aria-hidden="true" />
-        </button>
+        </Button>
       ) : null}
     </section></Card>
   )
@@ -605,7 +612,12 @@ function PendingRow({
         error ? 'bg-status-error-soft/60' : 'hover:bg-gray-50 focus-within:bg-gray-50'
       }`}
     >
-      <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left" onClick={onReview}>
+      <Button
+        variant="surface"
+        size="auto"
+        className="min-w-0 flex-1 shrink items-start gap-3"
+        onClick={onReview}
+      >
         <span className={`mt-[7px] size-2.5 shrink-0 rounded-full ${error ? 'bg-status-error' : 'bg-status-proposed'}`} aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -616,7 +628,7 @@ function PendingRow({
           </span>
           {detail ? <span className="mt-1 block text-sm text-alert-error-text">{detail}</span> : null}
         </span>
-      </button>
+      </Button>
       {error ? (
         <Button variant="outline" className="ml-auto" onClick={onOpenFile}>
           Abrir archivo
@@ -634,17 +646,16 @@ function PendingRow({
               </IconButton>
             </div>
           ) : null}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label={`Revisar ${row.id}`}
-            className={`grid size-9 cursor-pointer place-items-center rounded-lg text-gray-500 hover:text-gray-900 ${
-              confirmable ? 'group-focus-within:hidden group-hover:hidden pointer-coarse:hidden' : ''
-            }`}
+            className={`text-gray-500 hover:bg-transparent hover:text-gray-900 ${confirmable ? 'group-focus-within:hidden group-hover:hidden pointer-coarse:hidden' : ''}`}
             onClick={onReview}
             tabIndex={-1}
           >
             <ArrowRight size={16} />
-          </button>
+          </Button>
         </div>
       )}
     </li>
