@@ -92,6 +92,7 @@ describe('renderExportBlock', () => {
       constitution: '.specify/memory/constitution.md',
       brief: '.context/brief.md',
       agents: 'AGENTS.md',
+      claude: 'CLAUDE.md',
     })
     const items = testProjectItems()
     const brief = renderExportBlock(adapter('brief'), items, false)

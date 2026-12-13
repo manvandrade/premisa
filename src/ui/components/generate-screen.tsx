@@ -15,6 +15,7 @@ import { configuredDestinations, enabledAdapters, type ExportAdapter, type Expor
 import {
   exportItemCount,
   itemsForExport,
+  keepsUserFile,
   markerInExportItem,
   renderExportFile,
   type ExportItem,
@@ -99,9 +100,13 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
         if (!rendered.ok) return [doc, { ok: false as const }]
         const lines = diffLines(current[doc] ?? '', rendered.content)
         const state = exportFileState(current[doc], rendered.content)
-        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(ADAPTER[doc]!, selected), state }]
+        const kept = keepsUserFile(ADAPTER[doc]!, current[doc] ?? null)
+        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(ADAPTER[doc]!, selected), state, kept }]
       }),
-    ) as Record<string, { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number; state: ExportFileState }>
+    ) as Record<
+      string,
+      { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number; state: ExportFileState; kept: boolean }
+    >
   }, [DOCS, items, current, includeProposed, selected, product])
 
   // Ids that are in a generated file today and would leave it on the next write.
@@ -273,16 +278,24 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
                     <span className="flex items-start justify-between gap-3">
                       <span className="min-w-0 text-sm leading-snug font-medium text-balance break-words">{label.title}</span>
                       <span className="shrink-0 pt-px">
-                        {plan.ok ? <DiffStat added={plan.added} removed={plan.removed} /> : <span className="text-xs whitespace-nowrap text-status-error-text">marcas rotas</span>}
+                        {!plan.ok ? (
+                          <span className="text-xs whitespace-nowrap text-status-error-text">marcas rotas</span>
+                        ) : filesLoaded && plan.kept ? (
+                          <span className="text-xs whitespace-nowrap text-gray-400">No se toca</span>
+                        ) : (
+                          <DiffStat added={plan.added} removed={plan.removed} />
+                        )}
                       </span>
                     </span>
                     {label.path !== label.title ? <span className="mt-0.5 block truncate font-mono text-xs text-gray-400" title={label.path}>{label.path}</span> : null}
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                       <FileStateBadge state={stateOf(doc)} />
                       <span>
-                        {label.detail} · {plan.ok ? countLabel(plan.count) : '—'}
+                        {label.detail}
+                        {label.holdsItems === false ? null : ` · ${plan.ok ? countLabel(plan.count) : '—'}`}
                       </span>
                     </span>
+                    {filesLoaded && plan.ok && plan.kept ? <span className="mt-1 block text-xs text-gray-500">{keptText(label)}</span> : null}
                     {data.exports?.byDoc[doc]?.edited && stateOf(doc) === 'stale' ? (
                       <span className="mt-1 block text-xs text-amber-800">Alguien editó el bloque de premisa a mano. Al escribir, esos cambios se reemplazan.</span>
                     ) : null}
@@ -331,6 +344,9 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
             <span className="ml-auto hidden shrink-0 self-center pt-1 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
           </div>
           <div className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-gray-900">
+            {active?.ok && filesLoaded && active.kept && activeTab ? (
+              <p className="mb-3 border-b border-gray-100 px-4 pb-3 font-sans text-sm text-gray-500">{keptText(ADAPTER[activeTab]!)}</p>
+            ) : null}
             {active?.ok ? (
               active.lines.map((line, index) => (
                 <div
@@ -404,6 +420,11 @@ function DiffStat({ added, removed }: { added: number; removed: number }) {
       {removed > 0 ? <span className="text-diff-del-text">-{removed}</span> : null}
     </span>
   )
+}
+
+/** Why an existing file is left alone (CLAUDE.md written by the user). */
+function keptText(adapter: ExportAdapter): string {
+  return adapter.keepUserFile?.note ?? ''
 }
 
 function countLabel(count: number): string {

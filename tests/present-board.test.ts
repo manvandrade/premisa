@@ -17,7 +17,7 @@ describe('presentBoard', () => {
     expect(board.reviewer.email === null || board.reviewer.email.length > 0).toBe(true)
     expect(board.project).toBe('Test Project')
     expect(board.layers).toEqual(['Frontend', 'API', 'MongoDB'])
-    expect(board.destinations).toEqual({ speckit: true, agents: true })
+    expect(board.destinations).toEqual({ speckit: true, agents: true, claude: false })
     expect(board.idPrefixes).toEqual({ BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' })
     expect(board.summary).toEqual({
       byType: { BR: 4, AR: 5, DT: 3, HR: 3 },

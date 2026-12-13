@@ -96,7 +96,7 @@ describe('.context/premisa.lock', () => {
     expect(LOCK_PATH).toBe('.context/premisa.lock')
     const lock = readLock(dir)
     expect(Object.keys(lock.files)).toEqual(['AGENTS.md', '.specify/memory/constitution.md', '.context/brief.md'])
-    for (const adapter of defaultRegistry.adapters) {
+    for (const adapter of defaultRegistry.adapters.filter((entry) => entry.id !== 'claude')) {
       const content = readFileSync(path.join(dir, adapter.path), 'utf8')
       const blockText = extractPremisaBlock(content)!
       expect(lock.files[adapter.path]).toEqual({

@@ -18,6 +18,8 @@ export type ExportDestination = {
   detail: string
   /** Optional "Después de escribir" tip shown in Generar while the destination is on. */
   afterWrite?: { text: string; command: string }
+  /** Whether the destination is on when config.yml does not say. Defaults to true. */
+  defaultEnabled?: boolean
 }
 
 /**
@@ -37,6 +39,13 @@ export type ExportAdapter = {
   tab: string
   /** One plain sentence for the "¿Qué va en cada archivo?" panel in Generar. */
   help?: string
+  /** False for a file that only points elsewhere (CLAUDE.md): Generar shows no item count. */
+  holdsItems?: boolean
+  /**
+   * An existing file without premisa markers belongs to the user: premisa leaves it as it is
+   * and Generar shows `note` instead of a diff.
+   */
+  keepUserFile?: { note: string }
   /** Whether this file holds the item, status aside (counts, staleness, item view). */
   includes(item: AdapterItem): boolean
   /**
@@ -82,11 +91,16 @@ export function findAdapter(registry: ExportRegistry, id: string): ExportAdapter
   return registry.adapters.find((adapter) => adapter.id === id)
 }
 
-/** Destinations from config.yml: each registered destination is on unless explicitly set to false. */
+/** Destinations from config.yml: a boolean there wins; otherwise the destination's default (on unless optional). */
 export function configuredDestinations(config: Record<string, unknown>, registry: ExportRegistry): Destinations {
   const raw = config.destinations
   const record = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
-  return Object.fromEntries(registry.destinations.map((destination) => [destination.id, record[destination.id] !== false]))
+  return Object.fromEntries(
+    registry.destinations.map((destination) => {
+      const value = record[destination.id]
+      return [destination.id, typeof value === 'boolean' ? value : destination.defaultEnabled !== false]
+    }),
+  )
 }
 
 /** Adapters whose destination is on, in destination order. */
