@@ -168,7 +168,7 @@ function BoardContent({
             <dt className="text-xs text-gray-400">Archivos generados</dt>
             <dd className="mt-0.5 font-medium text-gray-900">
               {data.exports?.stale ? (
-                <button type="button" className="cursor-pointer text-[#8a4b12] underline underline-offset-2" onClick={onGenerate}>
+                <button type="button" className="cursor-pointer text-warning-text underline underline-offset-2" onClick={onGenerate}>
                   Desactualizados
                 </button>
               ) : Object.values(data.exports?.byDoc ?? {}).some((doc) => doc.generated) ? (
@@ -476,7 +476,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function ErrorNotice({ message }: { message: string }) {
-  return <p className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]">{message}</p>
+  return <p className="rounded-lg border border-alert-error-border bg-alert-error px-3 py-2 text-sm text-alert-error-text">{message}</p>
 }
 
 type ReviewActions = {
@@ -614,7 +614,7 @@ function PendingRow({
             <span className="text-sm text-gray-400">{row.kind}</span>
             <span className="sr-only">{error ? '· con error' : '· por revisar'}</span>
           </span>
-          {detail ? <span className="mt-1 block text-sm text-[#a3271c]">{detail}</span> : null}
+          {detail ? <span className="mt-1 block text-sm text-alert-error-text">{detail}</span> : null}
         </span>
       </button>
       {error ? (

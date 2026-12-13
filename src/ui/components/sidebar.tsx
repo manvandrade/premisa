@@ -84,7 +84,7 @@ export function Sidebar({
               <span className="grid w-7 shrink-0 place-items-center">
                 <span
                   className={`grid h-4.5 min-w-7 place-items-center rounded-[5px] px-1 text-[10px] font-semibold tracking-[0.04em] text-gray-700 group-hover:bg-white ${
-                    active ? 'bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.04)]' : 'bg-gray-200'
+                    active ? 'bg-white shadow-[0_0_0_1px_var(--hairline)]' : 'bg-gray-200'
                   }`}
                 >
                   {type}
@@ -173,7 +173,7 @@ function ProjectMenu({
               {snapshot.proposed} por revisar
             </p>
             {snapshot.errors > 0 ? (
-              <p className="text-[13px] leading-5 text-[#8a5a12]">{countLabel(snapshot.errors, 'archivo no carga', 'archivos no cargan')}</p>
+              <p className="text-[13px] leading-5 text-warning-text">{countLabel(snapshot.errors, 'archivo no carga', 'archivos no cargan')}</p>
             ) : null}
             {snapshot.layers.length > 0 ? (
               <p className="mt-1.5 truncate text-[12px] text-gray-500">{snapshot.layers.join(' · ')}</p>

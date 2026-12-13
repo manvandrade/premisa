@@ -107,7 +107,7 @@ export function PreviewSection({
   after?: ReactNode
   children: ReactNode
 }) {
-  const iconTone = tone === 'positive' ? 'text-[#3f6212]' : tone === 'negative' ? 'text-[#9f1239]' : 'text-gray-500'
+  const iconTone = tone === 'positive' ? 'text-success' : tone === 'negative' ? 'text-negative' : 'text-gray-500'
   return (
     <section className={`flex min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white ${className}`}>
       <header className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2">

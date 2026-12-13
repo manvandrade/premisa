@@ -28,6 +28,7 @@ import { AmberNotice, checkboxClass, Segmented, SelectionStrip } from '@/compone
 import { RowMenu } from '@/components/row-menu'
 import { cardinalityLabel, missingContext } from '@/lib/format'
 import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
+import { diagramPalette } from '@/lib/theme'
 import { defaultRegistry } from '../../core/adapters'
 import { adaptersForItem, configuredDestinations } from '../../core/export-registry'
 
@@ -224,7 +225,7 @@ export function ReviewScreen({
         ) : null}
       </div>
       {confirmError ? (
-        <p role="alert" className="mt-3 text-sm text-[#991b1b]">
+        <p role="alert" className="mt-3 text-sm text-alert-error-text">
           {confirmError}
         </p>
       ) : null}
@@ -505,7 +506,7 @@ function ReviewDetail({
       </header>
 
       {row.tone === 'error' ? (
-        <p className="mt-4 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]">
+        <p className="mt-4 rounded-lg border border-alert-error-border bg-alert-error px-3 py-2 text-sm text-alert-error-text">
           {row.message} · línea {row.line}
         </p>
       ) : item ? (
@@ -985,7 +986,7 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
   return (
     <>
       {rejected.map((item) => (
-        <p key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]">
+        <p key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-alert-error-border bg-alert-error px-4 py-3 text-sm text-alert-error-text">
           <span>{item.id} {item.title} no se puede leer: en la línea {item.line}, when: {item.message}</span>
           <Button variant="outline" onClick={() => onOpenItem(item.id)}>Abrir archivo</Button>
         </p>
@@ -1090,6 +1091,7 @@ function pipelineMermaid(items: BoardItem[]): string {
 
 function pipelineSvg(items: BoardItem[]): string {
   const rows = pipelineRows(items)
+  const c = diagramPalette()
   const width = 300
   const height = 150
   const gap = 48
@@ -1099,14 +1101,14 @@ function pipelineSvg(items: BoardItem[]): string {
       const rules = row.rules
         .map(
           (rule, ruleIndex) =>
-            `<text x="${x + 16}" y="${78 + ruleIndex * 36}" font-size="12" fill="#6a7282">${escapeXml(rule.id)}</text><text x="${x + 16}" y="${96 + ruleIndex * 36}" font-size="14" font-weight="600" fill="#101828">${escapeXml(rule.title)}</text><text x="${x + 16}" y="${114 + ruleIndex * 36}" font-size="12" fill="#99a1af">${escapeXml(rule.command ?? '')}</text>`,
+            `<text x="${x + 16}" y="${78 + ruleIndex * 36}" font-size="12" fill="${c.subtle}">${escapeXml(rule.id)}</text><text x="${x + 16}" y="${96 + ruleIndex * 36}" font-size="14" font-weight="600" fill="${c.text}">${escapeXml(rule.title)}</text><text x="${x + 16}" y="${114 + ruleIndex * 36}" font-size="12" fill="${c.label}">${escapeXml(rule.command ?? '')}</text>`,
         )
         .join('')
       const arrow =
         index < rows.length - 1
-          ? `<text x="${x + width + 16}" y="84" font-size="18" fill="#99a1af">→</text>`
+          ? `<text x="${x + width + 16}" y="84" font-size="18" fill="${c.label}">→</text>`
           : ''
-      return `<rect x="${x}" y="8" width="${width}" height="${height}" rx="12" fill="#f3f4f6"/><text x="${x + 16}" y="36" font-size="16" font-weight="600" fill="#101828">${escapeXml(row.title)}</text><text x="${x + 16}" y="56" font-size="12" fill="#99a1af">${escapeXml(row.hint)}</text>${rules}${arrow}`
+      return `<rect x="${x}" y="8" width="${width}" height="${height}" rx="12" fill="${c.fill}"/><text x="${x + 16}" y="36" font-size="16" font-weight="600" fill="${c.text}">${escapeXml(row.title)}</text><text x="${x + 16}" y="56" font-size="12" fill="${c.label}">${escapeXml(row.hint)}</text>${rules}${arrow}`
     })
     .join('')
   const total = rows.length * width + (rows.length - 1) * gap
@@ -1133,13 +1135,14 @@ function entityMermaid(items: BoardItem[]): string {
 
 function entitySvg(items: BoardItem[]): string {
   const layout = layoutEntities(items)
+  const c = diagramPalette()
   const margin = 16
   const lines = layout.edges
     .map((edge) => {
       const path = edge.points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x + margin} ${point.y + margin}`).join(' ')
       const x = edge.labelX + margin
       const y = edge.labelY + margin
-      return `<path d="${path}" fill="none" stroke="#d1d5dc" stroke-width="1.25" marker-end="url(#arrow)"/><rect x="${x - 18}" y="${y - 10}" width="36" height="20" rx="4" fill="#ffffff"/><text x="${x}" y="${y + 4}" font-size="12" fill="#99a1af" text-anchor="middle">${escapeXml(edge.label)}</text>`
+      return `<path d="${path}" fill="none" stroke="${c.edge}" stroke-width="1.25" marker-end="url(#arrow)"/><rect x="${x - 18}" y="${y - 10}" width="36" height="20" rx="4" fill="${c.surface}"/><text x="${x}" y="${y + 4}" font-size="12" fill="${c.label}" text-anchor="middle">${escapeXml(edge.label)}</text>`
     })
     .join('')
   const boxes = layout.nodes
@@ -1150,18 +1153,18 @@ function entitySvg(items: BoardItem[]): string {
       const fields = (node.item.fields ?? [])
         .map(
           (field, fieldIndex) =>
-            `<text x="${x + 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="#101828">${escapeXml(field.name)}</text><text x="${x + ENTITY_WIDTH - 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="#99a1af" text-anchor="end">${escapeXml(field.type)}</text>`,
+            `<text x="${x + 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="${c.text}">${escapeXml(field.name)}</text><text x="${x + ENTITY_WIDTH - 16}" y="${y + 64 + fieldIndex * 26}" font-size="13" fill="${c.label}" text-anchor="end">${escapeXml(field.type)}</text>`,
         )
         .join('')
-      const stroke = proposed ? statusColor('--status-proposed-border', '#90a1b9') : '#e5e7eb'
-      const fill = proposed ? statusColor('--status-proposed-soft', '#f1f5f9') : '#ffffff'
+      const stroke = proposed ? c.proposedBorder : c.border
+      const fill = proposed ? c.proposedFill : c.surface
       const dash = proposed ? ' stroke-dasharray="4 3"' : ''
-      return `<rect x="${x}" y="${y}" width="${ENTITY_WIDTH}" height="${node.height}" rx="12" fill="${fill}" stroke="${stroke}"${dash}/><text x="${x + 16}" y="${y + 30}" font-size="12" fill="#6a7282">${escapeXml(node.item.id)}</text><text x="${x + 72}" y="${y + 30}" font-size="14" font-weight="600" fill="#101828">${escapeXml(node.item.title)}</text>${fields}`
+      return `<rect x="${x}" y="${y}" width="${ENTITY_WIDTH}" height="${node.height}" rx="12" fill="${fill}" stroke="${stroke}"${dash}/><text x="${x + 16}" y="${y + 30}" font-size="12" fill="${c.subtle}">${escapeXml(node.item.id)}</text><text x="${x + 72}" y="${y + 30}" font-size="14" font-weight="600" fill="${c.text}">${escapeXml(node.item.title)}</text>${fields}`
     })
     .join('')
   const width = layout.width + margin * 2
   const height = layout.height + margin * 2
-  const marker = '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#99a1af"/></marker></defs>'
+  const marker = '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${c.label}"/></marker></defs>'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${marker}${lines}${boxes}</svg>`
 }
 
@@ -1259,7 +1262,7 @@ export function ItemScreen({
       <div>
         <button type="button" className="group inline-flex cursor-pointer items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900" onClick={onBack}><ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />Volver</button>
         <h1 className="mt-5 text-2xl font-semibold break-words sm:text-[28px]">{rejected.title}</h1>
-        <p className="mt-3 rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]">
+        <p className="mt-3 rounded-lg border border-alert-error-border bg-alert-error px-3 py-2 text-sm text-alert-error-text">
           {rejected.id} no se puede leer: en la línea {rejected.line}, {rejected.field}: {rejected.message}
         </p>
       </div>
@@ -1710,7 +1713,3 @@ function ItemRowMenu({ item, actions }: { item: BoardItem; actions: RowActions }
 }
 
 /** Current value of a status colour token, so exported SVGs match the palette on screen. */
-function statusColor(token: string, fallback: string): string {
-  if (typeof document === 'undefined') return fallback
-  return getComputedStyle(document.documentElement).getPropertyValue(token).trim() || fallback
-}

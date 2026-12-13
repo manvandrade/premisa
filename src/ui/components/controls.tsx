@@ -54,8 +54,8 @@ export function SelectionStrip({ children, actions }: { children: ReactNode; act
 
 export function AmberNotice({ icon, children, actions }: { icon: ReactNode; children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#f1d58a] bg-[#fdf8e6] px-4 py-3 text-sm text-gray-900">
-      <span className="shrink-0 text-[#9a6b12]">{icon}</span>
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-notice-border bg-notice px-4 py-3 text-sm text-gray-900">
+      <span className="shrink-0 text-notice-icon">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>

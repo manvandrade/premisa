@@ -177,7 +177,7 @@ function RelationEdge({ id, data, sourceX, sourceY, targetX, targetY, sourcePosi
   const [path] = getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 10, offset: 16 })
   return (
     <>
-      <BaseEdge id={id} path={path} style={{ stroke: '#d1d5dc', strokeWidth: 1.25 }} />
+      <BaseEdge id={id} path={path} style={{ stroke: 'var(--diagram-edge)', strokeWidth: 1.25 }} />
       <EdgeLabelRenderer>
         <Cardinality end={from} />
         <Cardinality end={to} />

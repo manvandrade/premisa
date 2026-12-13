@@ -152,7 +152,7 @@ function LayerChip({ item, onOpen }: { item: BoardItem; onOpen?: (id: string) =>
       <IdPill id={item.id} />
       <span className="min-w-0 leading-5 break-words">
         {item.stance === 'evitar' ? (
-          <X size={13} className="mr-1 inline align-[-2px] text-[#9f1239]" aria-label="Evitar" />
+          <X size={13} className="mr-1 inline align-[-2px] text-negative" aria-label="Evitar" />
         ) : null}
         {item.title}
       </span>

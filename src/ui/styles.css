@@ -59,6 +59,34 @@
   --diff-del: var(--color-red-50);
   --diff-del-border: var(--color-red-400);
   --diff-del-text: var(--color-red-700);
+
+  /* Amber notices: items left out, missing .context, bulk actions. */
+  --notice: #fff8ea;
+  --notice-border: #f0e2bf;
+  --notice-icon: #c4a15a;
+  --notice-text: #9a7b32;
+  /* Inline warning text (files that do not load, settings errors, stale exports). */
+  --warning-text: #8a5a12;
+  /* Error messages in a box: failed saves and discarded items. */
+  --alert-error: var(--color-red-50);
+  --alert-error-border: var(--color-red-200);
+  --alert-error-text: var(--color-red-800);
+  /* «Evitar» patterns and negative points (the positive one is --success). */
+  --negative: var(--color-rose-800);
+  /* One-pixel outline that lifts the active tab off its background. */
+  --hairline: rgb(0 0 0 / 0.04);
+
+  /*
+   * Diagrams. Plain hex on purpose: the SVG and PNG exports read these values and must
+   * open in any tool, without the page's CSS.
+   */
+  --diagram-surface: #ffffff;
+  --diagram-fill: #f3f4f6;
+  --diagram-border: #e5e7eb;
+  --diagram-edge: #d1d5dc;
+  --diagram-label: #99a1af;
+  --diagram-subtle: #6a7282;
+  --diagram-text: #101828;
 }
 
 @theme inline {
@@ -92,6 +120,15 @@
   --color-diff-del-border: var(--diff-del-border);
   --color-diff-del-text: var(--diff-del-text);
   --color-selection: var(--selection);
+  --color-notice: var(--notice);
+  --color-notice-border: var(--notice-border);
+  --color-notice-icon: var(--notice-icon);
+  --color-notice-text: var(--notice-text);
+  --color-warning-text: var(--warning-text);
+  --color-alert-error: var(--alert-error);
+  --color-alert-error-border: var(--alert-error-border);
+  --color-alert-error-text: var(--alert-error-text);
+  --color-negative: var(--negative);
   --color-status-confirmed: var(--status-confirmed);
   --color-status-confirmed-soft: var(--status-confirmed-soft);
   --color-status-confirmed-text: var(--status-confirmed-text);
