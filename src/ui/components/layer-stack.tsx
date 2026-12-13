@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { ChevronDown, X } from 'lucide-react'
 import { useState } from 'react'
 import type { BoardItem } from '@/lib/types'
@@ -113,7 +115,8 @@ function LayerCard({
   if (collapsible) {
     // Board card: one header row with the count and toggle at the right edge; items open below it.
     return (
-      <Collapsible open={open && !empty} onOpenChange={onToggle} disabled={empty} className="rounded-xl border border-gray-200 bg-white">
+      <Card asChild>
+      <Collapsible open={open && !empty} onOpenChange={onToggle} disabled={empty}>
         <CollapsibleTrigger className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-none enabled:cursor-pointer enabled:hover:bg-gray-50 disabled:cursor-default @xl:px-4">
           {heading}
           <span className="ml-auto flex shrink-0 items-center gap-2">
@@ -131,6 +134,7 @@ function LayerCard({
         </CollapsibleTrigger>
         <CollapsibleContent className="border-t border-gray-100 px-3 py-3 @xl:px-4">{chips}</CollapsibleContent>
       </Collapsible>
+      </Card>
     )
   }
 
@@ -159,9 +163,9 @@ function LayerChip({ item, onOpen }: { item: BoardItem; onOpen?: (id: string) =>
     </>
   )
   return onOpen ? (
-    <button type="button" className={`${className} cursor-pointer hover:bg-gray-50`} onClick={() => onOpen(item.id)} title={proposed ? 'Por revisar' : undefined}>
+    <Button variant="surface" size="auto" className={`${className} hover:bg-gray-50`} onClick={() => onOpen(item.id)} title={proposed ? 'Por revisar' : undefined}>
       {content}
-    </button>
+    </Button>
   ) : (
     <span className={className} title={proposed ? 'Por revisar' : undefined}>
       {content}

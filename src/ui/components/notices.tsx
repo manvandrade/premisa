@@ -1,9 +1,11 @@
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+
 export function MissingContextNotice() {
   return (
-    <section role="status" className="rounded-xl border border-notice-border bg-notice px-4 py-6">
-      <p className="text-sm font-medium text-gray-900">Este proyecto todavía no tiene .context</p>
-      <p className="mt-1 text-sm text-notice-text">Créalo desde Agregar contexto para empezar a cargar ítems.</p>
-    </section>
+    <Alert variant="notice" role="status" className="rounded-xl py-6">
+      <AlertTitle>Este proyecto todavía no tiene .context</AlertTitle>
+      <AlertDescription>Créalo desde Agregar contexto para empezar a cargar ítems.</AlertDescription>
+    </Alert>
   )
 }
 

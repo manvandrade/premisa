@@ -1,5 +1,7 @@
 import { ChevronRight, Menu, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Kbd } from '@/components/ui/kbd'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountMenu } from '@/components/account-menu'
@@ -99,20 +101,18 @@ export function Shell({
             <span className="truncate font-medium">{crumb}</span>
           </div>
           <div className="order-last flex basis-full items-center gap-2 sm:order-none sm:ml-auto sm:basis-auto">
-            <label className="relative block min-w-0 flex-1 sm:flex-none">
-              <span className="sr-only">Buscar reglas, IDs</span>
+            <div className="relative min-w-0 flex-1 sm:flex-none">
               <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-              <input
+              <Input
                 ref={searchRef}
                 value={query}
+                aria-label="Buscar reglas, IDs"
                 placeholder="Buscar reglas, IDs..."
-                className="h-9 w-full rounded-lg border border-border bg-white pr-3 pl-9 text-sm outline-none placeholder:text-gray-400 focus:border-foreground sm:w-64 sm:pr-12"
+                className="w-full bg-white pr-3 pl-9 sm:w-64 sm:pr-12"
                 onChange={(event) => onQuery(event.target.value)}
               />
-              <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 items-center gap-1 pointer-fine:sm:flex rounded border border-border bg-gray-50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                <span className="font-mono text-[12px]">⌘</span> K
-              </kbd>
-            </label>
+              <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 border border-border bg-gray-50 pointer-fine:sm:inline-flex">⌘K</Kbd>
+            </div>
           </div>
           <AccountMenu
             reviewer={reviewer}

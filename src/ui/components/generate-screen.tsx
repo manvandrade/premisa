@@ -1,8 +1,10 @@
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Check, Clock, Copy, FileText, Info, Settings } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -238,7 +240,7 @@ export function GenerateScreen({
       {nothingToExport ? <p className="mt-4 text-sm text-gray-500">Todavía no hay ítems para exportar.</p> : null}
 
       {pending.length > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-notice-border bg-notice px-4 py-3">
+        <Alert variant="notice" role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl">
           <p className="flex flex-wrap items-center gap-2 text-sm text-gray-900">
             <Clock size={16} className="text-notice-icon" />
             <span>
@@ -254,7 +256,7 @@ export function GenerateScreen({
           <Button variant="outline" className="shrink-0 bg-white" onClick={onReview}>
             Revisarlos primero
           </Button>
-        </div>
+        </Alert>
       ) : null}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
@@ -347,23 +349,25 @@ export function GenerateScreen({
         </div>
 
         <Card asChild className="flex min-w-0 flex-col"><section>
+          <Tabs value={activeTab ?? ''} onValueChange={setTab} className="gap-0">
           <div className="flex items-end gap-5 overflow-x-auto border-b border-gray-200 px-4">
-            {DOCS.map((doc) => (
-              <button
-                key={doc}
-                type="button"
-                className={`shrink-0 cursor-pointer border-b-2 pb-2 pt-3 text-sm whitespace-nowrap ${activeTab === doc ? 'border-gray-900 font-medium text-gray-900' : 'border-transparent text-gray-500'}`}
-                onClick={() => setTab(doc)}
-              >
-                {ADAPTER[doc]!.tab}
-                {stateOf(doc) === 'stale' || stateOf(doc) === 'new' ? (
-                  <span className={`ml-1.5 inline-block size-1.5 rounded-full align-middle ${stateOf(doc) === 'stale' ? 'bg-amber-500' : 'bg-gray-400'}`} aria-label={stateOf(doc) === 'stale' ? 'desactualizado' : 'nuevo'} />
-                ) : null}
-              </button>
-            ))}
+            <TabsList variant="line" aria-label="Vista previa por archivo" className="gap-5 p-0 group-data-[orientation=horizontal]/tabs:h-auto">
+              {DOCS.map((doc) => (
+                <TabsTrigger
+                  key={doc}
+                  value={doc}
+                  className="h-auto flex-none rounded-none px-0 pt-3 pb-2 font-normal text-gray-500 group-data-[orientation=horizontal]/tabs:after:bottom-0 hover:text-gray-900 data-[state=active]:font-medium data-[state=active]:text-gray-900"
+                >
+                  {ADAPTER[doc]!.tab}
+                  {stateOf(doc) === 'stale' || stateOf(doc) === 'new' ? (
+                    <span className={`inline-block size-1.5 rounded-full ${stateOf(doc) === 'stale' ? 'bg-amber-500' : 'bg-gray-400'}`} aria-label={stateOf(doc) === 'stale' ? 'desactualizado' : 'nuevo'} />
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
             <span className="ml-auto hidden shrink-0 self-center pt-1 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
           </div>
-          <div className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-gray-900">
+          <TabsContent value={activeTab ?? ''} className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-gray-900">
             {active?.ok && filesLoaded && active.kept && activeTab ? (
               <p className="mb-3 border-b border-gray-100 px-4 pb-3 font-sans text-sm text-gray-500">{keptText(ADAPTER[activeTab]!)}</p>
             ) : null}
@@ -384,7 +388,8 @@ export function GenerateScreen({
             ) : (
               <p className="px-4 text-sm text-status-error-text">Las marcas de premisa en este archivo están rotas. No se puede escribir.</p>
             )}
-          </div>
+          </TabsContent>
+          </Tabs>
           <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               {notice ? <p className="mb-1 text-xs text-gray-700">{notice}</p> : null}
@@ -406,14 +411,15 @@ export function GenerateScreen({
               <p className="text-sm text-gray-500">{tip.text}</p>
               <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white">
                 <code className="min-w-0 font-mono break-all">{tip.command}</code>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="icon-sm"
                   aria-label={copied === tip.command ? 'Copiado' : 'Copiar comando'}
-                  className="cursor-pointer rounded-md border border-white/25 p-1.5 text-white hover:bg-white/10"
+                  className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white"
                   onClick={() => copyCommand(tip.command)}
                 >
                   {copied === tip.command ? <Check size={16} /> : <Copy size={16} />}
-                </button>
+                </Button>
               </div>
             </div>
           ))}

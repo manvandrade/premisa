@@ -1,7 +1,12 @@
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { Segmented } from '@/components/controls'
 import { Check, Copy, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { nextFreeId, type ItemType } from '../../core/next-id'
 import { parseScopeInput, severityLabel, SEVERITIES } from '../../core/severity'
 import { ApiError, apiFetch } from '@/lib/api'
@@ -26,7 +31,9 @@ const kindOptions = ['capa', 'patron'] as const
 
 const labelClass = 'text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase'
 const hintClass = 'mt-1 block text-xs text-gray-400'
-const inputClass = 'mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none focus:border-foreground'
+const controlClass = 'mt-1.5 w-full bg-white'
+/** Radix Select has no empty value: this stands for «none» (Sin capa, Sin kind, sin severidad). */
+const EMPTY_OPTION = '__none__'
 
 type FieldRow = { name: string; type: string }
 export function AddContext({
@@ -158,7 +165,7 @@ export function AddContext({
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex flex-col gap-4">
           {ready === null ? null : ready === false ? (
-            <section className="rounded-xl border border-gray-200 bg-white p-5">
+            <Card asChild className="p-5"><section>
               <p className="text-sm text-gray-900">Este proyecto todavía no tiene .context</p>
               <Button className="mt-4" disabled={creating} onClick={() => void createFolder()}>
                 Crear carpeta
@@ -168,7 +175,7 @@ export function AddContext({
                   {createError}
                 </p>
               ) : null}
-            </section>
+            </section></Card>
           ) : mode === 'agent' ? (
             <AgentFlow
               name={name}
@@ -190,10 +197,10 @@ export function AddContext({
               onReview={onReview}
             />
           ) : (
-            <section className="rounded-xl border border-gray-200 bg-white p-5">
+            <Card asChild className="p-5"><section>
               <h2 className="text-base font-semibold text-gray-900">Nuevo ítem</h2>
               <ManualItem ids={ids} onCreated={onCreated} />
-            </section>
+            </section></Card>
           )}
         </div>
         <Outcomes />
@@ -229,12 +236,12 @@ function AgentFlow({
 }) {
   return (
     <>
-      <section className="rounded-xl border border-gray-200 bg-white p-5">
+      <Card asChild className="p-5"><section>
         <StepTitle number="1" title="Pega tus notas" />
         <NoteEditor name={name} content={content} saving={saving} notice={notice} onName={onName} onContent={onContent} onSave={onSave} />
-      </section>
+      </section></Card>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-5">
+      <Card asChild className="p-5"><section>
         <StepTitle number="2" title="Pásalas a tu agente" />
         <p className="mt-4 text-sm text-gray-700">Con las notas ya guardadas, copia las instrucciones y pégalas en el chat del agente.</p>
         <Button variant="outline" className="mt-3" onClick={onCopyPrompt}>
@@ -246,9 +253,9 @@ function AgentFlow({
             {agentNotice}
           </p>
         ) : null}
-      </section>
+      </section></Card>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-5">
+      <Card asChild className="p-5"><section>
         <StepTitle number="3" title="Revisa lo que proponga" />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-start gap-2 text-sm text-gray-700">
@@ -261,7 +268,7 @@ function AgentFlow({
             Ir a Revisión
           </Button>
         </div>
-      </section>
+      </section></Card>
     </>
   )
 }
@@ -277,7 +284,7 @@ function StepTitle({ number, title }: { number: string; title: string }) {
 
 function Outcomes() {
   return (
-    <aside className="rounded-xl border border-gray-200 bg-white p-5">
+    <Card asChild className="p-5"><aside>
       <h2 className="text-base font-semibold text-gray-900">Qué puede salir de tus notas</h2>
       <ul className="mt-3 divide-y divide-gray-100">
         {outcomes.map((outcome) => (
@@ -295,7 +302,7 @@ function Outcomes() {
       <p className="mt-2 text-xs leading-5 text-gray-400">
         Premisa no usa IA por su cuenta: valida, cuenta y dibuja. Nada sale de tu computador.
       </p>
-    </aside>
+    </aside></Card>
   )
 }
 
@@ -451,53 +458,35 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
     <div className="mt-4 flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">Queda por revisar. Los campos opcionales se completan en el archivo.</p>
       {loadError ? <p className="text-sm text-warning">{loadError}</p> : null}
-      <label className="block">
-        <span className={labelClass}>Tipo</span>
-        <span className={hintClass}>BR reglas, AR arquitectura, DT datos, HR calidad.</span>
-        <select
-          className={inputClass}
-          value={type}
-          onChange={(event) => {
-            setType(event.target.value as ItemType)
-            setIdEdited(false)
-            setCreated(null)
-            setError(null)
-          }}
-        >
-          {types.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        <span className={labelClass}>Id</span>
-        <span className={hintClass}>Se propone solo. Cámbialo únicamente si quieres otro número.</span>
-        <input
-          className={inputClass}
-          value={id}
-          onChange={(event) => {
-            setId(event.target.value)
-            setIdEdited(true)
-          }}
-        />
-      </label>
-      <label className="block">
-        <span className={labelClass}>Título</span>
-        <input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} />
-      </label>
-      <label className="block">
-        <span className={labelClass}>Fuente</span>
-        <span className={hintClass}>La nota ya guardada de donde sale esta idea.</span>
-        <select className={inputClass} value={source} onChange={(event) => setSource(event.target.value)}>
-          {sources.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Tipo"
+        hint="BR reglas, AR arquitectura, DT datos, HR calidad."
+        value={type}
+        options={types.map((option) => ({ value: option, label: option }))}
+        onChange={(value) => {
+          setType(value as ItemType)
+          setIdEdited(false)
+          setCreated(null)
+          setError(null)
+        }}
+      />
+      <Field
+        label="Id"
+        hint="Se propone solo. Cámbialo únicamente si quieres otro número."
+        value={id}
+        onChange={(value) => {
+          setId(value)
+          setIdEdited(true)
+        }}
+      />
+      <Field label="Título" value={title} onChange={setTitle} />
+      <SelectField
+        label="Fuente"
+        hint="La nota ya guardada de donde sale esta idea."
+        value={source}
+        options={sources.map((option) => ({ value: option, label: option }))}
+        onChange={setSource}
+      />
       {addingNote ? (
         <NoteEditor
           name={noteName}
@@ -513,11 +502,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
           Nueva nota
         </Button>
       )}
-      <label className="block">
-        <span className={labelClass}>Línea</span>
-        <span className={hintClass}>El renglón de esa nota donde está escrita la idea.</span>
-        <input className={inputClass} inputMode="numeric" value={line} onChange={(event) => setLine(event.target.value)} />
-      </label>
+      <Field label="Línea" hint="El renglón de esa nota donde está escrita la idea." value={line} inputMode="numeric" onChange={setLine} />
       {type === 'BR' ? (
         <>
           <Field label="When" hint="La situación. Por ejemplo: falta un dato obligatorio." value={when} onChange={setWhen} />
@@ -526,30 +511,20 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       ) : null}
       {type === 'AR' ? (
         <>
-          <label className="block">
-            <span className={labelClass}>Capa</span>
-            <span className={hintClass}>En qué capa vive. Si no aplica, indica un kind.</span>
-            <select className={inputClass} value={layer} onChange={(event) => setLayer(event.target.value)}>
-              <option value="">Sin capa</option>
-              {layers.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className={labelClass}>Kind</span>
-            <span className={hintClass}>capa o patron. Hace falta una capa o un kind.</span>
-            <select className={inputClass} value={kind} onChange={(event) => setKind(event.target.value)}>
-              <option value="">Sin kind</option>
-              {kindOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label="Capa"
+            hint="En qué capa vive. Si no aplica, indica un kind."
+            value={layer}
+            options={[{ value: '', label: 'Sin capa' }, ...layers.map((option) => ({ value: option, label: option }))]}
+            onChange={setLayer}
+          />
+          <SelectField
+            label="Kind"
+            hint="capa o patron. Hace falta una capa o un kind."
+            value={kind}
+            options={[{ value: '', label: 'Sin kind' }, ...kindOptions.map((option) => ({ value: option, label: option }))]}
+            onChange={setKind}
+          />
         </>
       ) : null}
       {type === 'DT' ? <p className="text-xs text-gray-400">Cada fila es un dato: su nombre y qué guarda.</p> : null}
@@ -567,14 +542,15 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
                 onChange={(value) => setFields(replaceField(fields, index, { ...field, type: value }))}
               />
               {fields.length > 1 ? (
-                <button
-                  type="button"
-                  className="grid size-9 shrink-0 cursor-pointer place-items-center self-end text-gray-400 hover:text-gray-900"
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="self-end text-gray-400 hover:text-gray-900"
                   aria-label={field.name.trim() ? `Quitar ${field.name}` : `Quitar campo ${index + 1}`}
                   onClick={() => setFields(fields.filter((_, fieldIndex) => fieldIndex !== index))}
                 >
                   <X size={14} />
-                </button>
+                </Button>
               ) : null}
             </div>
           ))
@@ -587,35 +563,25 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       {type === 'HR' ? (
         <>
           <Field label="Command" hint="El comando que tiene que pasar. Por ejemplo: npm test." value={command} onChange={setCommand} />
-          <label className="block">
-            <span className={labelClass}>When</span>
-            <span className={hintClass}>Cuándo se corre: al commit, en la tarea o al merge.</span>
-            <select
-              className={inputClass}
-              value={hrWhen}
-              onChange={(event) => setHrWhen(event.target.value as (typeof hrWhenOptions)[number])}
-            >
-              {hrWhenOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label="When"
+            hint="Cuándo se corre: al commit, en la tarea o al merge."
+            value={hrWhen}
+            options={hrWhenOptions.map((option) => ({ value: option, label: option }))}
+            onChange={(value) => setHrWhen(value as (typeof hrWhenOptions)[number])}
+          />
         </>
       ) : null}
-      <label className="block">
-        <span className={labelClass}>Severidad</span>
-        <span className={hintClass}>Obligatoria si siempre se cumple; Recomendada si es una buena práctica.</span>
-        <select className={inputClass} value={severity} onChange={(event) => setSeverity(event.target.value)}>
-          <option value="">Sin indicar (se lee {severityLabel.should})</option>
-          {SEVERITIES.map((option) => (
-            <option key={option} value={option}>
-              {severityLabel[option]} ({option})
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Severidad"
+        hint="Obligatoria si siempre se cumple; Recomendada si es una buena práctica."
+        value={severity}
+        options={[
+          { value: '', label: `Sin indicar (se lee ${severityLabel.should})` },
+          ...SEVERITIES.map((option) => ({ value: option, label: `${severityLabel[option]} (${option})` })),
+        ]}
+        onChange={setSeverity}
+      />
       <Field label="Alcance" hint="Opcional. global, o rutas separadas por comas: src/pagos/**." value={scope} onChange={setScope} />
       <Field label="Origen" hint="Opcional. Quién la definió y por qué." value={origin} onChange={setOrigin} />
       {created ? (
@@ -652,29 +618,29 @@ function NoteEditor({
   onContent: (value: string) => void
   onSave: () => void
 }) {
+  const nameId = useId()
+  const notesId = useId()
   return (
     <div className="mt-4">
-      <label className="block">
-        <span className="text-sm text-gray-700">Nombre de la fuente</span>
-        <span className="mt-1.5 flex items-center rounded-lg border border-gray-200 bg-white px-3 focus-within:border-gray-900">
-          <span className="shrink-0 text-sm text-gray-400">.context/sources/</span>
-          <input
-            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-gray-900 outline-none"
-            value={name}
-            spellCheck={false}
-            onChange={(event) => onName(event.target.value.replace(/\.md$/i, ''))}
-          />
-          <span className="shrink-0 text-sm text-gray-400">.md</span>
-        </span>
-      </label>
-      <label className="mt-4 block">
-        <span className="text-sm text-gray-700">Notas</span>
-        <textarea
-          className="mt-1.5 min-h-52 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm leading-6 text-gray-900 outline-none focus:border-gray-900"
-          value={content}
-          onChange={(event) => onContent(event.target.value)}
+      <Label htmlFor={nameId} className="font-normal text-gray-700">
+        Nombre de la fuente
+      </Label>
+      {/* Input with fixed prefix and suffix: the border and focus ring move to the wrapper. */}
+      <div className="mt-1.5 flex items-center rounded-md border border-input bg-white px-3 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+        <span className="shrink-0 text-sm text-gray-400">.context/sources/</span>
+        <Input
+          id={nameId}
+          className="h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+          value={name}
+          spellCheck={false}
+          onChange={(event) => onName(event.target.value.replace(/\.md$/i, ''))}
         />
-      </label>
+        <span className="shrink-0 text-sm text-gray-400">.md</span>
+      </div>
+      <Label htmlFor={notesId} className="mt-4 font-normal text-gray-700">
+        Notas
+      </Label>
+      <Textarea id={notesId} className="mt-1.5 min-h-52 bg-white leading-6" value={content} onChange={(event) => onContent(event.target.value)} />
       <Button className="mt-4" disabled={saving} onClick={onSave}>
         Guardar notas
       </Button>
@@ -687,13 +653,69 @@ function NoteEditor({
   )
 }
 
-function Field({ label, hint, value, onChange }: { label: string; hint?: string; value: string; onChange: (value: string) => void }) {
+/** Label, optional hint and the control, tied together by id. */
+function FormField({ id, label, hint, children }: { id: string; label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="block">
-      <span className={labelClass}>{label}</span>
+    <div>
+      <Label htmlFor={id} className={labelClass}>
+        {label}
+      </Label>
       {hint ? <span className={hintClass}>{hint}</span> : null}
-      <input className={inputClass} value={value} onChange={(event) => onChange(event.target.value)} />
-    </label>
+      {children}
+    </div>
+  )
+}
+
+function Field({
+  label,
+  hint,
+  value,
+  inputMode,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  value: string
+  inputMode?: 'numeric'
+  onChange: (value: string) => void
+}) {
+  const id = useId()
+  return (
+    <FormField id={id} label={label} hint={hint}>
+      <Input id={id} className={controlClass} inputMode={inputMode} value={value} onChange={(event) => onChange(event.target.value)} />
+    </FormField>
+  )
+}
+
+function SelectField({
+  label,
+  hint,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  value: string
+  options: { value: string; label: string }[]
+  onChange: (value: string) => void
+}) {
+  const id = useId()
+  return (
+    <FormField id={id} label={label} hint={hint}>
+      <Select value={value === '' ? EMPTY_OPTION : value} onValueChange={(next) => onChange(next === EMPTY_OPTION ? '' : next)}>
+        <SelectTrigger id={id} className={controlClass}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value || EMPTY_OPTION} value={option.value === '' ? EMPTY_OPTION : option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </FormField>
   )
 }
 

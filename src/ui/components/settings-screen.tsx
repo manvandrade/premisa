@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -95,7 +96,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
       </header>
       {error ? <p className="mt-3 text-sm text-warning-text">{error}</p> : null}
 
-      <section className="mt-6 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
+      <Card asChild className="mt-6 divide-y divide-gray-100"><section>
         <Row label="Nombre del proyecto" hint="Aparece en el tablero y en los archivos generados.">
           <Input aria-label="Nombre del proyecto" value={name} onChange={(event) => setName(event.target.value)} />
         </Row>
@@ -226,7 +227,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
             ))}
           </div>
         </Row>
-      </section>
+      </section></Card>
     </div>
   )
 }

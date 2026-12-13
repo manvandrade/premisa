@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { ArrowRight, Check, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { TruncatedText } from '@/components/truncated-text'
@@ -67,14 +69,10 @@ export function FittedPreview({
         ) : null}
       </div>
       {overflow.clipped ? (
-        <button
-          type="button"
-          className="mt-3 inline-flex cursor-pointer items-center gap-1 self-start text-sm font-medium text-gray-900 underline-offset-2 hover:underline"
-          onClick={onOpen}
-        >
+        <Button variant="link" size="auto" className="mt-3 gap-1 self-start text-gray-900 underline-offset-2" onClick={onOpen}>
           {moreLabel}
           <ArrowRight size={14} aria-hidden="true" />
-        </button>
+        </Button>
       ) : null}
     </>
   )
@@ -109,7 +107,7 @@ export function PreviewSection({
 }) {
   const iconTone = tone === 'positive' ? 'text-success' : tone === 'negative' ? 'text-negative' : 'text-gray-500'
   return (
-    <section className={`flex min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white ${className}`}>
+    <Card asChild className={`flex min-w-0 shrink-0 flex-col overflow-hidden ${className}`}><section>
       <header className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-3 py-2">
         <Icon size={14} className={`shrink-0 ${iconTone} ${hint ? 'self-start mt-0.5' : ''}`} aria-hidden="true" />
         <div className="min-w-0">
@@ -124,7 +122,7 @@ export function PreviewSection({
         <ul className="divide-y divide-gray-100">{children}</ul>
       </div>
       {after}
-    </section>
+    </section></Card>
   )
 }
 
@@ -164,9 +162,9 @@ export function PreviewRow({
   return (
     <li className={className}>
       {onOpen ? (
-        <button type="button" className="flex w-full cursor-pointer gap-2.5 px-3 py-2.5 text-left hover:bg-gray-50" onClick={onOpen}>
+        <Button variant="surface" size="auto" className="flex w-full items-start gap-2.5 rounded-none px-3 py-2.5 hover:bg-gray-50" onClick={onOpen}>
           {body}
-        </button>
+        </Button>
       ) : (
         <div className="flex gap-2.5 px-3 py-2.5">{body}</div>
       )}

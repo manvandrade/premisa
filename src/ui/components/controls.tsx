@@ -1,7 +1,6 @@
+import { Alert } from '@/components/ui/alert'
 import type { ReactNode } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-
-export const checkboxClass = 'size-4 shrink-0 cursor-pointer accent-gray-900 disabled:cursor-not-allowed disabled:opacity-40'
 
 /** Single-choice filter on shadcn's ToggleGroup. Clicking the active option keeps it selected. */
 export function Segmented<T extends string>({
@@ -54,10 +53,10 @@ export function SelectionStrip({ children, actions }: { children: ReactNode; act
 
 export function AmberNotice({ icon, children, actions }: { icon: ReactNode; children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-notice-border bg-notice px-4 py-3 text-sm text-gray-900">
+    <Alert variant="notice" role="status" className="flex flex-wrap items-center gap-3">
       <span className="shrink-0 text-notice-icon">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
-    </div>
+    </Alert>
   )
 }
