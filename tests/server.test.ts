@@ -108,7 +108,7 @@ describe('premisa api', () => {
         name: 'Box Hyrox',
         language: 'es',
         layers: ['Frontend', 'API'],
-        destinations: { speckit: true, agents: false },
+        destinations: { speckit: true, agents: false, claude: true },
         idPrefixes: { BR: 'RN', AR: 'AR', DT: 'DT', HR: 'HR' },
         product: 'App de reservas de Box Hyrox',
       }),
@@ -118,14 +118,14 @@ describe('premisa api', () => {
       project: string
       product: string
       layers: string[]
-      destinations: { speckit: boolean; agents: boolean }
+      destinations: { speckit: boolean; agents: boolean; claude: boolean }
       idPrefixes: { BR: string; AR: string; DT: string; HR: string }
     }
 
     expect(response.status).toBe(200)
     expect(body.project).toBe('Box Hyrox')
     expect(body.layers).toEqual(['Frontend', 'API'])
-    expect(body.destinations).toEqual({ speckit: true, agents: false })
+    expect(body.destinations).toEqual({ speckit: true, agents: false, claude: true })
     expect(body.idPrefixes).toEqual({ BR: 'RN', AR: 'AR', DT: 'DT', HR: 'HR' })
     expect(body.product).toBe('App de reservas de Box Hyrox')
   })
@@ -136,7 +136,7 @@ describe('premisa api', () => {
       app.request('/api/config', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'Box Hyrox', language: 'es', layers: [], destinations: { speckit: true, agents: true }, product }),
+        body: JSON.stringify({ name: 'Box Hyrox', language: 'es', layers: [], destinations: { speckit: true, agents: true, claude: false }, product }),
       })
     expect((await post(3)).status).toBe(400)
     expect((await post('x'.repeat(4001))).status).toBe(400)

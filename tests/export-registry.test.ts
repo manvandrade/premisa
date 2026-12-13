@@ -46,27 +46,29 @@ function registryWithNotes() {
 }
 
 describe('default export registry', () => {
-  it('registers AGENTS.md and Spec Kit, AGENTS.md first and Spec Kit last', () => {
-    expect(defaultRegistry.destinations.map((destination) => destination.id)).toEqual(['agents', 'speckit'])
+  it('registers AGENTS.md, CLAUDE.md and Spec Kit, AGENTS.md first and Spec Kit last', () => {
+    expect(defaultRegistry.destinations.map((destination) => destination.id)).toEqual(['agents', 'claude', 'speckit'])
     expect(defaultRegistry.adapters.map((adapter) => [adapter.id, adapter.destination, adapter.path])).toEqual([
       ['agents', 'agents', 'AGENTS.md'],
+      ['claude', 'claude', 'CLAUDE.md'],
       ['constitution', 'speckit', '.specify/memory/constitution.md'],
       ['brief', 'speckit', '.context/brief.md'],
     ])
   })
 
-  it('reads destinations from config, on unless set to false', () => {
-    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, speckit: true })
-    expect(configuredDestinations({ destinations: { speckit: false } }, defaultRegistry)).toEqual({ agents: true, speckit: false })
-    expect(configuredDestinations({ destinations: 'nope' }, defaultRegistry)).toEqual({ agents: true, speckit: true })
+  it('reads destinations from config; without a value, optional ones (CLAUDE.md) stay off', () => {
+    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, claude: false, speckit: true })
+    expect(configuredDestinations({ destinations: { speckit: false, claude: true } }, defaultRegistry)).toEqual({ agents: true, claude: true, speckit: false })
+    expect(configuredDestinations({ destinations: 'nope' }, defaultRegistry)).toEqual({ agents: true, claude: false, speckit: true })
   })
 
   it('lists enabled adapters in destination order', () => {
     const ids = (destinations: Record<string, boolean>) => enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id)
-    expect(ids({ agents: true, speckit: true })).toEqual(['agents', 'constitution', 'brief'])
-    expect(ids({ agents: true, speckit: false })).toEqual(['agents'])
-    expect(ids({ agents: false, speckit: true })).toEqual(['constitution', 'brief'])
-    expect(ids({ agents: false, speckit: false })).toEqual([])
+    expect(ids({ agents: true, claude: true, speckit: true })).toEqual(['agents', 'claude', 'constitution', 'brief'])
+    expect(ids({ agents: true, claude: false, speckit: true })).toEqual(['agents', 'constitution', 'brief'])
+    expect(ids({ agents: true, claude: false, speckit: false })).toEqual(['agents'])
+    expect(ids({ agents: false, claude: false, speckit: true })).toEqual(['constitution', 'brief'])
+    expect(ids({ agents: false, claude: false, speckit: false })).toEqual([])
   })
 
 })
@@ -81,8 +83,8 @@ describe('createExportRegistry', () => {
 
   it('places a new destination between AGENTS.md and Spec Kit', () => {
     const registry = registryWithNotes()
-    expect(registry.destinations.map((destination) => destination.id)).toEqual(['agents', 'notes', 'speckit'])
-    expect(registry.adapters.map((adapter) => adapter.id)).toEqual(['agents', 'notes', 'constitution', 'brief'])
+    expect(registry.destinations.map((destination) => destination.id)).toEqual(['agents', 'claude', 'notes', 'speckit'])
+    expect(registry.adapters.map((adapter) => adapter.id)).toEqual(['agents', 'claude', 'notes', 'constitution', 'brief'])
   })
 })
 

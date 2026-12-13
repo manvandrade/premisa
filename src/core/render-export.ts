@@ -235,12 +235,19 @@ export function renderExportFile(
   includeProposed: boolean,
   context: ExportContext = {},
 ): MergeBlockResult {
+  if (keepsUserFile(adapter, existing)) return { ok: true, content: existing! }
   const merged = mergePremisaBlock(existing, renderExportBlock(adapter, items, includeProposed, context))
   if (!merged.ok) return merged
   if ((existing === null || existing.length === 0) && adapter.fileTitle) {
     return { ok: true, content: `# ${adapter.fileTitle}\n\n${merged.content}` }
   }
   return merged
+}
+
+/** True when the adapter leaves this file alone: it exists, it is the user's and it has no premisa markers. */
+export function keepsUserFile(adapter: ExportAdapter, existing: string | null): boolean {
+  if (!adapter.keepUserFile || existing === null || existing.length === 0) return false
+  return !existing.includes(START_MARKER) && !existing.includes(END_MARKER)
 }
 
 export function markerInText(text: string | undefined): boolean {

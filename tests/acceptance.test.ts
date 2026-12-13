@@ -35,6 +35,10 @@ describe('acceptance: existing ids and prefixes never change', () => {
     const dir = copyProject()
     const before = idSnapshot(dir)
 
+    // CLAUDE.md is optional: turn it on so every adapter is written.
+    expect(
+      saveSettings(dir, { name: 'Test Project', language: 'es', layers: ['Frontend', 'API', 'MongoDB'], destinations: { agents: true, claude: true, speckit: true } }),
+    ).toEqual({ ok: true })
     expect(writeExports(dir, defaultRegistry.adapters.map((adapter) => adapter.id), false)).toMatchObject({ ok: true })
     expect(writeExports(dir, defaultRegistry.adapters.map((adapter) => adapter.id), true)).toMatchObject({ ok: true })
     expect(

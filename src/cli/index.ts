@@ -1,10 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { Command } from 'commander'
 import { formatIssue, runCheck } from '../core/check'
 import { defaultRegistry } from '../core/adapters'
 import { findAdapter } from '../core/export-registry'
 import { loadContext } from '../core/load-context'
-import { exportItemCount, itemToExport, itemsForExport } from '../core/render-export'
+import { exportItemCount, itemToExport, itemsForExport, keepsUserFile } from '../core/render-export'
 import { exportFilePath, writeExports } from '../core/write-exports'
 import { initContext } from '../core/init-context'
 
@@ -64,7 +65,13 @@ program
       return
     }
     if (!result.written.includes(adapter.id)) {
-      console.log(`${adapter.path} sin cambios`)
+      const file = exportFilePath(root, adapter)
+      const kept = existsSync(file) && keepsUserFile(adapter, readFileSync(file, 'utf8'))
+      console.log(kept ? `${adapter.path} ya existe y no se modifica` : `${adapter.path} sin cambios`)
+      return
+    }
+    if (adapter.holdsItems === false) {
+      console.log(exportFilePath(root, adapter))
       return
     }
     const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
