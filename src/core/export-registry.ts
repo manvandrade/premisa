@@ -20,6 +20,14 @@ export type ExportDestination = {
   afterWrite?: { text: string; command: string }
   /** Whether the destination is on when config.yml does not say. Defaults to true. */
   defaultEnabled?: boolean
+  /**
+   * Paths (relative to the project root) that show the repo already uses this tool; any of
+   * them makes premisa suggest the destination when asking. Without it, the suggestion is
+   * `defaultEnabled`.
+   */
+  detect?: readonly string[]
+  /** Marked «Recomendado» when premisa asks which destinations to use. */
+  recommended?: boolean
 }
 
 /**
@@ -101,6 +109,13 @@ export function configuredDestinations(config: Record<string, unknown>, registry
       return [destination.id, typeof value === 'boolean' ? value : destination.defaultEnabled !== false]
     }),
   )
+}
+
+/** True once config.yml lists at least one destination: the user chose them (init, Generar or Ajustes). */
+export function destinationsChosen(config: Record<string, unknown>): boolean {
+  const raw = config.destinations
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false
+  return Object.values(raw).some((value) => typeof value === 'boolean')
 }
 
 /** Adapters whose destination is on, in destination order. */

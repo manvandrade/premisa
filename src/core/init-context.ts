@@ -1,12 +1,19 @@
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { stringify } from 'yaml'
+import { sortByDestination } from './destinations'
 
 const INITIAL_CONFIG = 'layers: []\n'
 
 export type InitContextResult = { ok: true; warnings: string[] } | { ok: false; message: string }
 
-export function initContext(root: string): InitContextResult {
+export type InitContextOptions = {
+  /** Destinations the user chose; written to config.yml. Omitted: Generar asks later. */
+  destinations?: Record<string, boolean>
+}
+
+export function initContext(root: string, options: InitContextOptions = {}): InitContextResult {
   const resolved = path.resolve(root)
   if (!isDirectory(resolved)) return { ok: false, message: `Directory not found: ${resolved}` }
 
@@ -21,7 +28,7 @@ export function initContext(root: string): InitContextResult {
   try {
     mkdirSync(path.join(tmp, 'items'), { recursive: true })
     mkdirSync(path.join(tmp, 'sources'), { recursive: true })
-    writeFileSync(path.join(tmp, 'config.yml'), INITIAL_CONFIG)
+    writeFileSync(path.join(tmp, 'config.yml'), initialConfig(options.destinations))
     renameSync(tmp, contextDir)
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true })
@@ -30,6 +37,12 @@ export function initContext(root: string): InitContextResult {
   }
 
   return { ok: true, warnings }
+}
+
+function initialConfig(destinations: Record<string, boolean> | undefined): string {
+  if (!destinations) return INITIAL_CONFIG
+  const ordered = Object.fromEntries(sortByDestination(Object.entries(destinations), ([name]) => name))
+  return INITIAL_CONFIG + stringify({ destinations: ordered })
 }
 
 function exists(filePath: string): boolean {

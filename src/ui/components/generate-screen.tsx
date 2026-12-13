@@ -47,7 +47,17 @@ const leavingText: Record<LeavingReason, string> = {
 }
 const EMPTY_FILES: ExportFiles = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, null]))
 
-export function GenerateScreen({ data, onReview, onOpenSettings }: { data: BoardData; onReview: () => void; onOpenSettings: () => void }) {
+export function GenerateScreen({
+  data,
+  onReview,
+  onOpenSettings,
+  onDestinationsSaved,
+}: {
+  data: BoardData
+  onReview: () => void
+  onOpenSettings: () => void
+  onDestinationsSaved: () => void
+}) {
   const destinationsKey = JSON.stringify(data.destinations ?? {})
   const destinations = useMemo(() => configuredDestinations({ destinations: data.destinations }, registry), [destinationsKey])
   // Only files of destinations enabled in Ajustes, AGENTS.md first and Spec Kit last.
@@ -167,6 +177,16 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
         <div className="mt-5">
           <MissingContextNotice />
         </div>
+      </div>
+    )
+  }
+
+  // Asked once, before anything else: which files premisa may write. Older boards without the flag skip it.
+  if (data.destinationsChosen === false) {
+    return (
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
+        <DestinationChoice suggested={data.suggestedDestinations ?? destinations} onSaved={onDestinationsSaved} />
       </div>
     )
   }
@@ -400,6 +420,79 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
         </section></Card>
       ) : null}
     </div>
+  )
+}
+
+/** First visit to Generar: the user picks the destinations, preselected from what the repo has. */
+function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, boolean>; onSaved: () => void }) {
+  const [chosen, setChosen] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(registry.destinations.map((destination) => [destination.id, suggested[destination.id] === true])),
+  )
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const none = registry.destinations.every((destination) => !chosen[destination.id])
+  // CLAUDE.md only imports AGENTS.md: without it the import points nowhere.
+  const dangling = chosen.claude === true && chosen.agents !== true
+
+  async function save() {
+    if (none || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      await apiFetch('/api/destinations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ destinations: chosen }),
+      })
+      onSaved()
+    } catch {
+      setError('No se pudieron guardar los destinos.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card asChild className="mt-5 max-w-2xl p-5 sm:p-6">
+      <section aria-labelledby="destination-choice-title">
+        <h2 id="destination-choice-title" className="text-base font-semibold text-gray-900">
+          ¿Qué archivos va a generar premisa?
+        </h2>
+        <p className="mt-1 text-sm leading-6 text-gray-500">
+          Premisa solo escribe en los destinos que elijas. Lo marcado viene de lo que ya hay en el repo. Puedes cambiarlo después en Ajustes.
+        </p>
+        <ul className="mt-4 divide-y divide-gray-100 rounded-lg border border-gray-200">
+          {registry.destinations.map((destination) => (
+            <li key={destination.id} className="flex gap-3 px-3.5 py-3">
+              <Checkbox
+                id={`destination-${destination.id}`}
+                className="mt-0.5"
+                checked={chosen[destination.id] === true}
+                onCheckedChange={(value) => setChosen((current) => ({ ...current, [destination.id]: value === true }))}
+              />
+              <Label htmlFor={`destination-${destination.id}`} className="block min-w-0 flex-1 cursor-pointer font-normal leading-normal">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-gray-900">{destination.label}</span>
+                  {destination.recommended ? <Badge variant="secondary">Recomendado</Badge> : null}
+                </span>
+                <span className="mt-0.5 block text-xs text-gray-500">{destination.detail}</span>
+                <span className="mt-0.5 block truncate font-mono text-xs text-gray-400">{destinationFiles(destination.id)}</span>
+                {destination.detect && suggested[destination.id] ? (
+                  <span className="mt-1 block text-xs text-gray-500">Sugerido: el repo ya tiene {destination.detect.join(' o ')}</span>
+                ) : null}
+              </Label>
+            </li>
+          ))}
+        </ul>
+        {dangling ? <p className="mt-3 text-xs text-warning-text">CLAUDE.md solo apunta a AGENTS.md. Actívalo también para que sirva de algo.</p> : null}
+        {error ? <p className="mt-3 text-sm text-alert-error-text">{error}</p> : null}
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-gray-400">{none ? 'Elige al menos un destino.' : 'Se guarda en .context/config.yml.'}</p>
+          <Button className="w-full justify-center pointer-coarse:h-11 sm:w-auto" disabled={none || saving} onClick={() => void save()}>
+            {saving ? 'Guardando…' : 'Guardar y continuar'}
+          </Button>
+        </div>
+      </section>
+    </Card>
   )
 }
 

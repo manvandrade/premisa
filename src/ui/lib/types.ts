@@ -107,6 +107,10 @@ export type BoardData = {
   /** Producto text from config.yml, used by the brief. */
   product?: string
   destinations?: Destinations
+  /** False until config.yml lists the destinations: Generar asks once. */
+  destinationsChosen?: boolean
+  /** Preselection for that question, from what the repo has (.specify/, CLAUDE.md…). */
+  suggestedDestinations?: Destinations
   idPrefixes?: IdPrefixes
   items: BoardItem[]
   issues: ItemIssue[]

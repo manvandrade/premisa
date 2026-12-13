@@ -9,7 +9,8 @@ import { itemToExport, renderExportFile } from './render-export'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
 import { defaultRegistry } from './adapters'
-import { configuredDestinations, enabledAdapters, type Destinations } from './export-registry'
+import { configuredDestinations, destinationsChosen, enabledAdapters, type Destinations } from './export-registry'
+import { suggestedDestinations } from './suggest-destinations'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
 import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
@@ -81,6 +82,10 @@ export type BoardView = {
   /** Producto text from config.yml ('' when unset). */
   product: string
   destinations: Destinations
+  /** False until config.yml lists the destinations: Generar asks once. */
+  destinationsChosen: boolean
+  /** What the repo suggests (.specify/, CLAUDE.md…), to preselect when asking. */
+  suggestedDestinations: Destinations
   idPrefixes: IdPrefixes
   items: BoardViewItem[]
   issues: Issue[]
@@ -109,6 +114,8 @@ export function presentBoard(root: string): BoardView {
     language: config.ok ? configuredLanguage(config.config as Record<string, unknown>) : 'es',
     product: config.ok ? (config.config.product ?? '').trim() : '',
     destinations,
+    destinationsChosen: config.ok && destinationsChosen(config.config as Record<string, unknown>),
+    suggestedDestinations: suggestedDestinations(root, defaultRegistry),
     idPrefixes: config.ok ? readIdPrefixes(config.config as Record<string, unknown>) : { ...DEFAULT_ID_PREFIXES },
     items,
     issues: check.issues,

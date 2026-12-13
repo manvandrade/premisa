@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { createInterface } from 'node:readline/promises'
 import { Command } from 'commander'
 import { formatIssue, runCheck } from '../core/check'
 import { defaultRegistry } from '../core/adapters'
-import { findAdapter } from '../core/export-registry'
+import { findAdapter, type Destinations } from '../core/export-registry'
+import { suggestedDestinations } from '../core/suggest-destinations'
 import { loadContext } from '../core/load-context'
 import { exportItemCount, itemToExport, itemsForExport, keepsUserFile } from '../core/render-export'
 import { exportFilePath, writeExports } from '../core/write-exports'
@@ -27,15 +29,32 @@ program
 program
   .command('init')
   .argument('[dir]', 'project directory', process.cwd())
-  .description('Create .context directories and a valid config.yml')
-  .action((dir: string) => {
-    const result = initContext(dir)
+  .option('--destinations <ids>', `files premisa may write, comma separated: ${defaultRegistry.destinations.map((destination) => destination.id).join(', ')}`)
+  .description('Create .context directories and a valid config.yml, and choose the destinations')
+  .action(async (dir: string, options: { destinations?: string }) => {
+    let destinations: Destinations
+    if (options.destinations !== undefined) {
+      const parsed = parseDestinationList(options.destinations)
+      if (!parsed.ok) {
+        console.log(`unknown-destination ${parsed.unknown}`)
+        process.exitCode = 1
+        return
+      }
+      destinations = parsed.destinations
+    } else {
+      const suggested = suggestedDestinations(dir)
+      // Without a terminal (CI, scripts) the suggestion is taken as is; it can be changed in Ajustes.
+      destinations = process.stdin.isTTY && process.stdout.isTTY ? await askDestinations(suggested) : suggested
+    }
+    const result = initContext(dir, { destinations })
     if (!result.ok) {
       console.log(result.message)
       process.exitCode = 1
       return
     }
     for (const warning of result.warnings) console.log(warning)
+    const chosen = defaultRegistry.destinations.filter((destination) => destinations[destination.id]).map((destination) => destination.label)
+    console.log(`Destinos: ${chosen.length > 0 ? chosen.join(', ') : 'ninguno'}. Puedes cambiarlos en Ajustes.`)
   })
 
 program
@@ -78,4 +97,43 @@ program
     console.log(`${exportFilePath(root, adapter)}: ${exportItemCount(adapter, items)} ítems`)
   })
 
-program.parse()
+/** `agents,claude` → every registered destination on or off; the first unknown id fails. */
+function parseDestinationList(list: string): { ok: true; destinations: Destinations } | { ok: false; unknown: string } {
+  const ids = list.split(',').map((id) => id.trim()).filter((id) => id.length > 0)
+  const known = defaultRegistry.destinations.map((destination) => destination.id)
+  const unknown = ids.find((id) => !known.includes(id))
+  if (unknown !== undefined) return { ok: false, unknown }
+  return { ok: true, destinations: Object.fromEntries(known.map((id) => [id, ids.includes(id)])) }
+}
+
+/** Enter keeps the suggestion; y/yes and n/no answer; anything else is null. */
+function parseYesNo(raw: string, suggestion: boolean): boolean | null {
+  const answer = raw.trim().toLowerCase()
+  if (answer === '') return suggestion
+  if (answer === 'y' || answer === 'yes') return true
+  if (answer === 'n' || answer === 'no') return false
+  return null
+}
+
+/** One yes/no question per destination, in destination order; Enter keeps the suggestion. */
+async function askDestinations(suggested: Destinations): Promise<Destinations> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  try {
+    console.log('¿Qué archivos va a generar premisa? (Enter acepta la sugerencia)')
+    const chosen: Destinations = {}
+    for (const destination of defaultRegistry.destinations) {
+      const suggestion = suggested[destination.id] === true
+      const note = destination.recommended ? ' (recomendado)' : ''
+      const question = `  ${destination.label}${note}: ${destination.detail} ${suggestion ? '[Y/n]' : '[y/N]'} `
+      let answer = parseYesNo(await rl.question(question), suggestion)
+      // Anything other than y, n or Enter asks again instead of guessing.
+      while (answer === null) answer = parseYesNo(await rl.question('  Responde y o n: '), suggestion)
+      chosen[destination.id] = answer
+    }
+    return chosen
+  } finally {
+    rl.close()
+  }
+}
+
+await program.parseAsync()

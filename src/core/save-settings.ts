@@ -37,12 +37,7 @@ export function saveSettings(root: string, input: SettingsInput): SaveSettingsRe
   else next.name = name
   next.language = language
   next.layers = layers
-  const current = next.destinations
-  const merged: Record<string, unknown> = {
-    ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
-    ...input.destinations,
-  }
-  next.destinations = Object.fromEntries(sortByDestination(Object.entries(merged), ([name]) => name))
+  next.destinations = mergeDestinations(next.destinations, input.destinations)
   if (input.product !== undefined) {
     const product = input.product.replace(/\r\n/g, '\n').trim()
     if (product.length === 0) delete next.product
@@ -55,4 +50,26 @@ export function saveSettings(root: string, input: SettingsInput): SaveSettingsRe
   }
   writeFileSync(file, stringify(next))
   return { ok: true }
+}
+
+/** Stores only the destination choice (Generar asks for it once); the rest of config.yml is kept. */
+export function saveDestinations(root: string, destinations: Record<string, boolean>): SaveSettingsResult {
+  const loaded = loadConfig(root)
+  if (!loaded.ok) return { ok: false, message: loaded.message }
+  const file = path.join(root, '.context', 'config.yml')
+  const data = parse(readFileSync(file, 'utf8'))
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, message: 'Invalid config' }
+  const next = data as Record<string, unknown>
+  next.destinations = mergeDestinations(next.destinations, destinations)
+  writeFileSync(file, stringify(next))
+  return { ok: true }
+}
+
+/** Current destinations with the new values on top, in destination order (AGENTS.md first, Spec Kit last). */
+export function mergeDestinations(current: unknown, destinations: Record<string, boolean>): Record<string, unknown> {
+  const merged: Record<string, unknown> = {
+    ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
+    ...destinations,
+  }
+  return Object.fromEntries(sortByDestination(Object.entries(merged), ([name]) => name))
 }
