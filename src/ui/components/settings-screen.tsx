@@ -93,7 +93,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
           Guardar cambios
         </Button>
       </header>
-      {error ? <p className="mt-3 text-sm text-[#8a5a12]">{error}</p> : null}
+      {error ? <p className="mt-3 text-sm text-warning-text">{error}</p> : null}
 
       <section className="mt-6 divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
         <Row label="Nombre del proyecto" hint="Aparece en el tablero y en los archivos generados.">

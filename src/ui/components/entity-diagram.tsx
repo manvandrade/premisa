@@ -5,10 +5,10 @@ import type { BoardItem } from '@/lib/types'
 import { IdPill } from '@/components/item-badges'
 import '@xyflow/react/dist/style.css'
 
-const edgeStyle = { stroke: '#d1d5dc', strokeWidth: 1.25 }
-const markerEnd = { type: MarkerType.ArrowClosed, color: '#99a1af', width: 16, height: 16 }
-const labelStyle = { fill: '#99a1af', fontSize: 12, fontWeight: 500 }
-const labelBg = { fill: '#ffffff' }
+const edgeStyle = { stroke: 'var(--diagram-edge)', strokeWidth: 1.25 }
+const markerEnd = { type: MarkerType.ArrowClosed, color: 'var(--diagram-label)', width: 16, height: 16 }
+const labelStyle = { fill: 'var(--diagram-label)', fontSize: 12, fontWeight: 500 }
+const labelBg = { fill: 'var(--diagram-surface)' }
 // Relations of the selected entity: same accent and weight as its selection ring.
 const activeEdgeStyle = { stroke: 'var(--selection)', strokeWidth: 2 }
 const activeMarkerEnd = { type: MarkerType.ArrowClosed, color: 'var(--selection)', width: 16, height: 16 }

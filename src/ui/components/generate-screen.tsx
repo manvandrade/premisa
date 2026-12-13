@@ -218,9 +218,9 @@ export function GenerateScreen({ data, onReview, onOpenSettings }: { data: Board
       {nothingToExport ? <p className="mt-4 text-sm text-gray-500">Todavía no hay ítems para exportar.</p> : null}
 
       {pending.length > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f3e6c4] bg-[#fff8ea] px-4 py-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-notice-border bg-notice px-4 py-3">
           <p className="flex flex-wrap items-center gap-2 text-sm text-gray-900">
-            <Clock size={16} className="text-[#c4a15a]" />
+            <Clock size={16} className="text-notice-icon" />
             <span>
               {pending.length} {pending.length === 1 ? 'ítem' : 'ítems'} sin confirmar {pending.length === 1 ? 'queda' : 'quedan'} fuera:
             </span>

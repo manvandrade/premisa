@@ -16,6 +16,7 @@ import { useMemo, useRef, useState } from 'react'
 import type { BoardItem } from '@/lib/types'
 import { Segmented } from '@/components/controls'
 import { IdPill } from '@/components/item-badges'
+import { diagramPalette, type DiagramPalette } from '@/lib/theme'
 import '@xyflow/react/dist/style.css'
 
 
@@ -27,12 +28,12 @@ function ProposedTag() {
   return <span className="ml-auto rounded bg-status-proposed-soft px-1.5 py-0.5 text-xs font-medium text-status-proposed-text">Propuesto</span>
 }
 
-const edgeStyle = { stroke: '#d1d5dc', strokeWidth: 1.25 }
+const edgeStyle = { stroke: 'var(--diagram-edge)', strokeWidth: 1.25 }
 // Decision column, gap and outcome column at zoom 1, plus the canvas offset.
 const DIAGRAM_WIDTH = 470 + 250 + 12
-const markerEnd = { type: MarkerType.ArrowClosed, color: '#99a1af', width: 16, height: 16 }
-const labelStyle = { fill: '#99a1af', fontSize: 12, fontWeight: 500 }
-const labelBg = { fill: '#ffffff' }
+const markerEnd = { type: MarkerType.ArrowClosed, color: 'var(--diagram-label)', width: 16, height: 16 }
+const labelStyle = { fill: 'var(--diagram-label)', fontSize: 12, fontWeight: 500 }
+const labelBg = { fill: 'var(--diagram-surface)' }
 
 export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
   const flows = flowNames(items)
@@ -423,23 +424,24 @@ function decisionSvg(items: BoardItem[], flow: string): string {
   const width = 760
   const row = 150
   const top = 28
+  const c = diagramPalette()
   const parts = [
-    pill(180, top, 400, 36, flowTrigger(flow), '#ffffff', '#101828', '#e5e7eb'),
-    arrow(380, top + 36, 380, top + 64),
+    pill(180, top, 400, 36, flowTrigger(flow), c.surface, c.text, c.border),
+    arrow(c, 380, top + 36, 380, top + 64),
   ]
   items.forEach((item, index) => {
     const y = top + 72 + index * row
-    parts.push(box(40, y, 340, 78, item.id, asQuestion(item.when ?? item.title)))
-    parts.push(box(470, y + 16, 250, 48, '', item.then ?? '', true))
-    parts.push(`<text x="430" y="${y + 44}" font-size="12" fill="#99a1af">Sí</text>`)
-    parts.push(arrow(380, y + 40, 470, y + 40))
-    parts.push(`<text x="392" y="${y + 108}" font-size="12" fill="#99a1af">No</text>`)
-    parts.push(arrow(210, y + 78, 210, y + row))
+    parts.push(box(c, 40, y, 340, 78, item.id, asQuestion(item.when ?? item.title), { proposed: item.status === 'propuesto' }))
+    parts.push(box(c, 470, y + 16, 250, 48, '', item.then ?? '', { plain: true }))
+    parts.push(`<text x="430" y="${y + 44}" font-size="12" fill="${c.label}">Sí</text>`)
+    parts.push(arrow(c, 380, y + 40, 470, y + 40))
+    parts.push(`<text x="392" y="${y + 108}" font-size="12" fill="${c.label}">No</text>`)
+    parts.push(arrow(c, 210, y + 78, 210, y + row))
   })
   const endY = top + 72 + items.length * row
-  parts.push(pill(90, endY, 240, 40, flowSuccess(flow), '#101828', '#ffffff', '#101828'))
+  parts.push(pill(90, endY, 240, 40, flowSuccess(flow), c.text, c.surface, c.text))
   const height = endY + 64
-  const marker = '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#99a1af"/></marker></defs>'
+  const marker = `<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="${c.label}"/></marker></defs>`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${marker}${parts.join('')}</svg>`
 }
 
@@ -447,16 +449,28 @@ function pill(x: number, y: number, width: number, height: number, text: string,
   return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${height / 2}" fill="${fill}" stroke="${stroke}"/><text x="${x + width / 2}" y="${y + height / 2 + 5}" text-anchor="middle" font-size="13" font-weight="600" fill="${color}">${escapeXml(text)}</text>`
 }
 
-function box(x: number, y: number, width: number, height: number, id: string, text: string, plain = false): string {
+function box(
+  c: DiagramPalette,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  id: string,
+  text: string,
+  { plain = false, proposed = false }: { plain?: boolean; proposed?: boolean } = {},
+): string {
   const title = id
-    ? `<text x="${x + 16}" y="${y + 24}" font-size="11" fill="#99a1af">${escapeXml(id)}  Decisión</text><text x="${x + 16}" y="${y + 50}" font-size="14" font-weight="600" fill="#101828">${escapeXml(text)}</text>`
-    : `<text x="${x + 16}" y="${y + height / 2 + 5}" font-size="13" fill="#101828">${escapeXml(text)}</text>`
-  const fill = plain ? '#f3f4f6' : '#ffffff'
-  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${fill}" stroke="#e5e7eb"/>${title}`
+    ? `<text x="${x + 16}" y="${y + 24}" font-size="11" fill="${c.label}">${escapeXml(id)}  Decisión${proposed ? ' · Propuesto' : ''}</text><text x="${x + 16}" y="${y + 50}" font-size="14" font-weight="600" fill="${c.text}">${escapeXml(text)}</text>`
+    : `<text x="${x + 16}" y="${y + height / 2 + 5}" font-size="13" fill="${c.text}">${escapeXml(text)}</text>`
+  // Proposed decisions look like proposed entities: dashed outline and soft fill.
+  const fill = proposed ? c.proposedFill : plain ? c.fill : c.surface
+  const stroke = proposed ? c.proposedBorder : c.border
+  const dash = proposed ? ' stroke-dasharray="4 3"' : ''
+  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${fill}" stroke="${stroke}"${dash}/>${title}`
 }
 
-function arrow(x1: number, y1: number, x2: number, y2: number): string {
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d1d5dc" stroke-width="1.25" marker-end="url(#arrow)"/>`
+function arrow(c: DiagramPalette, x1: number, y1: number, x2: number, y2: number): string {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c.edge}" stroke-width="1.25" marker-end="url(#arrow)"/>`
 }
 
 function escapeXml(value: string): string {
@@ -486,7 +500,7 @@ async function downloadSvgPng(filename: string, svg: string) {
     const context = canvas.getContext('2d')
     if (!context) return
     context.scale(2, 2)
-    context.fillStyle = '#ffffff'
+    context.fillStyle = diagramPalette().surface
     context.fillRect(0, 0, image.width, image.height)
     context.drawImage(image, 0, 0)
     const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
