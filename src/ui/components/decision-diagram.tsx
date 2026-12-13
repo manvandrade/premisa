@@ -19,6 +19,14 @@ import { IdPill } from '@/components/item-badges'
 import '@xyflow/react/dist/style.css'
 
 
+/** Same look as a proposed entity: dashed slate outline, soft fill and a «Propuesto» tag. */
+const decisionTone = (proposed: boolean) =>
+  proposed ? 'border-dashed border-status-proposed-border bg-status-proposed-soft hover:border-slate-500' : 'border-gray-200 bg-white hover:border-gray-300'
+
+function ProposedTag() {
+  return <span className="ml-auto rounded bg-status-proposed-soft px-1.5 py-0.5 text-xs font-medium text-status-proposed-text">Propuesto</span>
+}
+
 const edgeStyle = { stroke: '#d1d5dc', strokeWidth: 1.25 }
 // Decision column, gap and outcome column at zoom 1, plus the canvas offset.
 const DIAGRAM_WIDTH = 470 + 250 + 12
@@ -76,7 +84,7 @@ export function DecisionDiagram({ items, onOpenItem }: { items: BoardItem[]; onO
           <DecisionList items={chain} flow={activeFlow} onOpen={onOpenItem} />
           <div className="mx-auto hidden overflow-hidden @3xl:block" style={{ height: graph.height, width: DIAGRAM_WIDTH }}>
           <FlowCanvas
-            key={graph.nodes.map((node) => `${node.id}:${String(node.data.label ?? '')}:${String(node.data.question ?? '')}`).join('|')}
+            key={graph.nodes.map((node) => `${node.id}:${String(node.data.label ?? '')}:${String(node.data.question ?? '')}:${node.data.proposed === true}`).join('|')}
             nodes={graph.nodes}
             edges={graph.edges}
           />
@@ -105,11 +113,16 @@ function DecisionList({ items, flow, onOpen }: { items: BoardItem[]; flow: strin
       {items.map((item, index) => (
         <li key={item.id}>
           {connector(index === 0 ? undefined : 'No')}
-          <div className="rounded-xl border border-gray-200 bg-white">
-            <button type="button" className="block w-full cursor-pointer rounded-t-xl px-3 py-2.5 text-left hover:bg-gray-50" onClick={() => onOpen(item.id)}>
+          <div className={`rounded-xl border ${decisionTone(item.status === 'propuesto')}`}>
+            <button
+              type="button"
+              className={`block w-full cursor-pointer rounded-t-xl px-3 py-2.5 text-left ${item.status === 'propuesto' ? '' : 'hover:bg-gray-50'}`}
+              onClick={() => onOpen(item.id)}
+            >
               <span className="flex items-center gap-2 text-xs text-gray-400">
                 <IdPill id={item.id} />
                 Paso {index + 1}
+                {item.status === 'propuesto' ? <ProposedTag /> : null}
               </span>
               <span className="mt-1.5 block text-sm leading-5 font-medium text-gray-900">{asQuestion(item.when ?? item.title)}</span>
             </button>
@@ -142,16 +155,18 @@ function DecisionNode({ data }: NodeProps) {
   const id = String(data.id ?? '')
   const question = String(data.question ?? '')
   const onOpen = data.onOpen as (id: string) => void
+  const proposed = data.proposed === true
   return (
     <button
       type="button"
-      className="pointer-events-auto! w-[360px] cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-3 text-left"
+      className={`pointer-events-auto! w-[360px] cursor-pointer rounded-xl border px-4 py-3 text-left transition-[border-color] duration-150 ${decisionTone(proposed)}`}
       onClick={() => onOpen(id)}
     >
       <Handle type="target" position={Position.Top} className="!size-1 !border-0 !bg-transparent" />
       <span className="flex items-center gap-2 text-xs text-gray-400">
         <IdPill id={id} />
         Decisión
+        {proposed ? <ProposedTag /> : null}
       </span>
       <span className="mt-1.5 block text-[15px] leading-5 font-medium text-gray-900">{question}</span>
       <Handle id="yes" type="source" position={Position.Right} className="!size-1 !border-0 !bg-transparent" />
@@ -310,7 +325,7 @@ function buildGraph(items: BoardItem[], flow: string, onOpen: (id: string) => vo
       id: item.id,
       type: 'decision',
       position: { x: 0, y },
-      data: { id: item.id, question: asQuestion(item.when ?? item.title), onOpen },
+      data: { id: item.id, question: asQuestion(item.when ?? item.title), proposed: item.status === 'propuesto', onOpen },
       draggable: false,
       className: 'pointer-events-auto',
     })
