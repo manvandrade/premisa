@@ -6,6 +6,7 @@ export const specKitDestination: ExportDestination = {
   id: 'speckit',
   label: 'Spec Kit',
   detail: '.specify/memory/constitution.md y .context/brief.md',
+  detect: ['.specify'],
   afterWrite: {
     text: 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
     command: '/speckit.specify @.context/brief.md',

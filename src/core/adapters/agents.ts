@@ -5,6 +5,8 @@ export const agentsDestination: ExportDestination = {
   id: 'agents',
   label: 'AGENTS.md',
   detail: 'Instrucciones para agentes en la raíz del repo',
+  /** Read by most agents: always suggested, so it has no `detect`. */
+  recommended: true,
 }
 
 /** Points agents to the product and business context instead of repeating it. */

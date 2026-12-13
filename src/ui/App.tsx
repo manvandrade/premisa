@@ -324,7 +324,7 @@ export function App() {
           onSendBack={(note) => changeStatus([itemId], 'propuesto', { note })}
         />
       ) : null}
-      {data && screen === 'generate' ? <GenerateScreen data={data} onReview={() => openReview()} onOpenSettings={() => setScreen('settings')} /> : null}
+      {data && screen === 'generate' ? <GenerateScreen data={data} onReview={() => openReview()} onOpenSettings={() => setScreen('settings')} onDestinationsSaved={() => void reload()} /> : null}
       {data && screen === 'settings' ? <SettingsScreen data={data} onSaved={() => void reload()} /> : null}
       </div>
       <Toaster position="bottom-right" offset={24} mobileOffset={16} toastOptions={{ unstyled: true }} />

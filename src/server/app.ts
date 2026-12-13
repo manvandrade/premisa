@@ -9,7 +9,7 @@ import { buildExtractPrompt } from '../core/extract-prompt'
 import { initContext } from '../core/init-context'
 import { loadContext } from '../core/load-context'
 import { presentBoard } from '../core/present-board'
-import { saveSettings } from '../core/save-settings'
+import { saveDestinations, saveSettings } from '../core/save-settings'
 import { listSources, saveSource } from '../core/save-source'
 import { defaultRegistry } from '../core/adapters'
 import { findAdapter, type Destinations } from '../core/export-registry'
@@ -104,6 +104,17 @@ export function createApp(root: string): Hono {
     const settings = settingsInput(body.value)
     if (!settings) return c.json({ code: 'invalid', message: 'Invalid config' }, 400)
     const result = saveSettings(root, settings)
+    if (!result.ok) return c.json({ code: 'invalid', message: result.message }, 400)
+    return c.json({ saved: true })
+  })
+
+  app.post('/api/destinations', async (c) => {
+    const body = await readJson(c)
+    if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
+    const value = body.value as Record<string, unknown>
+    const destinations = destinationsInput(value?.destinations)
+    if (!destinations) return c.json({ code: 'invalid', message: 'Invalid destinations' }, 400)
+    const result = saveDestinations(root, destinations)
     if (!result.ok) return c.json({ code: 'invalid', message: result.message }, 400)
     return c.json({ saved: true })
   })
@@ -304,12 +315,8 @@ function settingsInput(value: Record<string, unknown>): {
   const destinations = value.destinations
   if (value.product !== undefined && (typeof value.product !== 'string' || value.product.length > MAX_PRODUCT)) return null
   if (typeof value.name !== 'string' || typeof value.language !== 'string' || !Array.isArray(value.layers)) return null
-  if (!destinations || typeof destinations !== 'object' || Array.isArray(destinations)) return null
-  // Exactly the registered destinations, each one a boolean.
-  const record = destinations as Record<string, unknown>
-  const known = defaultRegistry.destinations.map((destination) => destination.id)
-  if (Object.keys(record).some((key) => !known.includes(key))) return null
-  if (known.some((key) => typeof record[key] !== 'boolean')) return null
+  const chosen = destinationsInput(destinations)
+  if (!chosen) return null
   if (!value.layers.every((layer) => typeof layer === 'string')) return null
   const idPrefixes = readPostedPrefixes(value.idPrefixes)
   if (idPrefixes === null) return null
@@ -317,7 +324,7 @@ function settingsInput(value: Record<string, unknown>): {
     name: value.name,
     language: value.language,
     layers: value.layers,
-    destinations: Object.fromEntries(known.map((key) => [key, record[key] === true])),
+    destinations: chosen,
     ...(idPrefixes ? { idPrefixes } : {}),
     ...(typeof value.product === 'string' ? { product: value.product } : {}),
   }
@@ -337,4 +344,14 @@ function readPostedPrefixes(value: unknown): IdPrefixes | undefined | null {
     prefixes[type] = record[type]
   }
   return prefixes
+}
+
+/** Exactly the registered destinations, each one a boolean; null otherwise. */
+function destinationsInput(destinations: unknown): Destinations | null {
+  if (!destinations || typeof destinations !== 'object' || Array.isArray(destinations)) return null
+  const record = destinations as Record<string, unknown>
+  const known = defaultRegistry.destinations.map((destination) => destination.id)
+  if (Object.keys(record).some((key) => !known.includes(key))) return null
+  if (known.some((key) => typeof record[key] !== 'boolean')) return null
+  return Object.fromEntries(known.map((key) => [key, record[key] === true]))
 }

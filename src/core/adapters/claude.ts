@@ -7,6 +7,7 @@ export const claudeDestination: ExportDestination = {
   label: 'CLAUDE.md',
   detail: 'Hace que Claude Code lea AGENTS.md',
   defaultEnabled: false,
+  detect: ['CLAUDE.md', '.claude'],
 }
 
 /** Claude Code import: the content lives in AGENTS.md and is never repeated here. */
