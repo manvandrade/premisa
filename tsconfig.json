@@ -21,7 +21,8 @@
     "src",
     "tests",
     "vitest.config.ts",
-    "vite.config.ts"
+    "vite.config.ts",
+    "tsup.config.ts"
   ],
   "exclude": [
     "src/ui",

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono, type Context } from 'hono'
 import { buildIndex } from '../core/build-index'
 import { inspectSourceRef, runCheck } from '../core/check'
@@ -25,13 +26,13 @@ export const RESTORE_WINDOW_MS = 60_000
 
 const SOURCE_PATH = /^sources\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 
-export function createApp(root: string, options: { format?: FormatStatus } = {}): Hono {
+export function createApp(root: string, options: { format?: FormatStatus; uiDir?: string } = {}): Hono {
   const app = new Hono()
   const discarded = new Map<string, { content: Buffer; at: number }>()
   const format = options.format ?? readFormatStatus(root)
 
-  // Every /api call, including reads, must come from the local UI.
-  app.use('/api/*', async (c, next) => {
+  // Every request, including static files, must come from the local UI.
+  app.use(async (c, next) => {
     if (!isLocalHost(c.req.header('host')) || !isLocalOrigin(c.req.header('origin'))) {
       return c.json({ code: 'forbidden', message: 'Only the local Premisa UI can change files' }, 403)
     }
@@ -239,6 +240,23 @@ export function createApp(root: string, options: { format?: FormatStatus } = {})
     return c.json({ code: result.code, message: result.message }, statusHttp(result.code))
   })
 
+  if (options.uiDir !== undefined) {
+    const uiRoot = path.resolve(options.uiDir)
+    const files = serveStatic({ root: uiRoot })
+    app.use('*', async (c, next) => {
+      if (isApiPath(c.req.path)) return next()
+      return files(c, next)
+    })
+  }
+
+  app.notFound((c) => {
+    if (options.uiDir !== undefined && !blocksSpaFallback(c.req.path)) {
+      const index = path.resolve(options.uiDir, 'index.html')
+      if (existsSync(index)) return c.html(readFileSync(index, 'utf8'))
+    }
+    return c.json({ code: 'not-found', message: 'Not found' }, 404)
+  })
+
   return app
 }
 
@@ -257,6 +275,23 @@ function statusHttp(code: SetStatusCode): 400 | 404 | 409 {
   if (code === 'not-found' || code === 'invalid-id') return 404
   if (code === 'unchanged') return 409
   return 400
+}
+
+function isApiPath(pathname: string): boolean {
+  return pathname === '/api' || pathname.startsWith('/api/')
+}
+
+/** index.html is only for UI routes. /api and any path that leaves the UI directory stay 404. */
+function blocksSpaFallback(pathname: string): boolean {
+  if (isApiPath(pathname)) return true
+  let decoded = pathname
+  try {
+    decoded = decodeURIComponent(pathname)
+  } catch {
+    return true
+  }
+  if (decoded.includes('\\') || decoded.includes('\0')) return true
+  return decoded.split('/').some((segment) => segment === '..')
 }
 
 function isLocalHost(host: string | undefined): boolean {

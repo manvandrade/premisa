@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createInterface } from 'node:readline/promises'
+import { fileURLToPath } from 'node:url'
 import { Command } from 'commander'
+import { servePremisa } from './serve'
+import { premisaVersion } from './version'
 import { formatIssue, runCheck } from '../core/check'
 import { behindFormatHint, ensureCurrentFormat, getProjectFormat, migrateProject, newerFormatMessage } from '../core/migrations'
 import { defaultRegistry } from '../core/adapters'
@@ -17,6 +20,17 @@ const program = new Command()
 
 program
   .name('premisa')
+  .description('Local tool to capture, review and export the context your AI coding agents rely on.')
+  .version(premisaVersion())
+  .argument('[dir]', 'project directory', process.cwd())
+  .option('--no-open', 'do not open the browser')
+  .action((dir: string, options: { open: boolean }) => {
+    // dist/cli/index.js -> ../ui. Absolute so a relative serveStatic root is not resolved from cwd.
+    const uiDir = fileURLToPath(new URL('../ui', import.meta.url))
+    servePremisa(dir, options.open, uiDir)
+  })
+
+program
   .command('check')
   .argument('[dir]', 'project directory', process.cwd())
   .description('Validate context items, references and sources')

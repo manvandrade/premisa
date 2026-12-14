@@ -1,0 +1,4 @@
+# Overrides .gitignore so npm pack can include dist/.
+src/
+tests/
+docs/
