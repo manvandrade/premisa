@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -99,6 +99,58 @@ describe('saveSettings', () => {
   it('rejects a blank layer', () => {
     const root = copyProject()
     expect(saveSettings(root, { name: '', language: 'es', layers: ['API', ' '], destinations: { speckit: true, agents: true } }).ok).toBe(false)
+  })
+
+  it('keeps comments, order and an untouched key', () => {
+    const root = copyProject()
+    const file = path.join(root, '.context', 'config.yml')
+    const original = `# conservar
+name: Viejo
+language: es
+layers:
+  - API
+note: dejar
+prefixes:
+  BR: Reglas de negocio
+`
+    writeFileSync(file, original)
+
+    const result = saveSettings(root, {
+      name: 'Box Hyrox',
+      language: 'en',
+      layers: ['API', 'Frontend'],
+      destinations: { speckit: false, agents: true },
+    })
+    const text = readFileSync(file, 'utf8')
+
+    expect(result).toEqual({ ok: true })
+    expect(text).toContain('# conservar')
+    expect(text).toContain('note: dejar')
+    expect(text.indexOf('# conservar')).toBeLessThan(text.indexOf('name:'))
+    expect(text.indexOf('layers:')).toBeLessThan(text.indexOf('note:'))
+    expect(text.indexOf('note:')).toBeLessThan(text.indexOf('prefixes:'))
+    expect(text).toContain('prefixes:\n  BR: Reglas de negocio\n')
+    expect(text).toContain('language: en')
+  })
+
+  it('leaves the original file intact when a save fails', () => {
+    const root = copyProject()
+    const file = path.join(root, '.context', 'config.yml')
+    const original = '# conservar\nlayers:\n  - API\nnote: dejar\n'
+    writeFileSync(file, original)
+
+    expect(saveSettings(root, { name: '', language: ' ', layers: ['API'], destinations: { speckit: true, agents: true } }).ok).toBe(false)
+    expect(readFileSync(file, 'utf8')).toBe(original)
+
+    chmodSync(path.dirname(file), 0o555)
+    try {
+      expect(() =>
+        saveSettings(root, { name: 'Box Hyrox', language: 'es', layers: ['API'], destinations: { speckit: true, agents: true } }),
+      ).toThrow()
+      expect(readFileSync(file, 'utf8')).toBe(original)
+    } finally {
+      chmodSync(path.dirname(file), 0o755)
+    }
   })
 })
 

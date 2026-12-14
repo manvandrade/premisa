@@ -3,6 +3,7 @@ import path from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { Command } from 'commander'
 import { formatIssue, runCheck } from '../core/check'
+import { behindFormatHint, ensureCurrentFormat, getProjectFormat, migrateProject, newerFormatMessage } from '../core/migrations'
 import { defaultRegistry } from '../core/adapters'
 import { findAdapter, type Destinations } from '../core/export-registry'
 import { suggestedDestinations } from '../core/suggest-destinations'
@@ -19,6 +20,18 @@ program
   .argument('[dir]', 'project directory', process.cwd())
   .description('Validate context items, references and sources')
   .action((dir: string) => {
+    const format = getProjectFormat(dir)
+    if (format.ok && format.state === 'newer') {
+      console.log(newerFormatMessage(format.version))
+      process.exitCode = 1
+      return
+    }
+    if (!format.ok && format.code === 'invalid-version') {
+      console.log(format.message)
+      process.exitCode = 1
+      return
+    }
+    if (format.ok && format.state === 'behind') console.log(behindFormatHint(format.version))
     const result = runCheck(dir)
     for (const issue of result.issues) {
       console.log(formatIssue(issue))
@@ -58,6 +71,30 @@ program
   })
 
 program
+  .command('migrate')
+  .argument('[dir]', 'project directory', process.cwd())
+  .option('--dry-run', 'show what would change without writing')
+  .description('Bring .context up to the format this Premisa understands')
+  .action((dir: string, options: { dryRun?: boolean }) => {
+    const result = migrateProject(path.resolve(dir), { dryRun: options.dryRun === true })
+    if (!result.ok) {
+      console.log(result.message)
+      process.exitCode = 1
+      return
+    }
+    if (result.from === result.to) {
+      console.log(`El proyecto ya está en el formato ${result.to}.`)
+      return
+    }
+    if (result.dryRun) {
+      console.log(`Se actualizaría del formato ${result.from} al ${result.to}. No se escribió nada.`)
+    } else {
+      console.log(`Proyecto actualizado del formato ${result.from} al ${result.to}. Respaldo en ${result.backup}`)
+    }
+    for (const step of result.applied) console.log(`- ${step.from} → ${step.to}: ${step.description}`)
+  })
+
+program
   .command('export')
   .argument('<target>', `file to generate: ${defaultRegistry.adapters.map((adapter) => adapter.id).join(', ')}`)
   .argument('[dir]', 'project directory', process.cwd())
@@ -70,6 +107,13 @@ program
       return
     }
     const root = path.resolve(dir)
+    const format = ensureCurrentFormat(root)
+    if (!format.ok) {
+      console.log(format.message)
+      process.exitCode = 1
+      return
+    }
+    if (format.line) console.log(format.line)
     const check = runCheck(root)
     if (check.exitCode !== 0) {
       for (const issue of check.issues) console.log(formatIssue(issue))

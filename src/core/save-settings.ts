@@ -1,9 +1,10 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { parse, stringify } from 'yaml'
+import { isMap, isNode, parseDocument, type Document } from 'yaml'
 import { sortByDestination } from './destinations'
 import { loadConfig } from './config'
 import { normalizeIdPrefixes, type IdPrefixes } from './id-prefixes'
+import { writeFileAtomic } from './write-item'
 
 export type SettingsInput = {
   name: string
@@ -19,50 +20,35 @@ export type SettingsInput = {
 export type SaveSettingsResult = { ok: true } | { ok: false; message: string }
 
 export function saveSettings(root: string, input: SettingsInput): SaveSettingsResult {
-  const loaded = loadConfig(root)
-  if (!loaded.ok) return { ok: false, message: loaded.message }
-
   const language = input.language.trim()
   if (language.length === 0) return { ok: false, message: 'Invalid language' }
   const layers = input.layers.map((layer) => layer.trim())
   if (layers.some((layer) => layer.length === 0)) return { ok: false, message: 'Invalid layer' }
 
-  const file = path.join(root, '.context', 'config.yml')
-  const data = parse(readFileSync(file, 'utf8'))
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, message: 'Invalid config' }
+  const prefixes = input.idPrefixes ? normalizeIdPrefixes(input.idPrefixes) : undefined
+  if (input.idPrefixes && !prefixes) return { ok: false, message: 'Invalid prefix' }
 
-  const next = data as Record<string, unknown>
-  const name = input.name.trim()
-  if (name.length === 0) delete next.name
-  else next.name = name
-  next.language = language
-  next.layers = layers
-  next.destinations = mergeDestinations(next.destinations, input.destinations)
-  if (input.product !== undefined) {
-    const product = input.product.replace(/\r\n/g, '\n').trim()
-    if (product.length === 0) delete next.product
-    else next.product = product
-  }
-  if (input.idPrefixes) {
-    const prefixes = normalizeIdPrefixes(input.idPrefixes)
-    if (!prefixes) return { ok: false, message: 'Invalid prefix' }
-    next.idPrefixes = prefixes
-  }
-  writeFileSync(file, stringify(next))
-  return { ok: true }
+  return editConfig(root, (doc) => {
+    const name = input.name.trim()
+    if (name.length === 0) doc.delete('name')
+    else doc.set('name', name)
+    doc.set('language', language)
+    doc.set('layers', layers)
+    doc.set('destinations', mergeDestinations(plain(doc.get('destinations')), input.destinations))
+    if (input.product !== undefined) {
+      const product = input.product.replace(/\r\n/g, '\n').trim()
+      if (product.length === 0) doc.delete('product')
+      else doc.set('product', product)
+    }
+    if (prefixes) doc.set('idPrefixes', prefixes)
+  })
 }
 
 /** Stores only the destination choice (Generar asks for it once); the rest of config.yml is kept. */
 export function saveDestinations(root: string, destinations: Record<string, boolean>): SaveSettingsResult {
-  const loaded = loadConfig(root)
-  if (!loaded.ok) return { ok: false, message: loaded.message }
-  const file = path.join(root, '.context', 'config.yml')
-  const data = parse(readFileSync(file, 'utf8'))
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, message: 'Invalid config' }
-  const next = data as Record<string, unknown>
-  next.destinations = mergeDestinations(next.destinations, destinations)
-  writeFileSync(file, stringify(next))
-  return { ok: true }
+  return editConfig(root, (doc) => {
+    doc.set('destinations', mergeDestinations(plain(doc.get('destinations')), destinations))
+  })
 }
 
 /** Current destinations with the new values on top, in destination order (AGENTS.md first, Spec Kit last). */
@@ -72,4 +58,31 @@ export function mergeDestinations(current: unknown, destinations: Record<string,
     ...destinations,
   }
   return Object.fromEntries(sortByDestination(Object.entries(merged), ([name]) => name))
+}
+
+/** Collections come back as YAML nodes; scalars are already unwrapped. */
+function plain(value: unknown): unknown {
+  return isNode(value) ? value.toJSON() : value
+}
+
+function editConfig(root: string, edit: (doc: Document) => void): SaveSettingsResult {
+  const loaded = loadConfig(root)
+  if (!loaded.ok) return { ok: false, message: loaded.message }
+
+  const file = path.join(root, '.context', 'config.yml')
+  let raw: string
+  try {
+    raw = readFileSync(file, 'utf8')
+  } catch {
+    return { ok: false, message: `Config not found: ${file}` }
+  }
+
+  const doc = parseDocument(raw)
+  if (doc.errors.length > 0 || !isMap(doc.contents)) {
+    return { ok: false, message: doc.errors[0]?.message ?? 'Invalid config' }
+  }
+
+  edit(doc)
+  writeFileAtomic(file, doc.toString())
+  return { ok: true }
 }

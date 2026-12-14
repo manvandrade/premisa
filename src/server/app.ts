@@ -14,6 +14,7 @@ import { listSources, saveSource } from '../core/save-source'
 import { defaultRegistry } from '../core/adapters'
 import { findAdapter, type Destinations } from '../core/export-registry'
 import { readExportFiles, writeExports } from '../core/write-exports'
+import { readFormatStatus, type FormatStatus } from '../core/migrations'
 import { confirmItem, discardItem, setItemStatus, setItemsStatus, writeFileAtomic, writeItem, type SetStatusCode } from '../core/write-item'
 
 const ITEM_ID = /^[A-Z]{2,4}-\d{3}$/
@@ -23,17 +24,21 @@ export const RESTORE_WINDOW_MS = 60_000
 
 const SOURCE_PATH = /^sources\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 
-export function createApp(root: string): Hono {
+export function createApp(root: string, options: { format?: FormatStatus } = {}): Hono {
   const app = new Hono()
   const discarded = new Map<string, { content: Buffer; at: number }>()
+  const format = options.format ?? readFormatStatus(root)
 
-  // Writes only come from the local UI: refuse other hosts and cross-site origins.
+  // Every /api call, including reads, must come from the local UI.
   app.use('/api/*', async (c, next) => {
-    if (c.req.method === 'GET' || c.req.method === 'HEAD') return next()
     if (!isLocalHost(c.req.header('host')) || !isLocalOrigin(c.req.header('origin'))) {
       return c.json({ code: 'forbidden', message: 'Only the local Premisa UI can change files' }, 403)
     }
     return next()
+  })
+
+  app.get('/api/status', (c) => {
+    return c.json({ format })
   })
 
   app.get('/api/items', (c) => {

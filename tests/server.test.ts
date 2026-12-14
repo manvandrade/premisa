@@ -28,6 +28,35 @@ describe('listenConfig', () => {
 })
 
 describe('premisa api', () => {
+  it('rejects a foreign host on GET and accepts the local host', async () => {
+    const app = createApp(copyProject('test-project'))
+    const local = await app.request('/api/items', { headers: { host: '127.0.0.1:4319' } })
+    const foreign = await app.request('/api/items', { headers: { host: 'evil.example:4319' } })
+
+    expect(local.status).toBe(200)
+    expect(foreign.status).toBe(403)
+  })
+
+  it('reports format status without migrating', async () => {
+    const dir = copyProject('test-project')
+    const app = createApp(dir)
+    const response = await app.request('/api/status')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      format: { version: 0, supported: 1, state: 'behind', migrated: false, backup: null },
+    })
+    expect(existsSync(path.join(dir, '.context', '.backups'))).toBe(false)
+
+    const started = createApp(dir, {
+      format: { version: 1, supported: 1, state: 'current', migrated: true, backup: '.context/.backups/2026-12-13T21-00-00-format-0' },
+    })
+    const startup = await started.request('/api/status', { headers: { host: '127.0.0.1:4319' } })
+    expect(startup.status).toBe(200)
+    expect(await startup.json()).toEqual({
+      format: { version: 1, supported: 1, state: 'current', migrated: true, backup: '.context/.backups/2026-12-13T21-00-00-format-0' },
+    })
+  })
+
   it('lists test-project items and keeps issues beside them', async () => {
     const app = createApp(copyProject('test-project'))
     const response = await app.request('/api/items')
@@ -416,7 +445,8 @@ describe('premisa api', () => {
     expect(created.status).toBe(201)
     expect(existsSync(path.join(dir, '.context', 'items'))).toBe(true)
     expect(existsSync(path.join(dir, '.context', 'sources'))).toBe(true)
-    expect(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')).toBe('layers: []\n')
+    expect(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')).toBe('format_version: 1\nlayers: []\n')
+    expect(readFileSync(path.join(dir, '.context', '.gitignore'), 'utf8')).toBe('.backups/\n')
 
     writeFileSync(path.join(dir, '.context', 'config.yml'), 'layers:\n  - API\n')
     const again = await app.request('/api/context', { method: 'POST' })

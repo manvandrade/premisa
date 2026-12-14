@@ -73,6 +73,18 @@ export function validateItemFile(filePath: string): ValidateItemResult {
 
   if (!schema.success) {
     for (const issue of schema.error.issues) {
+      // A strict object reports an unknown key with an empty path. Point at that key.
+      if (issue.code === 'unrecognized_keys' && issue.path.length === 0) {
+        for (const key of issue.keys) {
+          errors.push({
+            file: filePath,
+            line: locate(doc.contents, [key], lineCounter, offset),
+            field: key,
+            message: issue.message,
+          })
+        }
+        continue
+      }
       errors.push({
         file: filePath,
         line: locate(doc.contents, issue.path, lineCounter, offset),
