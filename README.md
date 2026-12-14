@@ -2,8 +2,9 @@
 
 Local tool to capture, review and export the context your AI coding agents rely on.
 
+Disponible el 22 de diciembre.
+
 ```bash
-npm install premisa
 premisa init
 premisa
 ```
