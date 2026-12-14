@@ -21,7 +21,7 @@ describe('buildExtractPrompt', () => {
     expect(prompt).toContain('No modifiques ni borres ítems existentes ni toques otros archivos.')
     expect(prompt).toContain('corre `premisa check` y corrige tus propios errores.')
     expect(prompt).toMatchInlineSnapshot(`
-      "Lee \`.context/sources/notas-coaches.md\` y crea un archivo por ítem en \`.context/items/<ID>.md\`.
+      "Lee \`.premisa/sources/notas-coaches.md\` y crea un archivo por ítem en \`.premisa/items/<ID>.md\`.
 
       El nombre del archivo es igual al id. Las claves van en inglés y los valores tal como define el esquema. status es siempre propuesto. source es \`sources/notas-coaches.md#L<n>\` con la línea real de ese archivo.
 
@@ -272,7 +272,7 @@ describe('buildExtractPrompt', () => {
       - Todas las reglas de una misma acción comparten flow y tienen order.
       - Cada clave foránea tiene su relación.
       - Cada paso de cada hook o pipeline tiene su HR.
-      - Cada layer usada existe en \`.context/config.yml\`.
+      - Cada layer usada existe en \`.premisa/config.yml\`.
       - Cada ítem tiene severity, salvo los que la propia fuente deja en duda.
 
       Al terminar, corre \`premisa check\` y corrige tus propios errores.
@@ -337,8 +337,8 @@ describe('buildExtractPrompt', () => {
   it('lets the agent declare layers in config.yml when there are none', () => {
     const empty = buildExtractPrompt('sources/notas.md', { layers: [] }, [])
     expect(empty).toContain('config.yml todavía no tiene capas')
-    expect(empty).toContain('escríbelas en la clave layers de `.context/config.yml`')
-    expect(empty).toContain('salvo la clave layers de `.context/config.yml`')
+    expect(empty).toContain('escríbelas en la clave layers de `.premisa/config.yml`')
+    expect(empty).toContain('salvo la clave layers de `.premisa/config.yml`')
   })
 
   it('uses custom id prefixes from config', () => {

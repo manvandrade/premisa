@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { parse } from 'yaml'
+import { configFile } from './paths'
 import { z } from 'zod'
 
 export const configSchema = z.looseObject({
@@ -16,7 +16,7 @@ export type ContextConfig = z.infer<typeof configSchema>
 export type LoadConfigResult = { ok: true; config: ContextConfig } | { ok: false; message: string }
 
 export function loadConfig(root: string): LoadConfigResult {
-  const file = path.join(root, '.context', 'config.yml')
+  const file = configFile(root)
   let raw: string
   try {
     raw = readFileSync(file, 'utf8')

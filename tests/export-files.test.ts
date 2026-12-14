@@ -13,6 +13,7 @@ import {
   type MergeBlockResult,
 } from '../src/core/index'
 import { itemToExport, renderExportBlock } from '../src/core/render-export'
+import { itemsDir, itemFile, briefFile } from '../src/core/paths'
 
 type AgentsEntry = { item: Parameters<typeof itemToExport>[0]; body: string }
 
@@ -43,7 +44,7 @@ const cli = 'src/cli/index.ts'
 const EMPTY_AGENTS_BLOCK = `<!-- premisa:start -->
 <!-- ítems: ninguno -->
 
-Contexto de producto y reglas de negocio: ver \`.context/brief.md\`
+Contexto de producto y reglas de negocio: ver \`.premisa/brief.md\`
 
 Sin ítems confirmados todavía
 
@@ -51,7 +52,7 @@ Sin ítems confirmados todavía
 `
 
 function fixtureEntries(): AgentsEntry[] {
-  const dir = path.join(fixtures, 'test-project', '.context', 'items')
+  const dir = itemsDir(path.join(fixtures, 'test-project'))
   return readdirSync(dir)
     .filter((name) => name.endsWith('.md'))
     .flatMap((name) => {
@@ -63,7 +64,7 @@ function fixtureEntries(): AgentsEntry[] {
 function copyProject(name = 'test-project'): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-export-')), 'project')
   cpSync(path.join(fixtures, name), dir, { recursive: true })
-  const invalidItem = path.join(dir, '.context', 'items', 'HR-004.md')
+  const invalidItem = itemFile(dir, 'HR-004')
   if (existsSync(invalidItem)) rmSync(invalidItem)
   return dir
 }
@@ -83,7 +84,7 @@ function premisa(args: string[]) {
 describe('agents adapter block', () => {
   it('arma el bloque de test-project con la línea al brief y los HR confirmados', () => {
     const block = renderAgentsBlock(fixtureEntries())
-    expect(block.startsWith('<!-- premisa:start -->\n<!-- ítems: HR-001, HR-002, HR-003 -->\n\nContexto de producto y reglas de negocio: ver `.context/brief.md`\n\n## Calidad')).toBe(true)
+    expect(block.startsWith('<!-- premisa:start -->\n<!-- ítems: HR-001, HR-002, HR-003 -->\n\nContexto de producto y reglas de negocio: ver `.premisa/brief.md`\n\n## Calidad')).toBe(true)
     expect(block).not.toContain('## Arquitectura')
     expect(block).toContain('### HR-001 Lint sin errores')
     expect(block).toContain('- Comando: `pnpm lint`')
@@ -203,7 +204,7 @@ describe('writeExports agents', () => {
 
   it('no escribe si un ítem confirmado trae un marcador en el cuerpo', () => {
     const dir = copyProject()
-    const file = path.join(dir, '.context', 'items', 'AR-005.md')
+    const file = itemFile(dir, 'AR-005')
     writeFileSync(file, `${readFileSync(file, 'utf8')}<!-- premisa:end -->\n`)
     const agents = agentsFile(dir)
     writeFileSync(agents, 'no tocar\n')
@@ -218,7 +219,7 @@ describe('writeExports agents', () => {
 
   it('exporta aunque un ítem propuesto mencione un marcador', () => {
     const dir = copyProject()
-    const proposed = path.join(dir, '.context', 'items', 'DT-003.md')
+    const proposed = itemFile(dir, 'DT-003')
     writeFileSync(proposed, `${readFileSync(proposed, 'utf8')}<!-- premisa:start -->\n`)
     const result = exportAgents(dir)
     expect(result).toEqual({ ok: true, written: ['agents'] })
@@ -229,7 +230,7 @@ describe('writeExports agents', () => {
 describe('premisa export <target>', () => {
   it('no escribe si un ítem está mal formado y reporta archivo y línea', () => {
     const dir = copyProject()
-    const broken = path.join(dir, '.context', 'items', 'BR-099.md')
+    const broken = itemFile(dir, 'BR-099')
     writeFileSync(broken, 'esto no es un ítem\n')
     const result = premisa(['export', 'agents', dir])
     expect(result.status).toBe(1)
@@ -242,8 +243,8 @@ describe('premisa export <target>', () => {
     const dir = copyProject()
     const brief = premisa(['export', 'brief', dir])
     expect(brief.status).toBe(0)
-    expect(brief.stdout).toContain(path.join(dir, '.context', 'brief.md'))
-    expect(readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')).toContain('### BR-003 ')
+    expect(brief.stdout).toContain(briefFile(dir))
+    expect(readFileSync(briefFile(dir), 'utf8')).toContain('### BR-003 ')
 
     const unknown = premisa(['export', 'notes', dir])
     expect(unknown.status).toBe(1)
@@ -291,7 +292,7 @@ describe('premisa export <target>', () => {
     expect(readFileSync(invalidFile, 'utf8')).toBe('<!-- premisa:end -->\n')
 
     const markedDir = copyProject()
-    const item = path.join(markedDir, '.context', 'items', 'AR-005.md')
+    const item = itemFile(markedDir, 'AR-005')
     writeFileSync(item, `${readFileSync(item, 'utf8')}<!-- premisa:start -->\n`)
     const marked = premisa(['export', 'agents', markedDir])
     expect(marked.status).toBe(1)

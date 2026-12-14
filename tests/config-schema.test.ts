@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { configSchema, loadConfig } from '../src/core/index'
+import { projectDir, configFile } from '../src/core/paths'
 
 describe('config schema', () => {
   it('keeps layers in the order declared in config.yml', () => {
@@ -21,8 +22,8 @@ describe('config schema', () => {
     if (missing.ok) return
     expect(missing.message).toContain('Config not found')
 
-    mkdirSync(path.join(root, '.context'))
-    writeFileSync(path.join(root, '.context', 'config.yml'), 'layers: [\n')
+    mkdirSync(projectDir(root))
+    writeFileSync(configFile(root), 'layers: [\n')
     const invalid = loadConfig(root)
     expect(invalid.ok).toBe(false)
   })

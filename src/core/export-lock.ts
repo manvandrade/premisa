@@ -1,12 +1,9 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import path from 'node:path'
 import { extractPremisaBlock } from './premisa-block'
 import { headerIds } from './render-export'
+import { lockFile } from './paths'
 import { writeFileAtomic } from './write-item'
-
-/** Hashes of the generated blocks, written by premisa next to the items. */
-export const LOCK_PATH = '.context/premisa.lock'
 
 export type LockEntry = { sha256: string; ids: string[] }
 
@@ -23,7 +20,7 @@ export function blockHash(content: string): string | null {
 
 /** A missing or unreadable lock reads as empty: the lock only adds information, it never blocks. */
 export function readLock(root: string): ExportLock {
-  const file = path.join(root, LOCK_PATH)
+  const file = lockFile(root)
   if (!existsSync(file)) return { version: 1, files: {} }
   try {
     const data = JSON.parse(readFileSync(file, 'utf8')) as unknown
@@ -55,7 +52,7 @@ export function updateLock(root: string, contents: Record<string, string>, order
   const others = Object.keys(files).filter((name) => !order.includes(name)).sort()
   const next: ExportLock = { version: 1, files: Object.fromEntries([...known, ...others].map((name) => [name, files[name]!])) }
   const text = `${JSON.stringify(next, null, 2)}\n`
-  const file = path.join(root, LOCK_PATH)
+  const file = lockFile(root)
   if (existsSync(file) && readFileSync(file, 'utf8') === text) return
   writeFileAtomic(file, text)
 }

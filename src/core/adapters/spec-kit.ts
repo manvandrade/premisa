@@ -1,15 +1,16 @@
 import type { AdapterItem, ExportAdapter, ExportDestination } from '../export-registry'
+import { briefPath } from '../paths'
 import { itemsForExport, renderSectionsBlock, type ExportItem, type ExportSection } from '../render-export'
 import { itemSeverity } from '../severity'
 
 export const specKitDestination: ExportDestination = {
   id: 'speckit',
   label: 'Spec Kit',
-  detail: '.specify/memory/constitution.md y .context/brief.md',
+  detail: `.specify/memory/constitution.md y ${briefPath()}`,
   detect: ['.specify'],
   afterWrite: {
     text: 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
-    command: '/speckit.specify @.context/brief.md',
+    command: `/speckit.specify @${briefPath()}`,
   },
 }
 
@@ -91,7 +92,7 @@ function joinSections(...parts: string[][]): string[] {
 export const briefAdapter: ExportAdapter = {
   id: 'brief',
   destination: 'speckit',
-  path: '.context/brief.md',
+  path: briefPath(),
   fileTitle: 'Brief',
   title: 'Brief para /speckit.specify',
   detail: 'Reglas recomendadas y contexto',

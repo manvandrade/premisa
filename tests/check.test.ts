@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { formatIssue, inspectSourceRef, runCheck } from '../src/core/index'
+import { projectDir, itemFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -12,7 +13,7 @@ describe('runCheck', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toEqual([
-      `${path.join(root, '.context', 'items', 'HR-004.md')}:4: invalid: when: Invalid when`,
+      `${itemFile(root, 'HR-004')}:4: invalid: when: Invalid when`,
     ])
   })
 
@@ -22,7 +23,7 @@ describe('runCheck', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toContain(
-      `${path.join(root, '.context', 'items', 'BR-008.md')}:1: invalid: yaml: Frontmatter is missing`,
+      `${itemFile(root, 'BR-008')}:1: invalid: yaml: Frontmatter is missing`,
     )
   })
 
@@ -32,7 +33,7 @@ describe('runCheck', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toContain(
-      `${path.join(root, '.context', 'items', 'BR-010.md')}:8: broken-ref: Reference DT-999 does not exist`,
+      `${itemFile(root, 'BR-010')}:8: broken-ref: Reference DT-999 does not exist`,
     )
   })
 
@@ -42,7 +43,7 @@ describe('runCheck', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toContain(
-      `${path.join(root, '.context', 'items', 'BR-011.md')}:8: broken-ref: Reference BR-011 points at itself`,
+      `${itemFile(root, 'BR-011')}:8: broken-ref: Reference BR-011 points at itself`,
     )
   })
 
@@ -52,7 +53,7 @@ describe('runCheck', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toContain(
-      `${path.join(root, '.context', 'items', 'DT-009.md')}:10: broken-ref: Reference DT-999 does not exist`,
+      `${itemFile(root, 'DT-009')}:10: broken-ref: Reference DT-999 does not exist`,
     )
   })
 
@@ -62,7 +63,7 @@ describe('runCheck', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toContain(
-      `${path.join(root, '.context', 'items', 'BR-012.md')}:8: missing-source: Source file does not exist`,
+      `${itemFile(root, 'BR-012')}:8: missing-source: Source file does not exist`,
     )
   })
 
@@ -72,7 +73,7 @@ describe('runCheck', () => {
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toContain(
-      `${path.join(root, '.context', 'items', 'BR-013.md')}:8: source-line: Source line 9 is past the end of the file`,
+      `${itemFile(root, 'BR-013')}:8: source-line: Source line 9 is past the end of the file`,
     )
   })
 
@@ -88,13 +89,13 @@ describe('runCheck', () => {
     expect(inspectSourceRef(root, 'sources/../corta.md#L1')).toMatchObject({ ok: false, code: 'missing-source' })
   })
 
-  it('exits with 1 when .context does not exist', () => {
+  it('exits with 1 when .premisa does not exist', () => {
     const root = path.join(fixtures, 'missing-context')
     const result = runCheck(root)
 
     expect(result.exitCode).toBe(1)
     expect(result.issues.map(formatIssue)).toEqual([
-      `${path.join(root, '.context')}:1: missing-context: .context directory not found`,
+      `${projectDir(root)}:1: missing-context: .premisa directory not found`,
     ])
   })
 })

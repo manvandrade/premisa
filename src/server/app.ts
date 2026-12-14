@@ -15,6 +15,7 @@ import { defaultRegistry } from '../core/adapters'
 import { findAdapter, type Destinations } from '../core/export-registry'
 import { readExportFiles, writeExports } from '../core/write-exports'
 import { readFormatStatus, type FormatStatus } from '../core/migrations'
+import { itemFile as premisaItemFile } from '../core/paths'
 import { confirmItem, discardItem, setItemStatus, setItemsStatus, writeFileAtomic, writeItem, type SetStatusCode } from '../core/write-item'
 
 const ITEM_ID = /^[A-Z]{2,4}-\d{3}$/
@@ -242,7 +243,7 @@ export function createApp(root: string, options: { format?: FormatStatus } = {})
 }
 
 function itemFile(root: string, id: string): string {
-  return path.resolve(root, '.context', 'items', `${id}.md`)
+  return path.resolve(premisaItemFile(root, id))
 }
 
 function statusInput(value: Record<string, unknown>): { status: 'propuesto' | 'confirmado'; note?: string } | null {

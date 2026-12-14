@@ -10,7 +10,7 @@ const alertVariants = cva(
         default: "bg-card text-card-foreground",
         destructive:
           "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
-        /* Premisa: amber notice (items left out, missing .context, bulk actions). */
+        /* Premisa: amber notice (items left out, missing project folder, bulk actions). */
         notice: "border-notice-border bg-notice text-gray-900 *:data-[slot=alert-description]:text-notice-text [&>svg]:text-notice-icon",
         /* Premisa: error message in a box (failed saves, files that do not load). */
         error: "border-alert-error-border bg-alert-error text-alert-error-text *:data-[slot=alert-description]:text-alert-error-text",

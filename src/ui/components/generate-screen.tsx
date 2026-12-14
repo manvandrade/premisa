@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { itemSeverity } from '../../core/severity'
 import { defaultRegistry } from '../../core/adapters'
 import { configuredDestinations, enabledAdapters, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
+import { configPath, PROJECT_DIR } from '../../core/paths'
 import {
   exportItemCount,
   itemsForExport,
@@ -492,7 +493,7 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
         {dangling ? <p className="mt-3 text-xs text-warning-text">CLAUDE.md solo apunta a AGENTS.md. Actívalo también para que sirva de algo.</p> : null}
         {error ? <p className="mt-3 text-sm text-alert-error-text">{error}</p> : null}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-gray-400">{none ? 'Elige al menos un destino.' : 'Se guarda en .context/config.yml.'}</p>
+          <p className="text-xs text-gray-400">{none ? 'Elige al menos un destino.' : `Se guarda en ${configPath()}.`}</p>
           <Button className="w-full justify-center pointer-coarse:h-11 sm:w-auto" disabled={none || saving} onClick={() => void save()}>
             {saving ? 'Guardando…' : 'Guardar y continuar'}
           </Button>
@@ -537,7 +538,7 @@ function writeLabel(count: number): string {
 
 function writeError(error: unknown): string {
   if (error instanceof ApiError && error.code === 'missing-context') {
-    return 'Este proyecto todavía no tiene .context'
+    return `Este proyecto todavía no tiene ${PROJECT_DIR}`
   }
   if (error instanceof ApiError && error.code === 'invalid-markers') {
     return 'Las marcas de premisa en un archivo están rotas. No se escribió nada.'

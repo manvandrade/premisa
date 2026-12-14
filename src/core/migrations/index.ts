@@ -1,12 +1,13 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { isMap, parse, parseDocument } from 'yaml'
+import { backupsDir, backupsPath, configFile, gitignoreFile, gitignorePath, PROJECT_DIR, projectDir } from '../paths'
 import { writeFileAtomic } from '../write-item'
 
 /** Format this build of Premisa can read and write. */
 export const CURRENT_FORMAT_VERSION = 1
 
-/** Written at `.context/.gitignore` so backups stay inside `.context/` and out of git. */
+/** Written at the project `.gitignore` so backups stay inside the project folder and out of git. */
 export const CONTEXT_GITIGNORE = '.backups/\n'
 
 export type Migration = {
@@ -40,7 +41,7 @@ export const formatMigrations: readonly Migration[] = [
   {
     from: 0,
     to: 1,
-    description: 'Agrega format_version: 1 y crea .context/.gitignore si no existe',
+    description: `Agrega format_version: 1 y crea ${gitignorePath()} si no existe`,
     migrate: migrate0to1,
   },
 ]
@@ -55,7 +56,7 @@ export function behindFormatHint(version: number): string {
 
 /** Missing `format_version` is format 0. A config that is not a map has no version key, so it is 0 too. */
 export function getProjectFormat(root: string): ProjectFormat {
-  const file = path.join(root, '.context', 'config.yml')
+  const file = configFile(root)
   let raw: string
   try {
     raw = readFileSync(file, 'utf8')
@@ -96,7 +97,7 @@ export function readFormatStatus(root: string): FormatStatus {
 
 /**
  * Brings a project up to `CURRENT_FORMAT_VERSION` before the server or export uses it.
- * A missing `.context/` is left alone so init can create it. A newer project is refused.
+ * A missing project folder is left alone so init can create it. A newer project is refused.
  */
 export function ensureCurrentFormat(root: string): { ok: true; status: FormatStatus; line?: string } | { ok: false; message: string } {
   const format = getProjectFormat(root)
@@ -161,7 +162,7 @@ export function migrateProject(root: string, options: { dryRun?: boolean } = {})
         from: format.version,
         failed: { from: step.from, to: step.to, description: step.description },
         backup,
-        message: `No se pudo aplicar la migración ${step.from} → ${step.to} (${step.description}). ${cause} El respaldo quedó en ${backup}. Para restaurar, reemplaza .context/ con esa copia y conserva .context/.backups.`,
+        message: `No se pudo aplicar la migración ${step.from} → ${step.to} (${step.description}). ${cause} El respaldo quedó en ${backup}. Para restaurar, reemplaza ${PROJECT_DIR}/ con esa copia y conserva ${backupsPath()}.`,
       }
     }
   }
@@ -170,9 +171,8 @@ export function migrateProject(root: string, options: { dryRun?: boolean } = {})
 }
 
 function migrate0to1(root: string): void {
-  const contextDir = path.join(root, '.context')
-  const configFile = path.join(contextDir, 'config.yml')
-  const doc = parseDocument(readFileSync(configFile, 'utf8'))
+  const file = configFile(root)
+  const doc = parseDocument(readFileSync(file, 'utf8'))
   if (!isMap(doc.contents)) throw new Error('config.yml no es un mapa')
 
   let next: string | undefined
@@ -181,9 +181,9 @@ function migrate0to1(root: string): void {
     next = doc.toString()
   }
 
-  const ignore = path.join(contextDir, '.gitignore')
+  const ignore = gitignoreFile(root)
   if (!existsSync(ignore)) writeFileAtomic(ignore, CONTEXT_GITIGNORE)
-  if (next !== undefined) writeFileAtomic(configFile, next)
+  if (next !== undefined) writeFileAtomic(file, next)
 }
 
 function planMigrations(version: number): { ok: true; steps: Migration[] } | { ok: false; message: string } {
@@ -205,12 +205,12 @@ function describe(steps: readonly Migration[]): AppliedMigration[] {
 }
 
 /**
- * Copies each entry of `.context/` except `.backups` into the backup folder.
- * Copying `.context` itself into a child of `.context` is rejected by Node.
+ * Copies each entry of the project folder except `.backups` into the backup folder.
+ * Copying the project folder into a child of itself is rejected by Node.
  */
 function backupContext(root: string, version: number): string {
-  const contextDir = path.join(root, '.context')
-  const backups = path.join(contextDir, '.backups')
+  const contextDir = projectDir(root)
+  const backups = backupsDir(root)
   const dest = uniqueBackupDir(backups, version)
   mkdirSync(dest, { recursive: true })
   try {

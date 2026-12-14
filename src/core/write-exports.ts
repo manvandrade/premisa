@@ -7,6 +7,7 @@ import { loadContext } from './load-context'
 import { itemToExport, markerInExportItem, markerInText, renderExportFile, type ExportContext } from './render-export'
 import { writeFileAtomic } from './write-item'
 import { updateLock } from './export-lock'
+import { configFile } from './paths'
 
 /** Adapter id → current file content, or null when the file does not exist. */
 export type ExportFiles = Record<string, string | null>
@@ -62,7 +63,7 @@ export function writeExports(
 
   const product = config.ok ? config.config.product?.trim() : undefined
   if (markerInText(product)) {
-    return { ok: false, code: 'marker-in-content', id: 'product', itemFile: path.join(root, '.context', 'config.yml'), message: 'Product contains premisa markers' }
+    return { ok: false, code: 'marker-in-content', id: 'product', itemFile: configFile(root), message: 'Product contains premisa markers' }
   }
   const context: ExportContext = product ? { product } : {}
 

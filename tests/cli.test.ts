@@ -2,6 +2,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { itemFile } from '../src/core/paths'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixtures = path.join(projectRoot, 'tests', 'fixtures')
@@ -16,7 +17,7 @@ describe('premisa check', () => {
     })
 
     expect(result.status).toBe(1)
-    expect(result.stdout).toContain(`${path.join(root, '.context', 'items', 'HR-004.md')}:4:`)
+    expect(result.stdout).toContain(`${itemFile(root, 'HR-004')}:4:`)
     expect(result.stdout).toContain('Invalid when')
   })
 
@@ -25,6 +26,6 @@ describe('premisa check', () => {
     const result = spawnSync(tsx, [cli, 'check', root], { encoding: 'utf8' })
 
     expect(result.status).toBe(1)
-    expect(result.stdout).toContain(`${path.join(root, '.context', 'items', 'BR-010.md')}:8:`)
+    expect(result.stdout).toContain(`${itemFile(root, 'BR-010')}:8:`)
   })
 })

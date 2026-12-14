@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { confirmItem, itemSchema, setItemStatus } from '../src/core/index'
 import { itemSchema as schemaWithOptions } from '../src/core/item'
+import { itemFile } from '../src/core/paths'
 
 const source = 'sources/notas-coaches.md#L2'
 
@@ -176,7 +177,7 @@ describe('frozen item schema', () => {
     const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
     const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-unknown-key-')), 'project')
     cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
-    const file = path.join(dir, '.context', 'items', 'DT-003.md')
+    const file = itemFile(dir, 'DT-003')
     const withKey = readFileSync(file, 'utf8').replace('\nsource:', '\nfuture_key: desde-el-futuro\nsource:')
     writeFileSync(file, withKey)
     const before = readFileSync(file)

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { isMap, isNode, parseDocument, type Document } from 'yaml'
+import { configFile } from './paths'
 import { sortByDestination } from './destinations'
 import { loadConfig } from './config'
 import { normalizeIdPrefixes, type IdPrefixes } from './id-prefixes'
@@ -69,7 +69,7 @@ function editConfig(root: string, edit: (doc: Document) => void): SaveSettingsRe
   const loaded = loadConfig(root)
   if (!loaded.ok) return { ok: false, message: loaded.message }
 
-  const file = path.join(root, '.context', 'config.yml')
+  const file = configFile(root)
   let raw: string
   try {
     raw = readFileSync(file, 'utf8')

@@ -15,6 +15,7 @@ import {
   writeItem,
 } from '../src/core/index'
 import { presentBoard } from '../src/core/present-board'
+import { itemFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const source = 'sources/notas-reservas.md#L2'
@@ -33,10 +34,6 @@ function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-severity-')), 'project')
   cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
   return dir
-}
-
-function itemFile(dir: string, id: string): string {
-  return path.join(dir, '.context', 'items', `${id}.md`)
 }
 
 describe('severity, scope and origin in the item schema', () => {

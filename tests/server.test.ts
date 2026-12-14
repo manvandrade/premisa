@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_SOURCE_BYTES, runCheck } from '../src/core/index'
 import { createApp } from '../src/server/app'
 import { listenConfig } from '../src/server/listen'
+import { itemsDir, itemFile, sourcesDir, configFile, briefFile, backupsDir, gitignoreFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -45,15 +46,15 @@ describe('premisa api', () => {
     expect(await response.json()).toEqual({
       format: { version: 0, supported: 1, state: 'behind', migrated: false, backup: null },
     })
-    expect(existsSync(path.join(dir, '.context', '.backups'))).toBe(false)
+    expect(existsSync(backupsDir(dir))).toBe(false)
 
     const started = createApp(dir, {
-      format: { version: 1, supported: 1, state: 'current', migrated: true, backup: '.context/.backups/2026-12-13T21-00-00-format-0' },
+      format: { version: 1, supported: 1, state: 'current', migrated: true, backup: '.premisa/.backups/2026-12-13T21-00-00-format-0' },
     })
     const startup = await started.request('/api/status', { headers: { host: '127.0.0.1:4319' } })
     expect(startup.status).toBe(200)
     expect(await startup.json()).toEqual({
-      format: { version: 1, supported: 1, state: 'current', migrated: true, backup: '.context/.backups/2026-12-13T21-00-00-format-0' },
+      format: { version: 1, supported: 1, state: 'current', migrated: true, backup: '.premisa/.backups/2026-12-13T21-00-00-format-0' },
     })
   })
 
@@ -174,8 +175,8 @@ describe('premisa api', () => {
   it('discards a proposed item and refuses a confirmed one', async () => {
     const dir = copyProject('test-project')
     const app = createApp(dir)
-    const proposed = path.join(dir, '.context', 'items', 'DT-003.md')
-    const confirmed = path.join(dir, '.context', 'items', 'BR-003.md')
+    const proposed = itemFile(dir, 'DT-003')
+    const confirmed = itemFile(dir, 'BR-003')
     const before = readFileSync(confirmed)
 
     const removed = await app.request('/api/items/DT-003', { method: 'DELETE' })
@@ -203,7 +204,7 @@ describe('premisa api', () => {
   it('confirms a proposed item and rejects a second confirm', async () => {
     const dir = copyProject('test-project')
     const app = createApp(dir)
-    const file = path.join(dir, '.context', 'items', 'DT-003.md')
+    const file = itemFile(dir, 'DT-003')
 
     const first = await app.request('/api/items/DT-003/confirm', { method: 'POST' })
     expect(first.status).toBe(200)
@@ -231,7 +232,7 @@ describe('premisa api', () => {
 
   it('returns 400 when the item file is invalid', async () => {
     const dir = copyProject('test-project')
-    writeFileSync(path.join(dir, '.context', 'items', 'BR-008.md'), 'not an item\n')
+    writeFileSync(itemFile(dir, 'BR-008'), 'not an item\n')
     const response = await createApp(dir).request('/api/items/BR-008/confirm', { method: 'POST' })
 
     expect(response.status).toBe(400)
@@ -261,7 +262,7 @@ describe('premisa api', () => {
     expect(created.status).toBe(201)
     expect(await created.json()).toEqual({ name: 'clase-de-prueba.md', path: 'sources/clase-de-prueba.md' })
 
-    const file = path.join(dir, '.context', 'sources', 'clase-de-prueba.md')
+    const file = path.join(sourcesDir(dir), 'clase-de-prueba.md')
     const before = readFileSync(file)
     const duplicate = await app.request('/api/sources', {
       method: 'POST',
@@ -284,7 +285,7 @@ describe('premisa api', () => {
   it('creates a proposed item even when the body asks for confirmado', async () => {
     const dir = copyProject('test-project')
     const app = createApp(dir)
-    const file = path.join(dir, '.context', 'items', 'BR-009.md')
+    const file = itemFile(dir, 'BR-009')
 
     const response = await app.request('/api/items', {
       method: 'POST',
@@ -308,7 +309,7 @@ describe('premisa api', () => {
 
   it('returns 409 when the item id already exists', async () => {
     const dir = copyProject('test-project')
-    const file = path.join(dir, '.context', 'items', 'BR-003.md')
+    const file = itemFile(dir, 'BR-003')
     const before = readFileSync(file)
 
     const response = await createApp(dir).request('/api/items', {
@@ -332,7 +333,7 @@ describe('premisa api', () => {
 
   it('returns 400 for an invalid item and does not create a file', async () => {
     const dir = copyProject('test-project')
-    const file = path.join(dir, '.context', 'items', 'BR-009.md')
+    const file = itemFile(dir, 'BR-009')
 
     const response = await createApp(dir).request('/api/items', {
       method: 'POST',
@@ -355,8 +356,8 @@ describe('premisa api', () => {
   it('returns 400 when the source is missing or the line is past the end', async () => {
     const dir = copyProject('test-project')
     const app = createApp(dir)
-    const missingFile = path.join(dir, '.context', 'items', 'BR-005.md')
-    const longFile = path.join(dir, '.context', 'items', 'BR-006.md')
+    const missingFile = itemFile(dir, 'BR-005')
+    const longFile = itemFile(dir, 'BR-006')
     const item = {
       type: 'BR',
       title: 'Fuente mala',
@@ -414,7 +415,7 @@ describe('premisa api', () => {
     const confirmed = await app.request('/api/items/BR-009/confirm', { method: 'POST' })
     expect(confirmed.status).toBe(200)
 
-    const file = path.join(dir, '.context', 'items', 'BR-009.md')
+    const file = itemFile(dir, 'BR-009')
     expect(readFileSync(file, 'utf8')).toContain('status: confirmado')
     const check = runCheck(dir)
     expect(check.issues.map((issue) => path.basename(issue.file))).toEqual(['HR-004.md'])
@@ -437,29 +438,29 @@ describe('premisa api', () => {
     })
   })
 
-  it('creates .context and refuses to replace it', async () => {
+  it('creates .premisa and refuses to replace it', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'premisa-init-'))
     const app = createApp(dir)
 
     const created = await app.request('/api/context', { method: 'POST' })
     expect(created.status).toBe(201)
-    expect(existsSync(path.join(dir, '.context', 'items'))).toBe(true)
-    expect(existsSync(path.join(dir, '.context', 'sources'))).toBe(true)
-    expect(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')).toBe('format_version: 1\nlayers: []\n')
-    expect(readFileSync(path.join(dir, '.context', '.gitignore'), 'utf8')).toBe('.backups/\n')
+    expect(existsSync(itemsDir(dir))).toBe(true)
+    expect(existsSync(sourcesDir(dir))).toBe(true)
+    expect(readFileSync(configFile(dir), 'utf8')).toBe('format_version: 1\nlayers: []\n')
+    expect(readFileSync(gitignoreFile(dir), 'utf8')).toBe('.backups/\n')
 
-    writeFileSync(path.join(dir, '.context', 'config.yml'), 'layers:\n  - API\n')
+    writeFileSync(configFile(dir), 'layers:\n  - API\n')
     const again = await app.request('/api/context', { method: 'POST' })
     const body = (await again.json()) as { message: string }
 
     expect(again.status).toBe(409)
     expect(body.message).toContain('already exists')
-    expect(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')).toBe('layers:\n  - API\n')
+    expect(readFileSync(configFile(dir), 'utf8')).toBe('layers:\n  - API\n')
   })
 
   it('rejects an unreadable config', async () => {
     const dir = copyProject('test-project')
-    writeFileSync(path.join(dir, '.context', 'config.yml'), 'layers: [\n')
+    writeFileSync(configFile(dir), 'layers: [\n')
 
     const response = await createApp(dir).request('/api/config')
 
@@ -549,7 +550,7 @@ describe('premisa api', () => {
 
     const agents = readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
     expect(agents).toContain('Usa pnpm. No subas archivos .env.')
-    expect(agents).toContain('Contexto de producto y reglas de negocio: ver `.context/brief.md`')
+    expect(agents).toContain('Contexto de producto y reglas de negocio: ver `.premisa/brief.md`')
     expect(agents).toContain('### HR-001 Lint sin errores')
     expect(agents).toContain('- Comando: `pnpm lint`')
     expect(agents).not.toContain('AR-001')
@@ -569,7 +570,7 @@ describe('premisa api', () => {
     expect(constitution).toContain('- membresia_vence: fecha')
     expect(constitution).not.toContain('## Calidad')
 
-    const brief = readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')
+    const brief = readFileSync(briefFile(dir), 'utf8')
     expect(brief).toContain('### BR-003 ')
     expect(brief).toContain('### DT-002 ')
     expect(brief).not.toContain('### BR-001')
@@ -589,8 +590,8 @@ describe('premisa api', () => {
 
   it('refuses to write a document whose destination is off in config.yml', async () => {
     const dir = copyProject('test-project')
-    const configFile = path.join(dir, '.context', 'config.yml')
-    writeFileSync(configFile, readFileSync(configFile, 'utf8').replace('speckit: true', 'speckit: false'))
+    const file = configFile(dir)
+    writeFileSync(file, readFileSync(file, 'utf8').replace('speckit: true', 'speckit: false'))
     const app = createApp(dir)
 
     const refused = await app.request('/api/exports', {
@@ -601,7 +602,7 @@ describe('premisa api', () => {
     expect(refused.status).toBe(403)
     expect(await refused.json()).toMatchObject({ code: 'destination-disabled', file: 'brief' })
     expect(existsSync(path.join(dir, 'AGENTS.md'))).toBe(false)
-    expect(existsSync(path.join(dir, '.context', 'brief.md'))).toBe(false)
+    expect(existsSync(briefFile(dir))).toBe(false)
 
     const allowed = await app.request('/api/exports', {
       method: 'POST',
@@ -622,7 +623,7 @@ describe('premisa api', () => {
       headers: { 'content-type': 'application/json' },
     })
     expect(proposed.status).toBe(200)
-    const brief = readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')
+    const brief = readFileSync(briefFile(dir), 'utf8')
     expect(brief).toContain('### BR-004 Cancelación tardía')
     expect(brief).toContain('### DT-003 Reserva')
     expect(brief).toContain('- Relaciones: DT-001 (1-N), DT-002 (1-N)')

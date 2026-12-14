@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { formatItemError, loadContext } from '../src/core/index'
+import { projectDir, itemsDir, itemFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -11,7 +12,7 @@ describe('loadContext', () => {
     const result = loadContext(root)
 
     expect(result.errors.map(formatItemError)).toEqual([
-      `${path.join(root, '.context', 'items', 'HR-004.md')}:4: when: Invalid when`,
+      `${itemFile(root, 'HR-004')}:4: when: Invalid when`,
     ])
     expect(result.items.map((entry) => entry.item.id)).toEqual([
       'AR-001',
@@ -41,7 +42,7 @@ describe('loadContext', () => {
   it('keeps a valid item when another file is empty', () => {
     const root = path.join(fixtures, 'broken', 'empty-file')
     const result = loadContext(root)
-    const emptyFile = path.join(root, '.context', 'items', 'BR-008.md')
+    const emptyFile = itemFile(root, 'BR-008')
 
     expect(result.items.map((entry) => entry.item.id)).toEqual(['BR-003'])
     expect(result.errors.map(formatItemError)).toContain(
@@ -49,17 +50,17 @@ describe('loadContext', () => {
     )
   })
 
-  it('reports a missing .context directory without throwing', () => {
+  it('reports a missing .premisa directory without throwing', () => {
     const root = path.join(fixtures, 'missing-context')
     const result = loadContext(root)
 
     expect(result.items).toEqual([])
     expect(result.errors).toEqual([
       {
-        file: path.join(root, '.context'),
+        file: projectDir(root),
         line: 1,
         field: 'context',
-        message: '.context directory not found',
+        message: '.premisa directory not found',
       },
     ])
   })
@@ -71,7 +72,7 @@ describe('loadContext', () => {
     expect(result.items).toEqual([])
     expect(result.errors).toEqual([
       {
-        file: path.join(root, '.context', 'items'),
+        file: itemsDir(root),
         line: 1,
         field: 'context',
         message: 'items directory not found',

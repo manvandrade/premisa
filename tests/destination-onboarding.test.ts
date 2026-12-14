@@ -12,6 +12,7 @@ import { initContext } from '../src/core/init-context'
 import { presentBoard } from '../src/core/present-board'
 import { saveDestinations } from '../src/core/save-settings'
 import { createApp } from '../src/server/app'
+import { configFile } from '../src/core/paths'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tsx = path.join(projectRoot, 'node_modules', '.bin', 'tsx')
@@ -22,7 +23,7 @@ function emptyDir(): string {
 }
 
 function readConfig(dir: string): Record<string, unknown> {
-  return parse(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')) as Record<string, unknown>
+  return parse(readFileSync(configFile(dir), 'utf8')) as Record<string, unknown>
 }
 
 describe('suggested destinations', () => {
@@ -76,7 +77,7 @@ describe('saveDestinations', () => {
   it('stores the choice and keeps the rest of config.yml', () => {
     const dir = emptyDir()
     initContext(dir)
-    writeFileSync(path.join(dir, '.context', 'config.yml'), 'name: Box Hyrox\nlayers:\n  - API\n')
+    writeFileSync(configFile(dir), 'name: Box Hyrox\nlayers:\n  - API\n')
     expect(saveDestinations(dir, { agents: true, claude: true, speckit: false })).toEqual({ ok: true })
     const config = readConfig(dir)
     expect(config).toMatchObject({ name: 'Box Hyrox', layers: ['API'] })

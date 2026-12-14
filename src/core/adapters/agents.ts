@@ -1,4 +1,5 @@
 import type { ExportAdapter, ExportDestination } from '../export-registry'
+import { briefPath } from '../paths'
 import { renderSectionsBlock, type ExportSection } from '../render-export'
 
 export const agentsDestination: ExportDestination = {
@@ -10,7 +11,7 @@ export const agentsDestination: ExportDestination = {
 }
 
 /** Points agents to the product and business context instead of repeating it. */
-export const BRIEF_LINE = 'Contexto de producto y reglas de negocio: ver `.context/brief.md`'
+export const BRIEF_LINE = `Contexto de producto y reglas de negocio: ver \`${briefPath()}\``
 
 const sections: ExportSection[] = [{ title: 'Calidad', type: 'HR' }]
 
