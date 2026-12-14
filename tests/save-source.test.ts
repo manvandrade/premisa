@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { MAX_SOURCE_BYTES, listSources, saveSource } from '../src/core/index'
+import { sourcesDir } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -14,7 +15,7 @@ function copyProject(): string {
 }
 
 function sourceFile(dir: string, name: string): string {
-  return path.join(dir, '.context', 'sources', name)
+  return path.join(sourcesDir(dir), name)
 }
 
 describe('saveSource', () => {
@@ -50,7 +51,7 @@ describe('saveSource', () => {
 
   it('rejects traversal, absolute paths and a name that normalizes to nothing', () => {
     const dir = copyProject()
-    const sources = path.join(dir, '.context', 'sources')
+    const sources = sourcesDir(dir)
     const before = readdirSync(sources)
     const outside = path.join(dir, 'secret.md')
 
@@ -65,7 +66,7 @@ describe('saveSource', () => {
 
   it('rejects a null character and a body over 512 KiB without writing', () => {
     const dir = copyProject()
-    const sources = path.join(dir, '.context', 'sources')
+    const sources = sourcesDir(dir)
     const before = readdirSync(sources)
 
     expect(saveSource(dir, 'nulo.md', 'hola\0')).toMatchObject({ ok: false, code: 'invalid-content' })

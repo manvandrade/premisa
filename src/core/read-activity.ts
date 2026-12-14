@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { itemsPath } from './paths'
 
 export type ActivityEntry = {
   author: string
@@ -13,7 +14,7 @@ export function readActivity(root: string, limit = 6): ActivityEntry[] {
   try {
     raw = execFileSync(
       'git',
-      ['-C', root, 'log', `-n`, String(limit), '--pretty=format:%x1e%an%x1f%aI', '--name-status', '--', '.context/items'],
+      ['-C', root, 'log', `-n`, String(limit), '--pretty=format:%x1e%an%x1f%aI', '--name-status', '--', itemsPath()],
       { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] },
     )
   } catch {

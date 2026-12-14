@@ -11,6 +11,7 @@ import { loadContext } from '../core/load-context'
 import { exportItemCount, itemToExport, itemsForExport, keepsUserFile } from '../core/render-export'
 import { exportFilePath, writeExports } from '../core/write-exports'
 import { initContext } from '../core/init-context'
+import { PROJECT_DIR } from '../core/paths'
 
 const program = new Command()
 
@@ -43,7 +44,7 @@ program
   .command('init')
   .argument('[dir]', 'project directory', process.cwd())
   .option('--destinations <ids>', `files premisa may write, comma separated: ${defaultRegistry.destinations.map((destination) => destination.id).join(', ')}`)
-  .description('Create .context directories and a valid config.yml, and choose the destinations')
+  .description(`Create ${PROJECT_DIR} directories and a valid config.yml, and choose the destinations`)
   .action(async (dir: string, options: { destinations?: string }) => {
     let destinations: Destinations
     if (options.destinations !== undefined) {
@@ -74,7 +75,7 @@ program
   .command('migrate')
   .argument('[dir]', 'project directory', process.cwd())
   .option('--dry-run', 'show what would change without writing')
-  .description('Bring .context up to the format this Premisa understands')
+  .description(`Bring ${PROJECT_DIR} up to the format this Premisa understands`)
   .action((dir: string, options: { dryRun?: boolean }) => {
     const result = migrateProject(path.resolve(dir), { dryRun: options.dryRun === true })
     if (!result.ok) {

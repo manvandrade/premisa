@@ -15,6 +15,7 @@ import { itemToExport, renderExportBlock, type ExportItem } from '../src/core/re
 import { saveSettings } from '../src/core/save-settings'
 import { writeExports } from '../src/core/write-exports'
 import { writeItem } from '../src/core/write-item'
+import { itemFile, configFile, briefFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const source = 'sources/notas-reservas.md#L2'
@@ -154,7 +155,7 @@ describe('product in config, settings and exports', () => {
     const dir = copyProject()
     const settings = { name: 'Box Hyrox', language: 'es', layers: ['Frontend', 'API', 'MongoDB'], destinations: { agents: true, speckit: true } }
     expect(saveSettings(dir, { ...settings, product: `  ${PRODUCT}\n` })).toEqual({ ok: true })
-    const config = () => parse(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8'))
+    const config = () => parse(readFileSync(configFile(dir), 'utf8'))
     expect(config().product).toBe(PRODUCT)
     expect(presentBoard(dir).product).toBe(PRODUCT)
 
@@ -165,16 +166,16 @@ describe('product in config, settings and exports', () => {
 
   it('writes the product from config.yml into the brief', () => {
     const dir = copyProject()
-    const configFile = path.join(dir, '.context', 'config.yml')
-    writeFileSync(configFile, `${readFileSync(configFile, 'utf8')}product: "${PRODUCT}"\n`)
+    const file = configFile(dir)
+    writeFileSync(file, `${readFileSync(file, 'utf8')}product: "${PRODUCT}"\n`)
     expect(writeExports(dir, ['brief'], false)).toMatchObject({ ok: true })
-    expect(readFileSync(path.join(dir, '.context', 'brief.md'), 'utf8')).toContain(`## Producto\n\n${PRODUCT}`)
+    expect(readFileSync(briefFile(dir), 'utf8')).toContain(`## Producto\n\n${PRODUCT}`)
   })
 
   it('refuses a product that contains premisa markers', () => {
     const dir = copyProject()
-    const configFile = path.join(dir, '.context', 'config.yml')
-    writeFileSync(configFile, `${readFileSync(configFile, 'utf8')}product: "Texto <!-- premisa:end --> roto"\n`)
+    const file = configFile(dir)
+    writeFileSync(file, `${readFileSync(file, 'utf8')}product: "Texto <!-- premisa:end --> roto"\n`)
     expect(writeExports(dir, ['brief'], false)).toMatchObject({ ok: false, code: 'marker-in-content', id: 'product' })
   })
 })
@@ -186,7 +187,7 @@ describe('glossary and decisions in item files and views', () => {
     expect(writeItem(dir, { ...raw[3], status: 'propuesto' })).toMatchObject({ ok: true })
 
     const keys = (id: string) =>
-      readFileSync(path.join(dir, '.context', 'items', `${id}.md`), 'utf8')
+      readFileSync(itemFile(dir, id), 'utf8')
         .split('\n')
         .filter((line) => /^[a-z_]+:/.test(line))
         .map((line) => line.slice(0, line.indexOf(':')))

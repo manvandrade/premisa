@@ -9,6 +9,7 @@ import { loadContext } from '../src/core/load-context'
 import { saveSettings } from '../src/core/save-settings'
 import { validateItemFile } from '../src/core/validate-item-file'
 import { writeItem } from '../src/core/write-item'
+import { configFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -103,7 +104,7 @@ describe('saveSettings', () => {
 
   it('keeps comments, order and an untouched key', () => {
     const root = copyProject()
-    const file = path.join(root, '.context', 'config.yml')
+    const file = configFile(root)
     const original = `# conservar
 name: Viejo
 language: es
@@ -135,7 +136,7 @@ prefixes:
 
   it('leaves the original file intact when a save fails', () => {
     const root = copyProject()
-    const file = path.join(root, '.context', 'config.yml')
+    const file = configFile(root)
     const original = '# conservar\nlayers:\n  - API\nnote: dejar\n'
     writeFileSync(file, original)
 

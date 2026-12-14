@@ -12,6 +12,7 @@ import { defaultRegistry } from './adapters'
 import { configuredDestinations, destinationsChosen, enabledAdapters, type Destinations } from './export-registry'
 import { suggestedDestinations } from './suggest-destinations'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
+import { projectDir } from './paths'
 import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
 import { readActivity, type ActivityEntry } from './read-activity'
@@ -273,7 +274,7 @@ function previewSource(root: string, source: string): SourcePreview | undefined 
   const focus = Number(match[2])
   let text = ''
   try {
-    text = readFileSync(path.join(root, '.context', file), 'utf8')
+    text = readFileSync(path.join(projectDir(root), file), 'utf8')
   } catch {
     return undefined
   }

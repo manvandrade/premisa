@@ -1,5 +1,6 @@
 import type { ContextConfig } from './config'
 import { readIdPrefixes, type IdPrefixes } from './id-prefixes'
+import { configPath, itemsPath, PROJECT_DIR } from './paths'
 
 export function buildExtractPrompt(sourcePath: string, config: ContextConfig, occupiedIds: readonly string[]): string {
   const ids = [...new Set(occupiedIds)].sort()
@@ -7,7 +8,7 @@ export function buildExtractPrompt(sourcePath: string, config: ContextConfig, oc
   const prefixes = readIdPrefixes(config as Record<string, unknown>)
   const source = `${sourcePath}#L1`
 
-  return `Lee \`.context/${sourcePath}\` y crea un archivo por ítem en \`.context/items/<ID>.md\`.
+  return `Lee \`${PROJECT_DIR}/${sourcePath}\` y crea un archivo por ítem en \`${itemsPath()}/<ID>.md\`.
 
 El nombre del archivo es igual al id. Las claves van en inglés y los valores tal como define el esquema. status es siempre propuesto. source es \`${sourcePath}#L<n>\` con la línea real de ese archivo.
 
@@ -149,7 +150,7 @@ Reglas:
 - Un ítem por idea.
 - No inventes nada que no esté en la fuente.
 - Si algo es ambiguo, no crees el ítem y menciónalo al final.
-- No modifiques ni borres ítems existentes ni toques otros archivos${config.layers.length === 0 ? ', salvo la clave layers de `.context/config.yml` como se indica arriba' : ''}.
+- No modifiques ni borres ítems existentes ni toques otros archivos${config.layers.length === 0 ? `, salvo la clave layers de \`${configPath()}\` como se indica arriba` : ''}.
 - Si un campo obligatorio dice PENDIENTE o no se puede derivar con estas reglas, no crees ese ítem: menciónalo al final.
 
 Errores frecuentes que debes evitar:
@@ -179,7 +180,7 @@ Antes de terminar, recorre la fuente de arriba abajo y comprueba:
 - Todas las reglas de una misma acción comparten flow y tienen order.
 - Cada clave foránea tiene su relación.
 - Cada paso de cada hook o pipeline tiene su HR.
-- Cada layer usada existe en \`.context/config.yml\`.
+- Cada layer usada existe en \`${configPath()}\`.
 - Cada ítem tiene severity, salvo los que la propia fuente deja en duda.
 
 Al terminar, corre \`premisa check\` y corrige tus propios errores.
@@ -196,7 +197,7 @@ function layersSection(layers: readonly string[]): string {
     return `Capas de config.yml, en este orden. Usa estos nombres exactos en layer; si la fuente nombra otra capa, no la inventes y menciónala en el informe:
 ${layers.map((layer) => `- ${layer}`).join('\n')}`
   }
-  return `Capas: config.yml todavía no tiene capas. Si la fuente describe capas, escríbelas en la clave layers de \`.context/config.yml\`, en el orden en que pasa una petición, de fuera hacia dentro. Cambia solo esa clave y deja el resto del archivo igual.
+  return `Capas: config.yml todavía no tiene capas. Si la fuente describe capas, escríbelas en la clave layers de \`${configPath()}\`, en el orden en que pasa una petición, de fuera hacia dentro. Cambia solo esa clave y deja el resto del archivo igual.
 - Si la fuente describe la estructura interna de la pieza (carpetas o módulos por responsabilidad), esas son las capas.
 - Si solo describe dependencias con otros sistemas (A → B → C), las capas son esos sistemas.
 - Si la fuente no describe capas, deja layers vacío y usa solo kind en las AR.`

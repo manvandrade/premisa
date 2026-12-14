@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { ItemType } from '@/lib/types'
+import { PROJECT_DIR } from '../../core/paths'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
 
@@ -165,10 +166,10 @@ function ProjectMenu({
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {snapshot?.missing ? (
-          <p className="px-2 py-2 text-[13px] text-gray-500">Este proyecto todavía no tiene .context</p>
+          <p className="px-2 py-2 text-[13px] text-gray-500">Este proyecto todavía no tiene {PROJECT_DIR}</p>
         ) : snapshot ? (
           <div className="px-2 py-1.5">
-            <p className="text-[11px] font-medium text-gray-400">En .context</p>
+            <p className="text-[11px] font-medium text-gray-400">En {PROJECT_DIR}</p>
             <p className="mt-1 text-[13px] leading-5 text-gray-900">
               <span className="text-status-confirmed-text">{countLabel(snapshot.confirmed, 'confirmado', 'confirmados')}</span>
               <span className="text-gray-300"> · </span>

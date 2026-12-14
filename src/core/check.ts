@@ -2,6 +2,7 @@ import { readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { buildIndex } from './build-index'
 import { loadContext, type LoadedItem } from './load-context'
+import { projectDir, sourcesDir } from './paths'
 
 export type IssueCode =
   | 'invalid'
@@ -137,9 +138,9 @@ function checkSource(root: string, entry: LoadedItem): Issue | undefined {
 function resolveSource(root: string, relative: string): string | undefined {
   if (relative.length === 0 || path.isAbsolute(relative) || relative.split(/[\\/]/).includes('..')) return undefined
 
-  const sourcesDir = path.resolve(root, '.context', 'sources')
-  const resolved = path.resolve(root, '.context', relative)
-  const fromSources = path.relative(sourcesDir, resolved)
+  const sources = path.resolve(sourcesDir(root))
+  const resolved = path.resolve(projectDir(root), relative)
+  const fromSources = path.relative(sources, resolved)
   if (fromSources === '' || fromSources.startsWith('..') || path.isAbsolute(fromSources)) return undefined
 
   try {

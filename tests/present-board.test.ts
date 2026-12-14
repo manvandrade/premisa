@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { presentBoard } from '../src/core/present-board'
+import { briefFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -86,7 +87,7 @@ describe('presentBoard export state', () => {
     expect(presentBoard(dir).exports.stale).toBe(false)
 
     // Same ids, different text inside the block: writing would change the file.
-    const brief = path.join(dir, '.context', 'brief.md')
+    const brief = briefFile(dir)
     const { readFileSync: read } = await import('node:fs')
     writeFileSync(brief, read(brief, 'utf8').replace('## Negocio', '## Negocio (viejo)'))
     const board = presentBoard(dir)

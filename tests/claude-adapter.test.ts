@@ -12,6 +12,7 @@ import { exportStaleness } from '../src/core/export-staleness'
 import { END_MARKER, START_MARKER } from '../src/core/premisa-block'
 import { keepsUserFile, renderExportFile, type ExportItem } from '../src/core/render-export'
 import { writeExports } from '../src/core/write-exports'
+import { configFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -22,7 +23,7 @@ function copyProject(): string {
 }
 
 function enableClaude(root: string): void {
-  const file = path.join(root, '.context', 'config.yml')
+  const file = configFile(root)
   const config = (parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>
   const destinations = (config.destinations ?? {}) as Record<string, boolean>
   writeFileSync(file, stringify({ ...config, destinations: { ...destinations, claude: true } }))

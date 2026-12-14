@@ -5,6 +5,7 @@ import { Document } from 'yaml'
 import { loadConfig } from './config'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes } from './id-prefixes'
 import { itemSchemaFor, type Item } from './item'
+import { itemFile } from './paths'
 import { formatItemError, validateItemFile, type FieldLines, type ValidateItemResult } from './validate-item-file'
 
 const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
@@ -221,7 +222,7 @@ function locateItem(
 
 function itemPath(dir: string, id: string): string | undefined {
   if (!ID_PATTERN.test(id)) return undefined
-  return path.resolve(dir, '.context', 'items', `${id}.md`)
+  return path.resolve(itemFile(dir, id))
 }
 
 function replaceStatusLine(raw: string, fileLine: number, from: Item['status'], to: Item['status']): string | undefined {

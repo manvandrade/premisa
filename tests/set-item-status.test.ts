@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { runCheck, setItemStatus, setItemsStatus, validateItemFile } from '../src/core/index'
+import { itemFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -12,8 +13,6 @@ function copyProject(): string {
   cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
   return dir
 }
-
-const itemFile = (dir: string, id: string) => path.join(dir, '.context', 'items', `${id}.md`)
 
 function changedLines(before: string, after: string): string[] {
   const left = before.split('\n')

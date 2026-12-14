@@ -60,7 +60,7 @@
   --diff-del-border: var(--color-red-400);
   --diff-del-text: var(--color-red-700);
 
-  /* Amber notices: items left out, missing .context, bulk actions. */
+  /* Amber notices: items left out, missing project folder, bulk actions. */
   --notice: #fff8ea;
   --notice-border: #f0e2bf;
   --notice-icon: #c4a15a;

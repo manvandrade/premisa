@@ -10,6 +10,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { MissingContextNotice } from '@/components/notices'
 import { defaultRegistry } from '../../core/adapters'
 import { configuredDestinations } from '../../core/export-registry'
+import { configPath } from '../../core/paths'
 import { showSuccessToast } from '@/components/undo-toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
@@ -87,7 +88,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
         <div className="max-w-xl">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">Ajustes</h1>
           <p className="mt-1 text-sm leading-6 text-gray-500">
-            Todo se guarda en .context/config.yml, dentro de tu repo. Los cambios se revisan en un PR como cualquier archivo.
+            Todo se guarda en {configPath()}, dentro de tu repo. Los cambios se revisan en un PR como cualquier archivo.
           </p>
         </div>
         <Button  disabled={saving} onClick={() => void save()}>

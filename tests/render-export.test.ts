@@ -90,7 +90,7 @@ describe('renderExportBlock', () => {
   it('keeps brief, constitution and agents on the same routes and sections', () => {
     expect(Object.fromEntries(defaultRegistry.adapters.map((entry) => [entry.id, entry.path]))).toEqual({
       constitution: '.specify/memory/constitution.md',
-      brief: '.context/brief.md',
+      brief: '.premisa/brief.md',
       agents: 'AGENTS.md',
       claude: 'CLAUDE.md',
     })

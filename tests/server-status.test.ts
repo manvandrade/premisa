@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, RESTORE_WINDOW_MS } from '../src/server/app'
+import { itemFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -13,7 +14,6 @@ function copyProject(): string {
   return dir
 }
 
-const itemFile = (dir: string, id: string) => path.join(dir, '.context', 'items', `${id}.md`)
 const json = (method: string, body: unknown, headers: Record<string, string> = {}) => ({
   method,
   headers: { 'content-type': 'application/json', ...headers },

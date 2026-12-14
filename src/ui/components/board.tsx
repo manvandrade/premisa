@@ -14,6 +14,7 @@ import { MissingContextNotice } from '@/components/notices'
 import { attention, matchesQuery as matchesAttention, proposedSources, type AttentionRow } from '@/lib/attention'
 import { previewRelations } from '@/lib/entity-preview-layout'
 import type { ActivityEntry, BoardData, BoardItem, ItemIssue, ItemType } from '@/lib/types'
+import { PROJECT_DIR } from '../../core/paths'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
 
@@ -67,7 +68,7 @@ export function Board({
           {counts && !missing ? (
             <p className="mt-1 text-sm text-gray-500">
               {counts.total === 0
-                ? 'Todavía no hay ítems en .context'
+                ? `Todavía no hay ítems en ${PROJECT_DIR}`
                 : `${counts.confirmed} de ${counts.total} ${counts.total === 1 ? 'ítem confirmado' : 'ítems confirmados'}.`}
               {counts.waiting > 0
                 ? ` ${counts.waiting} ${counts.waiting === 1 ? 'espera' : 'esperan'} revisión antes de generar los archivos.`

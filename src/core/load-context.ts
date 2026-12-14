@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import type { Item } from './item'
+import { itemsDir, PROJECT_DIR, projectDir } from './paths'
 import { validateItemFile, type FieldLines, type ItemError } from './validate-item-file'
 
 export type LoadedItem = {
@@ -16,31 +17,31 @@ export type LoadContextResult = {
 }
 
 export function loadContext(root: string): LoadContextResult {
-  const contextDir = path.join(root, '.context')
+  const contextDir = projectDir(root)
   if (!isDirectory(contextDir)) {
-    return { items: [], errors: [contextError(contextDir, '.context directory not found')] }
+    return { items: [], errors: [contextError(contextDir, `${PROJECT_DIR} directory not found`)] }
   }
 
-  const itemsDir = path.join(contextDir, 'items')
-  if (!isDirectory(itemsDir)) {
-    return { items: [], errors: [contextError(itemsDir, 'items directory not found')] }
+  const itemsDirectory = itemsDir(root)
+  if (!isDirectory(itemsDirectory)) {
+    return { items: [], errors: [contextError(itemsDirectory, 'items directory not found')] }
   }
 
   let names: string[]
   try {
-    names = readdirSync(itemsDir, { withFileTypes: true })
+    names = readdirSync(itemsDirectory, { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
       .map((entry) => entry.name)
       .sort(compareNames)
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Items directory could not be read'
-    return { items: [], errors: [contextError(itemsDir, message)] }
+    return { items: [], errors: [contextError(itemsDirectory, message)] }
   }
 
   const items: LoadedItem[] = []
   const errors: ItemError[] = []
   for (const name of names) {
-    const file = path.join(itemsDir, name)
+    const file = path.join(itemsDirectory, name)
     const result = validateItemFile(file)
     if (result.ok) items.push({ file, item: result.item, body: result.body, lines: result.lines })
     else errors.push(...result.errors)

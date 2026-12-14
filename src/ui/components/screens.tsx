@@ -48,6 +48,7 @@ import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
 import { diagramPalette } from '@/lib/theme'
 import { defaultRegistry } from '../../core/adapters'
 import { adaptersForItem, configuredDestinations } from '../../core/export-registry'
+import { configPath, itemPath, PROJECT_DIR } from '../../core/paths'
 
 
 const typeTitle: Record<ItemType, string> = {
@@ -596,7 +597,7 @@ function ReviewDetail({
             <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
               <span className="w-24 shrink-0 text-gray-400">Archivo</span>
               <Button variant="link" size="auto" className="font-mono text-[13px] font-normal text-gray-700" onClick={() => onOpenItem(item.id)}>
-                .context/items/{item.id}.md
+                {itemPath(item.id)}
               </Button>
             </div>
           </div>
@@ -902,7 +903,7 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
             </span>
           </header>
           <FieldTable item={selected} />
-          <p className="mt-3 text-xs text-gray-400">Fuente: .context/{selected.source.replace('#L', ':')}</p>
+          <p className="mt-3 text-xs text-gray-400">Fuente: {PROJECT_DIR}/{selected.source.replace('#L', ':')}</p>
         </section></Card>
       ) : null}
     </>
@@ -1404,8 +1405,8 @@ export function ItemScreen({
             ) : null}
             <Detail label="Comando" value={item.command} />
             <Detail label="Aplica a" value={item.appliesTo?.join(', ')} />
-            <Detail label="Fuente" value={item.sourcePreview ? `.context/${item.sourcePreview.file}:${item.sourcePreview.focus}` : item.source} />
-            <Detail label="Archivo" value={`.context/items/${item.id}.md`} />
+            <Detail label="Fuente" value={item.sourcePreview ? `${PROJECT_DIR}/${item.sourcePreview.file}:${item.sourcePreview.focus}` : item.source} />
+            <Detail label="Archivo" value={itemPath(item.id)} />
             <Detail label="Motivo de revisión" value={item.status === 'propuesto' ? item.reviewNote : undefined} />
             <Detail
               label="Se exporta a"
@@ -1421,7 +1422,7 @@ export function ItemScreen({
             {editing ? (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-100 px-3 py-2 text-sm">
                 <span>
-                  Edita <code className="font-mono text-[13px]">.context/items/{item.id}.md</code> en tu editor. Premisa lo vuelve a leer al volver a esta pestaña.
+                  Edita <code className="font-mono text-[13px]">{itemPath(item.id)}</code> en tu editor. Premisa lo vuelve a leer al volver a esta pestaña.
                 </span>
                 <Button variant="outline" size="touch" onClick={onEdited}>
                   Listo
@@ -1503,7 +1504,7 @@ function SourceBlock({ item }: { item: BoardItem }) {
       <div className="flex items-center justify-between gap-3 text-sm">
         <p>
           <span className="font-semibold text-gray-900">Fuente</span>
-          <span className="ml-2 text-gray-500">.context/{preview.file}:{preview.focus}</span>
+          <span className="ml-2 text-gray-500">{PROJECT_DIR}/{preview.file}:{preview.focus}</span>
         </p>
         <Button asChild variant="link" size="auto" className="gap-1 text-gray-900">
           <a href={`#origen-${item.id}`}>
@@ -1576,8 +1577,8 @@ function typeIntro(type: ItemType, total: number, confirmed: number, proposed: n
   if (type === 'BR') return `${total} reglas · ${confirmed} confirmadas · ${proposed} propuesta. La tabla funciona siempre; el diagrama aparece cuando las reglas tienen flow y order.`
   if (type === 'AR') {
     return proposed === 0
-      ? `${total} reglas, todas confirmadas. Las capas y su orden se declaran en .context/config.yml.`
-      : `${total} reglas · ${confirmed} confirmadas · ${proposed} propuestas. Las capas y su orden se declaran en .context/config.yml.`
+      ? `${total} reglas, todas confirmadas. Las capas y su orden se declaran en ${configPath()}.`
+      : `${total} reglas · ${confirmed} confirmadas · ${proposed} propuestas. Las capas y su orden se declaran en ${configPath()}.`
   }
   if (type === 'DT') return `${total} entidades · ${confirmed} confirmadas · ${proposed} propuesta. Las líneas llevan la cardinalidad de cada relación.`
   return `${total} reglas · ${confirmed} confirmadas · ${errors} con error. Premisa las documenta; las hace cumplir tu agente o el CI.`

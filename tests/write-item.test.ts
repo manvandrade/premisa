@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { confirmItem, discardItem, fieldFileLine, rewriteItem, validateItemFile, writeItem } from '../src/core/index'
+import { itemsDir, itemFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const testProject = path.join(fixtures, 'test-project')
@@ -12,10 +13,6 @@ function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-write-')), 'project')
   cpSync(testProject, dir, { recursive: true })
   return dir
-}
-
-function itemFile(dir: string, id: string): string {
-  return path.join(dir, '.context', 'items', `${id}.md`)
 }
 
 function diffLines(before: string, after: string): Array<{ before: string; after: string }> {
@@ -31,7 +28,7 @@ function diffLines(before: string, after: string): Array<{ before: string; after
 
 describe('fieldFileLine', () => {
   it('points at the status line in the file and counts the opening fence once', () => {
-    const filePath = path.join(testProject, '.context', 'items', 'DT-003.md')
+    const filePath = itemFile(testProject, 'DT-003')
     const fileLines = readFileSync(filePath, 'utf8').split('\n')
     const parsed = validateItemFile(filePath)
 
@@ -59,9 +56,9 @@ describe('rewriteItem', () => {
     )
     writeFileSync(coverage, commented)
 
-    const names = readdirSync(path.join(dir, '.context', 'items')).filter((name) => name.endsWith('.md'))
+    const names = readdirSync(itemsDir(dir)).filter((name) => name.endsWith('.md'))
     for (const name of names) {
-      const file = path.join(dir, '.context', 'items', name)
+      const file = path.join(itemsDir(dir), name)
       const before = readFileSync(file)
       const result = rewriteItem(dir, name.slice(0, -'.md'.length))
 
@@ -212,14 +209,14 @@ describe('writeItem', () => {
 
   it('does not write an invalid item', () => {
     const dir = copyProject()
-    const itemsDir = path.join(dir, '.context', 'items')
-    const before = readdirSync(itemsDir)
+    const itemDirectory = itemsDir(dir)
+    const before = readdirSync(itemDirectory)
 
     const result = writeItem(dir, { ...proposed, then: undefined })
 
     expect(result.ok).toBe(false)
-    expect(readdirSync(itemsDir)).toEqual(before)
-    expect(readdirSync(itemsDir).some((name) => name.endsWith('.tmp'))).toBe(false)
+    expect(readdirSync(itemDirectory)).toEqual(before)
+    expect(readdirSync(itemDirectory).some((name) => name.endsWith('.tmp'))).toBe(false)
   })
 
   it('does not create a new item that is already confirmed', () => {
@@ -253,7 +250,7 @@ describe('writeItem', () => {
 
   it('writes a new proposed item that validates', () => {
     const dir = copyProject()
-    const itemsDir = path.join(dir, '.context', 'items')
+    const itemDirectory = itemsDir(dir)
 
     const result = writeItem(dir, proposed)
 
@@ -262,6 +259,6 @@ describe('writeItem', () => {
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) return
     expect(parsed.item).toMatchObject({ id: 'BR-009', status: 'propuesto', then: proposed.then })
-    expect(readdirSync(itemsDir).some((name) => name.endsWith('.tmp') || name.startsWith('.'))).toBe(false)
+    expect(readdirSync(itemDirectory).some((name) => name.endsWith('.tmp') || name.startsWith('.'))).toBe(false)
   })
 })

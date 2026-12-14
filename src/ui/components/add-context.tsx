@@ -8,6 +8,7 @@ import { Segmented } from '@/components/controls'
 import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { nextFreeId, type ItemType } from '../../core/next-id'
+import { itemsPath, PROJECT_DIR, sourcesPath } from '../../core/paths'
 import { parseScopeInput, severityLabel, SEVERITIES } from '../../core/severity'
 import { ApiError, apiFetch } from '@/lib/api'
 import type { BoardItem, IdPrefixes } from '@/lib/types'
@@ -166,7 +167,7 @@ export function AddContext({
         <div className="flex flex-col gap-4">
           {ready === null ? null : ready === false ? (
             <Card asChild className="p-5"><section>
-              <p className="text-sm text-gray-900">Este proyecto todavía no tiene .context</p>
+              <p className="text-sm text-gray-900">Este proyecto todavía no tiene {PROJECT_DIR}</p>
               <Button className="mt-4" disabled={creating} onClick={() => void createFolder()}>
                 Crear carpeta
               </Button>
@@ -261,7 +262,7 @@ function AgentFlow({
           <p className="flex items-start gap-2 text-sm text-gray-700">
             <span className="mt-1.5 size-2 shrink-0 rounded-full bg-status-proposed" />
             <span>
-              Esperando archivos nuevos en .context/items/. Aparecerán en Revisión como propuestos.
+              Esperando archivos nuevos en {itemsPath()}/. Aparecerán en Revisión como propuestos.
             </span>
           </p>
           <Button variant="outline" onClick={onReview}>
@@ -627,7 +628,7 @@ function NoteEditor({
       </Label>
       {/* Input with fixed prefix and suffix: the border and focus ring move to the wrapper. */}
       <div className="mt-1.5 flex items-center rounded-md border border-input bg-white px-3 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
-        <span className="shrink-0 text-sm text-gray-400">.context/sources/</span>
+        <span className="shrink-0 text-sm text-gray-400">{sourcesPath()}/</span>
         <Input
           id={nameId}
           className="h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"

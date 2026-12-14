@@ -4,6 +4,7 @@ import path from 'node:path'
 import { stringify } from 'yaml'
 import { sortByDestination } from './destinations'
 import { CONTEXT_GITIGNORE } from './migrations'
+import { PROJECT_DIR, projectDir } from './paths'
 
 const INITIAL_CONFIG = 'format_version: 1\nlayers: []\n'
 
@@ -18,14 +19,14 @@ export function initContext(root: string, options: InitContextOptions = {}): Ini
   const resolved = path.resolve(root)
   if (!isDirectory(resolved)) return { ok: false, message: `Directory not found: ${resolved}` }
 
-  const contextDir = path.join(resolved, '.context')
-  if (exists(contextDir)) return { ok: false, message: `.context already exists at ${contextDir}` }
+  const contextDir = projectDir(resolved)
+  if (exists(contextDir)) return { ok: false, message: `${PROJECT_DIR} already exists at ${contextDir}` }
 
   const warnings: string[] = []
   if (isDirectory(path.join(resolved, '.specify'))) warnings.push('Found .specify/; nothing was imported')
   if (isFile(path.join(resolved, 'AGENTS.md'))) warnings.push('Found AGENTS.md; nothing was imported')
 
-  const tmp = path.join(resolved, `.context.tmp-${randomBytes(4).toString('hex')}`)
+  const tmp = path.join(resolved, `${PROJECT_DIR}.tmp-${randomBytes(4).toString('hex')}`)
   try {
     mkdirSync(path.join(tmp, 'items'), { recursive: true })
     mkdirSync(path.join(tmp, 'sources'), { recursive: true })
@@ -34,7 +35,7 @@ export function initContext(root: string, options: InitContextOptions = {}): Ini
     renameSync(tmp, contextDir)
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true })
-    const message = error instanceof Error ? error.message : 'Could not create .context'
+    const message = error instanceof Error ? error.message : `Could not create ${PROJECT_DIR}`
     return { ok: false, message }
   }
 

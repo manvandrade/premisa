@@ -15,7 +15,7 @@ export type DocStaleness = {
   entering: string[]
   /** proposed: back in review; moved: still confirmed but now belongs to another file (severity); removed: gone. */
   leaving: { id: string; reason: LeavingReason }[]
-  /** The block changed by hand since premisa wrote it (hash differs from .context/premisa.lock). */
+  /** The block changed by hand since premisa wrote it (hash differs from premisa.lock). */
   edited: boolean
 }
 

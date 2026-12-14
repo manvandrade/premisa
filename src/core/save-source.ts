@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, linkSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { sourcesDir } from './paths'
 
 export const MAX_SOURCE_BYTES = 512 * 1024
 
@@ -11,7 +12,7 @@ export type SaveSourceResult =
   | { ok: false; code: SaveSourceCode; message: string; path?: string }
 
 export function listSources(root: string): string[] {
-  const dir = path.join(root, '.context', 'sources')
+  const dir = sourcesDir(root)
   try {
     return readdirSync(dir, { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('.'))
@@ -36,12 +37,12 @@ export function saveSource(root: string, name: string, content: string): SaveSou
     return { ok: false, code: 'too-large', message: 'Source is larger than 512 KiB' }
   }
 
-  const sourcesDir = path.join(root, '.context', 'sources')
-  if (!existsSync(sourcesDir)) {
-    return { ok: false, code: 'invalid-content', message: `Sources directory not found: ${sourcesDir}` }
+  const dir = sourcesDir(root)
+  if (!existsSync(dir)) {
+    return { ok: false, code: 'invalid-content', message: `Sources directory not found: ${dir}` }
   }
 
-  const target = path.join(sourcesDir, fileName)
+  const target = path.join(dir, fileName)
   const relative = `sources/${fileName}`
   if (existsSync(target)) {
     return { ok: false, code: 'already-exists', message: `Source ${fileName} already exists`, path: relative }

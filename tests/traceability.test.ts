@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
-import { blockHash, LOCK_PATH, readLock } from '../src/core/export-lock'
+import { blockHash, readLock } from '../src/core/export-lock'
 import { findAdapter } from '../src/core/export-registry'
 import { citedIds } from '../src/core/export-staleness'
 import { type Item } from '../src/core/item'
@@ -13,6 +13,7 @@ import { extractPremisaBlock } from '../src/core/premisa-block'
 import { presentBoard } from '../src/core/present-board'
 import { headerIds, itemToExport, renderExportBlock, type ExportItem } from '../src/core/render-export'
 import { writeExports } from '../src/core/write-exports'
+import { lockFile, lockPath, PROJECT_DIR } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const source = 'sources/notas-reservas.md#L2'
@@ -87,15 +88,15 @@ describe('extractPremisaBlock', () => {
   })
 })
 
-describe('.context/premisa.lock', () => {
+describe('.premisa/premisa.lock', () => {
   it('stores the block hash and ids of every written file', () => {
     const dir = copyProject()
     expect(writeExports(dir, ['agents', 'constitution', 'brief'], false)).toMatchObject({ ok: true })
 
-    const lockFile = path.join(dir, LOCK_PATH)
-    expect(LOCK_PATH).toBe('.context/premisa.lock')
+    const stored = lockFile(dir)
+    expect(lockPath()).toBe(`${PROJECT_DIR}/premisa.lock`)
     const lock = readLock(dir)
-    expect(Object.keys(lock.files)).toEqual(['AGENTS.md', '.specify/memory/constitution.md', '.context/brief.md'])
+    expect(Object.keys(lock.files)).toEqual(['AGENTS.md', '.specify/memory/constitution.md', '.premisa/brief.md'])
     for (const adapter of defaultRegistry.adapters.filter((entry) => entry.id !== 'claude')) {
       const content = readFileSync(path.join(dir, adapter.path), 'utf8')
       const blockText = extractPremisaBlock(content)!
@@ -105,18 +106,18 @@ describe('.context/premisa.lock', () => {
       })
       expect(blockHash(content)).toBe(lock.files[adapter.path]!.sha256)
     }
-    expect(readFileSync(lockFile, 'utf8').startsWith('{\n  "version": 1,')).toBe(true)
+    expect(readFileSync(stored, 'utf8').startsWith('{\n  "version": 1,')).toBe(true)
   })
 
   it('does not rewrite the lock when nothing changes, and keeps entries of other files', () => {
     const dir = copyProject()
     writeExports(dir, ['agents'], false)
-    const first = readFileSync(path.join(dir, LOCK_PATH), 'utf8')
+    const first = readFileSync(lockFile(dir), 'utf8')
     expect(writeExports(dir, ['agents'], false)).toEqual({ ok: true, written: [] })
-    expect(readFileSync(path.join(dir, LOCK_PATH), 'utf8')).toBe(first)
+    expect(readFileSync(lockFile(dir), 'utf8')).toBe(first)
 
     writeExports(dir, ['brief'], false)
-    expect(Object.keys(readLock(dir).files)).toEqual(['AGENTS.md', '.context/brief.md'])
+    expect(Object.keys(readLock(dir).files)).toEqual(['AGENTS.md', '.premisa/brief.md'])
   })
 
   it('hashes the block only, so text outside the markers does not matter', () => {
@@ -129,9 +130,9 @@ describe('.context/premisa.lock', () => {
 
   it('reads a missing or broken lock as empty', () => {
     const dir = copyProject()
-    expect(existsSync(path.join(dir, LOCK_PATH))).toBe(false)
+    expect(existsSync(lockFile(dir))).toBe(false)
     expect(readLock(dir)).toEqual({ version: 1, files: {} })
-    writeFileSync(path.join(dir, LOCK_PATH), 'no es json')
+    writeFileSync(lockFile(dir), 'no es json')
     expect(readLock(dir)).toEqual({ version: 1, files: {} })
   })
 })

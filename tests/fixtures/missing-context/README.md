@@ -1,1 +1,1 @@
-Proyecto sin carpeta .context.
+Proyecto sin carpeta .premisa.

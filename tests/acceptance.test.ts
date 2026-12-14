@@ -11,6 +11,7 @@ import { runCheck } from '../src/core/check'
 import { saveSettings } from '../src/core/save-settings'
 import { writeItem } from '../src/core/write-item'
 import { writeExports } from '../src/core/write-exports'
+import { itemsDir } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -22,7 +23,7 @@ function copyProject(): string {
 
 /** Every item file (name and bytes) plus the configured prefixes. */
 function idSnapshot(root: string) {
-  const items = path.join(root, '.context', 'items')
+  const items = itemsDir(root)
   const loaded = loadConfig(root)
   return {
     files: Object.fromEntries(readdirSync(items).sort().map((name) => [name, readFileSync(path.join(items, name), 'utf8')])),

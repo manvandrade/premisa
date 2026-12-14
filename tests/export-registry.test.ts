@@ -14,6 +14,7 @@ import {
 } from '../src/core/export-registry'
 import { renderSectionsBlock } from '../src/core/render-export'
 import { readExportFiles, writeExports } from '../src/core/write-exports'
+import { configFile } from '../src/core/paths'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -52,7 +53,7 @@ describe('default export registry', () => {
       ['agents', 'agents', 'AGENTS.md'],
       ['claude', 'claude', 'CLAUDE.md'],
       ['constitution', 'speckit', '.specify/memory/constitution.md'],
-      ['brief', 'speckit', '.context/brief.md'],
+      ['brief', 'speckit', '.premisa/brief.md'],
     ])
   })
 
@@ -105,8 +106,8 @@ describe('a test adapter, without touching the core', () => {
     const staleness = exportStaleness([{ id: 'BR-999', type: 'BR', status: 'confirmado' }], files, { registry })
     expect(staleness.byDoc.notes?.entering).toEqual(['BR-999'])
 
-    const configFile = path.join(dir, '.context', 'config.yml')
-    writeFileSync(configFile, readFileSync(configFile, 'utf8').replace('destinations:\n', 'destinations:\n  notes: false\n'))
+    const file = configFile(dir)
+    writeFileSync(file, readFileSync(file, 'utf8').replace('destinations:\n', 'destinations:\n  notes: false\n'))
     expect(writeExports(dir, ['notes'], false, registry)).toMatchObject({ ok: false, code: 'destination-disabled', file: 'notes' })
   })
 
