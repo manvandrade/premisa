@@ -5,7 +5,7 @@ import { Document } from 'yaml'
 import { loadConfig } from './config'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes } from './id-prefixes'
 import { itemSchemaFor, type Item } from './item'
-import { validateItemFile, type FieldLines, type ValidateItemResult } from './validate-item-file'
+import { formatItemError, validateItemFile, type FieldLines, type ValidateItemResult } from './validate-item-file'
 
 const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
 const STATUS_LINE = /^(\s*status\s*:\s*)(["']?)(propuesto|confirmado)\2(.*)$/
@@ -212,7 +212,10 @@ function locateItem(
   if (!existsSync(file)) return { ok: false, file, code: 'not-found', message: `Item ${id} not found` }
 
   const item = validateItemFile(file)
-  if (!item.ok) return { ok: false, file, code: 'invalid-file', message: item.errors[0]?.message ?? 'Invalid item' }
+  if (!item.ok) {
+    const error = item.errors[0]
+    return { ok: false, file, code: 'invalid-file', message: error ? formatItemError(error) : 'Invalid item' }
+  }
   return { ok: true, file, item }
 }
 

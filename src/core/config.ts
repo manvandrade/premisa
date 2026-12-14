@@ -7,6 +7,8 @@ export const configSchema = z.looseObject({
   layers: z.array(z.string().min(1)),
   /** Producto section of the brief. */
   product: z.string('Product must be text').optional(),
+  /** Missing means format 0. See src/core/migrations. */
+  format_version: z.number().int().min(0).optional(),
 })
 
 export type ContextConfig = z.infer<typeof configSchema>

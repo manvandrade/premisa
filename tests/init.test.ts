@@ -30,6 +30,8 @@ describe('premisa init', () => {
 
     const config = configSchema.parse(parse(readFileSync(path.join(dir, '.context', 'config.yml'), 'utf8')))
     expect(config.layers).toEqual([])
+    expect(config.format_version).toBe(1)
+    expect(readFileSync(path.join(dir, '.context', '.gitignore'), 'utf8')).toBe('.backups/\n')
 
     const checked = premisa('check', dir)
     expect(checked.status).toBe(0)
