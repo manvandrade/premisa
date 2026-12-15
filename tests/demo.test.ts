@@ -29,7 +29,7 @@ describe('premisa demo', () => {
     const created = premisa(['demo', dir], cwd)
 
     expect(created.status, created.stdout + created.stderr).toBe(0)
-    expect(created.stdout.trim()).toBe(`cd ${dir} && premisa`)
+    expect(created.stdout.trim()).toBe(`cd ${dir} && npx @premisa/cli\n(o "premisa", si lo instalaste con npm i -g @premisa/cli)`)
 
     const config = loadConfig(dir)
     expect(config.ok).toBe(true)
@@ -63,7 +63,7 @@ describe('premisa demo', () => {
     const created = premisa(['demo'], cwd)
 
     expect(created.status, created.stdout + created.stderr).toBe(0)
-    expect(created.stdout.trim()).toBe('cd ./premisa-demo && premisa')
+    expect(created.stdout.trim()).toBe('cd ./premisa-demo && npx @premisa/cli\n(o "premisa", si lo instalaste con npm i -g @premisa/cli)')
     expect(existsSync(configFile(path.join(cwd, 'premisa-demo')))).toBe(true)
   })
 

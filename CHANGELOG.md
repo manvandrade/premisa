@@ -11,6 +11,7 @@ First public release. Premisa loads, reviews and exports the context AI coding a
 
 ### Added
 
+- Published on npm as `@premisa/cli`. The installed command is `premisa`.
 - Local CLI and browser UI. Context lives as files in `.premisa/`. Git is the history. There is no database.
 - Four item types, each with its own view: business rules (BR), architecture with layers and patterns (AR), data structures (DT) and quality rules (HR).
 - Every item starts as `propuesto`. Only a person can set it to `confirmado`. Confirmed items are not rewritten by a later import.

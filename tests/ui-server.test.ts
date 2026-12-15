@@ -79,7 +79,7 @@ describe('static ui', () => {
   it('does not serve a file outside the ui directory for /../package.json', async () => {
     const response = await rawGet('/../package.json')
     expect(response.body).not.toContain('OUTSIDE_UI_FILE')
-    expect(response.body).not.toContain('"name": "premisa"')
+    expect(response.body).not.toContain('"name": "@premisa/cli"')
     if (response.status === 200) expect(response.body).toContain('UI_MARKER')
     else expect(response.status).toBe(404)
   })
@@ -87,7 +87,7 @@ describe('static ui', () => {
   it('does not serve a file outside the ui directory for /%2e%2e/package.json', async () => {
     const response = await rawGet('/%2e%2e/package.json')
     expect(response.body).not.toContain('OUTSIDE_UI_FILE')
-    expect(response.body).not.toContain('"name": "premisa"')
+    expect(response.body).not.toContain('"name": "@premisa/cli"')
     if (response.status === 200) expect(response.body).toContain('UI_MARKER')
     else expect(response.status).toBe(404)
   })
