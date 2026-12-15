@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { extractPremisaBlock } from './premisa-block'
 import { headerIds } from './render-export'
 import { lockFile } from './paths'
+import { assertInsideProject } from './project-path'
 import { writeFileAtomic } from './write-item'
 
 export type LockEntry = { sha256: string; ids: string[] }
@@ -52,7 +53,7 @@ export function updateLock(root: string, contents: Record<string, string>, order
   const others = Object.keys(files).filter((name) => !order.includes(name)).sort()
   const next: ExportLock = { version: 1, files: Object.fromEntries([...known, ...others].map((name) => [name, files[name]!])) }
   const text = `${JSON.stringify(next, null, 2)}\n`
-  const file = lockFile(root)
+  const file = assertInsideProject(root, lockFile(root))
   if (existsSync(file) && readFileSync(file, 'utf8') === text) return
   writeFileAtomic(file, text)
 }

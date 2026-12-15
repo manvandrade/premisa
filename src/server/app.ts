@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { containProjectPath } from '../core/project-path'
+import { createSessionToken, tokensMatch } from './token'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono, type Context } from 'hono'
 import { buildIndex } from '../core/build-index'
@@ -26,15 +28,19 @@ export const RESTORE_WINDOW_MS = 60_000
 
 const SOURCE_PATH = /^sources\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 
-export function createApp(root: string, options: { format?: FormatStatus; uiDir?: string } = {}): Hono {
+export function createApp(root: string, options: { format?: FormatStatus; uiDir?: string; token?: string } = {}): Hono {
   const app = new Hono()
   const discarded = new Map<string, { content: Buffer; at: number }>()
   const format = options.format ?? readFormatStatus(root)
+  const token = options.token ?? createSessionToken()
 
-  // Every request, including static files, must come from the local UI.
+  // Host and Origin first, then the session token. Static files do not need the token.
   app.use(async (c, next) => {
     if (!isLocalHost(c.req.header('host')) || !isLocalOrigin(c.req.header('origin'))) {
       return c.json({ code: 'forbidden', message: 'Only the local Premisa UI can change files' }, 403)
+    }
+    if (isApiPath(c.req.path) && !tokensMatch(token, c.req.header('x-premisa-token'))) {
+      return c.json({ code: 'unauthorized', message: 'Invalid session token' }, 401)
     }
     return next()
   })
@@ -210,7 +216,9 @@ export function createApp(root: string, options: { format?: FormatStatus; uiDir?
     }
     const file = itemFile(root, id)
     if (existsSync(file)) return c.json({ code: 'already-exists', message: `Item ${id} already exists` }, 409)
-    writeFileAtomic(file, entry.content)
+    const safe = containProjectPath(root, file)
+    if (!safe.ok) return c.json({ code: 'invalid', message: safe.message }, 400)
+    writeFileAtomic(safe.file, entry.content)
     discarded.delete(id)
     return c.json({ id, restored: true as const })
   })

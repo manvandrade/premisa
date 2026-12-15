@@ -2,11 +2,13 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_PORT } from './listen'
+import { createSessionToken } from './token'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const port = process.env.PREMISA_PORT ?? String(DEFAULT_PORT)
 const contextRoot = path.resolve(process.argv[2] ?? process.env.PREMISA_ROOT ?? process.cwd())
-const env = { ...process.env, PREMISA_PORT: port, PREMISA_ROOT: contextRoot }
+const sessionToken = process.env.PREMISA_TOKEN && process.env.PREMISA_TOKEN.length > 0 ? process.env.PREMISA_TOKEN : createSessionToken()
+const env = { ...process.env, PREMISA_PORT: port, PREMISA_ROOT: contextRoot, PREMISA_TOKEN: sessionToken }
 
 const children: ChildProcess[] = []
 let shuttingDown = false

@@ -11,7 +11,7 @@ import { suggestedDestinations } from '../src/core/suggest-destinations'
 import { initContext } from '../src/core/init-context'
 import { presentBoard } from '../src/core/present-board'
 import { saveDestinations } from '../src/core/save-settings'
-import { createApp } from '../src/server/app'
+import { createApp } from './helpers/api-app'
 import { configFile } from '../src/core/paths'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')

@@ -4,6 +4,7 @@ import { configFile } from './paths'
 import { sortByDestination } from './destinations'
 import { loadConfig } from './config'
 import { normalizeIdPrefixes, type IdPrefixes } from './id-prefixes'
+import { containProjectPath } from './project-path'
 import { writeFileAtomic } from './write-item'
 
 export type SettingsInput = {
@@ -83,6 +84,8 @@ function editConfig(root: string, edit: (doc: Document) => void): SaveSettingsRe
   }
 
   edit(doc)
-  writeFileAtomic(file, doc.toString())
+  const safe = containProjectPath(root, file)
+  if (!safe.ok) return { ok: false, message: safe.message }
+  writeFileAtomic(safe.file, doc.toString())
   return { ok: true }
 }

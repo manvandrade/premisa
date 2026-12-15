@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, RESTORE_WINDOW_MS } from '../src/server/app'
+import { RESTORE_WINDOW_MS } from '../src/server/app'
+import { createApp } from './helpers/api-app'
 import { itemFile } from '../src/core/paths'
 import { copyProject } from './helpers/fixtures'
 

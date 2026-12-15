@@ -9,6 +9,7 @@ import { createApp } from '../src/server/app'
 
 const marker = '<!doctype html>UI_MARKER'
 const outside = '{"secret":"OUTSIDE_UI_FILE"}'
+const token = 'ui-server-token'
 
 let port = 0
 let server: ReturnType<typeof serve>
@@ -35,6 +36,7 @@ beforeAll(async () => {
   const app = createApp(base, {
     format: { version: 1, supported: 1, state: 'current', migrated: false, backup: null },
     uiDir: ui,
+    token,
   })
   server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 })
   await new Promise<void>((resolve) => server.once('listening', resolve))
@@ -62,8 +64,13 @@ describe('static ui', () => {
     expect(origin.status).toBe(403)
   })
 
-  it('returns JSON 404 for an unknown /api route and does not fall back to index.html', async () => {
-    const missing = await rawGet('/api/does-not-exist')
+  it('returns JSON 401 for /api without a token and JSON 404 with the session token', async () => {
+    const denied = await rawGet('/api/does-not-exist')
+    expect(denied.status).toBe(401)
+    expect(denied.body).toContain('"code":"unauthorized"')
+    expect(denied.body).not.toContain('UI_MARKER')
+
+    const missing = await rawGet('/api/does-not-exist', { 'x-premisa-token': token })
     expect(missing.status).toBe(404)
     expect(missing.body).toContain('"code":"not-found"')
     expect(missing.body).not.toContain('UI_MARKER')
