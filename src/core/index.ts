@@ -31,6 +31,7 @@ export {
   behindFormatHint,
   CURRENT_FORMAT_VERSION,
   CONTEXT_GITIGNORE,
+  writeContextGitignore,
   ensureCurrentFormat,
   formatMigrations,
   getProjectFormat,

@@ -10,6 +10,11 @@ export const CURRENT_FORMAT_VERSION = 1
 /** Written at the project `.gitignore` so backups stay inside the project folder and out of git. */
 export const CONTEXT_GITIGNORE = '.backups/\n'
 
+/** One writer for `init`, `demo` and the format migration. npm pack drops every `.gitignore`. */
+export function writeContextGitignore(contextDir: string): void {
+  writeFileAtomic(path.join(contextDir, '.gitignore'), CONTEXT_GITIGNORE)
+}
+
 export type Migration = {
   from: number
   to: number
@@ -181,8 +186,7 @@ function migrate0to1(root: string): void {
     next = doc.toString()
   }
 
-  const ignore = gitignoreFile(root)
-  if (!existsSync(ignore)) writeFileAtomic(ignore, CONTEXT_GITIGNORE)
+  if (!existsSync(gitignoreFile(root))) writeContextGitignore(projectDir(root))
   if (next !== undefined) writeFileAtomic(file, next)
 }
 

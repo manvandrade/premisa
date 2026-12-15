@@ -1,7 +1,6 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { stringify, parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
@@ -13,12 +12,11 @@ import { END_MARKER, START_MARKER } from '../src/core/premisa-block'
 import { keepsUserFile, renderExportFile, type ExportItem } from '../src/core/render-export'
 import { writeExports } from '../src/core/write-exports'
 import { configFile } from '../src/core/paths'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+import { projectFixture } from './helpers/fixtures'
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-claude-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
 }
 
@@ -95,6 +93,8 @@ describe('CLAUDE.md adapter', () => {
 describe('writing CLAUDE.md', () => {
   it('refuses while the destination is off', () => {
     const root = copyProject()
+    const file = configFile(root)
+    writeFileSync(file, readFileSync(file, 'utf8').replace('claude: true', 'claude: false'))
     const result = writeExports(root, ['claude'], false)
     expect(result).toMatchObject({ ok: false, code: 'destination-disabled', file: 'claude' })
     expect(existsSync(path.join(root, 'CLAUDE.md'))).toBe(false)

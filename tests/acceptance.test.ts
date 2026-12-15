@@ -1,7 +1,6 @@
 import { cpSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
 import { loadConfig } from '../src/core/config'
@@ -12,12 +11,11 @@ import { saveSettings } from '../src/core/save-settings'
 import { writeItem } from '../src/core/write-item'
 import { writeExports } from '../src/core/write-exports'
 import { itemsDir } from '../src/core/paths'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+import { projectFixture } from './helpers/fixtures'
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-acceptance-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
 }
 
@@ -60,7 +58,7 @@ describe('acceptance: an item without severity is treated as should, with a revi
       status: 'propuesto',
       when: 'El socio ya tiene dos reservas ese día',
       then: 'Rechazar la reserva',
-      source: 'sources/notas-reservas.md#L2',
+      source: 'sources/notas-devoluciones.md#L2',
     })
     expect(result).toMatchObject({ ok: true })
 

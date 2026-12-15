@@ -1,7 +1,6 @@
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
@@ -16,9 +15,9 @@ import { saveSettings } from '../src/core/save-settings'
 import { writeExports } from '../src/core/write-exports'
 import { writeItem } from '../src/core/write-item'
 import { itemFile, configFile, briefFile } from '../src/core/paths'
+import { projectFixture } from './helpers/fixtures'
 
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
-const source = 'sources/notas-reservas.md#L2'
+const source = 'sources/notas-devoluciones.md#L2'
 
 const PRODUCT = 'App de reservas de Box Hyrox: los socios reservan clases y los coaches gestionan cupos.'
 
@@ -55,7 +54,7 @@ function block(id: string, includeProposed = false, product: string | undefined 
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-brief-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
 }
 
@@ -167,7 +166,7 @@ describe('product in config, settings and exports', () => {
   it('writes the product from config.yml into the brief', () => {
     const dir = copyProject()
     const file = configFile(dir)
-    writeFileSync(file, `${readFileSync(file, 'utf8')}product: "${PRODUCT}"\n`)
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^product:.*$/m, `product: "${PRODUCT}"`))
     expect(writeExports(dir, ['brief'], false)).toMatchObject({ ok: true })
     expect(readFileSync(briefFile(dir), 'utf8')).toContain(`## Producto\n\n${PRODUCT}`)
   })
@@ -175,7 +174,7 @@ describe('product in config, settings and exports', () => {
   it('refuses a product that contains premisa markers', () => {
     const dir = copyProject()
     const file = configFile(dir)
-    writeFileSync(file, `${readFileSync(file, 'utf8')}product: "Texto <!-- premisa:end --> roto"\n`)
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^product:.*$/m, 'product: "Texto <!-- premisa:end --> roto"'))
     expect(writeExports(dir, ['brief'], false)).toMatchObject({ ok: false, code: 'marker-in-content', id: 'product' })
   })
 })

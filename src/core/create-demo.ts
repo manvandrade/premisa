@@ -1,7 +1,7 @@
-import { cpSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { CONTEXT_GITIGNORE } from './migrations'
-import { gitignoreFile } from './paths'
+import { writeContextGitignore } from './migrations'
+import { gitignoreFile, projectDir } from './paths'
 
 export type CreateDemoResult = { ok: true; dir: string } | { ok: false; message: string }
 
@@ -32,8 +32,8 @@ export function createDemo(root: string, templateDir: string): CreateDemoResult 
     for (const name of names) {
       cpSync(path.join(template, name), path.join(target, name), { recursive: true, force: false })
     }
-    // npm pack omits every .gitignore, so the installed template does not carry this file.
-    writeFileSync(gitignore, CONTEXT_GITIGNORE)
+    // npm pack omits every .gitignore, so the template cannot carry this file.
+    writeContextGitignore(projectDir(target))
   } catch (error) {
     rollback(target, names, existing)
     rmSync(gitignore, { force: true })

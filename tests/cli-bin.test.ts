@@ -89,11 +89,11 @@ describe('compiled cli', () => {
     expect(readFileSync(cli, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node')
   })
 
-  it('runs check on the test-project fixture', () => {
-    const fixture = path.join(repo, 'tests', 'fixtures', 'test-project')
-    const result = spawnSync(process.execPath, [cli, 'check', fixture], { encoding: 'utf8' })
+  it('runs check on the invalid-when fixture', () => {
+    const root = path.join(repo, 'tests', 'fixtures', 'broken', 'invalid-when')
+    const result = spawnSync(process.execPath, [cli, 'check', root], { encoding: 'utf8' })
     expect(result.status).toBe(1)
-    expect(result.stdout).toContain(`${path.join(fixture, '.premisa', 'items', 'HR-004.md')}:4: invalid: when: Invalid when`)
+    expect(result.stdout).toContain(`${path.join(root, '.premisa', 'items', 'HR-004.md')}:4: invalid: when: Invalid when`)
   })
 
   it('serves / from the ui next to the installed file when cwd is elsewhere', async () => {

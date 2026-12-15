@@ -1,7 +1,6 @@
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SEVERITY,
@@ -16,9 +15,9 @@ import {
 } from '../src/core/index'
 import { presentBoard } from '../src/core/present-board'
 import { itemFile } from '../src/core/paths'
+import { projectFixture } from './helpers/fixtures'
 
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
-const source = 'sources/notas-reservas.md#L2'
+const source = 'sources/notas-devoluciones.md#L2'
 
 const base = {
   id: 'BR-009',
@@ -32,7 +31,7 @@ const base = {
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-severity-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
 }
 

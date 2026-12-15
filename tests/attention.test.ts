@@ -1,14 +1,11 @@
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { presentBoard } from '../src/core/present-board'
 import { attention, reviewRowActions } from '../src/ui/lib/attention'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+import { addInvalidWhen, copyProject, fixture, projectFixture } from './helpers/fixtures'
 
 describe('attention', () => {
   it('lists a parseable proposed item with a dangling related as an error, not as missing', () => {
-    const board = presentBoard(path.join(fixtures, 'broken', 'dangling-related'))
+    const board = presentBoard(fixture('broken', 'dangling-related'))
     const rows = attention(board)
 
     expect(board.items.map((item) => item.id)).toEqual(['BR-010'])
@@ -28,7 +25,7 @@ describe('attention', () => {
   })
 
   it('lists a parseable item whose relation target does not exist as an error', () => {
-    const board = presentBoard(path.join(fixtures, 'broken', 'dangling-target'))
+    const board = presentBoard(fixture('broken', 'dangling-target'))
     const rows = attention(board)
 
     expect(rows).toHaveLength(1)
@@ -41,7 +38,7 @@ describe('attention', () => {
   })
 
   it('keeps a confirmed item with a check issue in Con error', () => {
-    const board = presentBoard(path.join(fixtures, 'broken', 'dangling-related'))
+    const board = presentBoard(fixture('broken', 'dangling-related'))
     const confirmed = {
       ...board,
       items: board.items.map((item) => (item.id === 'BR-010' ? { ...item, status: 'confirmado' as const } : item)),
@@ -54,17 +51,29 @@ describe('attention', () => {
   })
 
   it('keeps clean proposed items as Propuesto and unreadable files as Con error', () => {
-    const board = presentBoard(path.join(fixtures, 'test-project'))
-    const rows = attention(board)
+    const clean = presentBoard(projectFixture)
+    const cleanRows = attention(clean)
 
+    expect(cleanRows.map((row) => ({ id: row.id, tone: row.tone }))).toEqual([
+      { id: 'BR-003', tone: 'propuesto' },
+      { id: 'DT-002', tone: 'propuesto' },
+      { id: 'HR-002', tone: 'propuesto' },
+    ])
+    expect(cleanRows).toHaveLength(waiting(clean))
+    expect(reviewRowActions(cleanRows.find((row) => row.id === 'BR-003')!)).toEqual({ confirm: true, edit: true, discard: true })
+
+    const dir = copyProject()
+    addInvalidWhen(dir)
+    const broken = presentBoard(dir)
+    const rows = attention(broken)
     expect(rows.map((row) => ({ id: row.id, tone: row.tone }))).toEqual([
-      { id: 'BR-004', tone: 'propuesto' },
-      { id: 'DT-003', tone: 'propuesto' },
+      { id: 'BR-003', tone: 'propuesto' },
+      { id: 'DT-002', tone: 'propuesto' },
+      { id: 'HR-002', tone: 'propuesto' },
       { id: 'HR-004', tone: 'error' },
     ])
-    expect(rows).toHaveLength(waiting(board))
+    expect(rows).toHaveLength(waiting(broken))
     expect(rows.find((row) => row.id === 'HR-004')?.item).toBeUndefined()
-    expect(reviewRowActions(rows.find((row) => row.id === 'BR-004')!)).toEqual({ confirm: true, edit: true, discard: true })
     expect(reviewRowActions(rows.find((row) => row.id === 'HR-004')!)).toEqual({ confirm: false, edit: false, discard: false })
   })
 })

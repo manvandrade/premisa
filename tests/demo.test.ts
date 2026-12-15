@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -108,4 +108,48 @@ describe('npm pack', () => {
     expect(listing).toContain('templates/demo/.premisa/items/BR-001.md')
     expect(listing).toContain('templates/demo/.premisa/sources/notas-devoluciones.md')
   })
+
+  it('packs, extracts and creates a demo that check accepts', () => {
+    const scratch = emptyDir()
+    const source = path.join(scratch, 'source')
+    const packDir = path.join(scratch, 'pack')
+    const extractDir = path.join(scratch, 'extract')
+    const demoDir = path.join(scratch, 'demo')
+    mkdirSync(packDir)
+    mkdirSync(extractDir)
+    cpSync(projectRoot, source, {
+      recursive: true,
+      filter: (from) => {
+        const relative = path.relative(projectRoot, from)
+        if (relative === '') return true
+        const top = relative.split(path.sep)[0]
+        return top !== 'node_modules' && top !== 'dist' && top !== '.git'
+      },
+    })
+    symlinkSync(path.join(projectRoot, 'node_modules'), path.join(source, 'node_modules'), 'dir')
+
+    const packed = spawnSync('npm', ['pack', '--pack-destination', packDir], {
+      cwd: source,
+      encoding: 'utf8',
+      timeout: 120_000,
+    })
+    expect(packed.status, packed.stderr || packed.stdout).toBe(0)
+    const tarball = readdirSync(packDir).find((name) => name.endsWith('.tgz'))
+    expect(tarball).toBeTruthy()
+
+    const extracted = spawnSync('tar', ['-xzf', path.join(packDir, tarball!), '-C', extractDir], { encoding: 'utf8' })
+    expect(extracted.status, extracted.stderr || extracted.stdout).toBe(0)
+    const installed = path.join(extractDir, 'package')
+    symlinkSync(path.join(projectRoot, 'node_modules'), path.join(installed, 'node_modules'), 'dir')
+    const cli = path.join(installed, 'dist', 'cli', 'index.js')
+
+    const created = spawnSync(process.execPath, [cli, 'demo', demoDir], { cwd: scratch, encoding: 'utf8' })
+    expect(created.status, created.stdout + created.stderr).toBe(0)
+    expect(readFileSync(path.join(demoDir, '.premisa', '.gitignore'), 'utf8')).toBe(CONTEXT_GITIGNORE)
+    expect(readFileSync(path.join(demoDir, '.premisa', 'config.yml'), 'utf8')).toMatch(/^format_version: 1$/m)
+    expect(readdirSync(path.join(demoDir, '.premisa', 'items')).filter((name) => name.endsWith('.md'))).toHaveLength(10)
+
+    const checked = spawnSync(process.execPath, [cli, 'check', demoDir], { cwd: scratch, encoding: 'utf8' })
+    expect(checked.status, checked.stdout + checked.stderr).toBe(0)
+  }, 120_000)
 })

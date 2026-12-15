@@ -1,11 +1,11 @@
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { confirmItem, itemSchema, setItemStatus } from '../src/core/index'
 import { itemSchema as schemaWithOptions } from '../src/core/item'
 import { itemFile } from '../src/core/paths'
+import { projectFixture } from './helpers/fixtures'
 
 const source = 'sources/notas-coaches.md#L2'
 
@@ -174,22 +174,21 @@ describe('frozen item schema', () => {
   })
 
   it('reports file and line and does not rewrite an item with an unknown key', () => {
-    const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
     const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-unknown-key-')), 'project')
-    cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
-    const file = itemFile(dir, 'DT-003')
+    cpSync(projectFixture, dir, { recursive: true })
+    const file = itemFile(dir, 'DT-002')
     const withKey = readFileSync(file, 'utf8').replace('\nsource:', '\nfuture_key: desde-el-futuro\nsource:')
     writeFileSync(file, withKey)
     const before = readFileSync(file)
     const line = withKey.split('\n').findIndex((entry) => entry.startsWith('future_key:')) + 1
 
-    const confirmed = confirmItem(dir, 'DT-003')
+    const confirmed = confirmItem(dir, 'DT-002')
     expect(confirmed.ok).toBe(false)
     if (confirmed.ok) return
     expect(confirmed.message).toContain(`${file}:${line}:`)
     expect(readFileSync(file).equals(before)).toBe(true)
 
-    const changed = setItemStatus(dir, 'DT-003', 'confirmado')
+    const changed = setItemStatus(dir, 'DT-002', 'confirmado')
     expect(changed.ok).toBe(false)
     if (changed.ok) return
     expect(changed.message).toContain(`${file}:${line}:`)
