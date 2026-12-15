@@ -1,0 +1,11 @@
+format_version: 1
+name: Siete Lizos
+language: es
+product: Tienda online ficticia de textiles para el hogar. El ejemplo reúne la política de devoluciones para revisarla antes de exportarla.
+layers:
+  - Tienda
+  - API
+destinations:
+  agents: true
+  claude: true
+  speckit: true
