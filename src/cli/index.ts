@@ -97,7 +97,8 @@ program
       process.exitCode = 1
       return
     }
-    console.log(`cd ${shellArg(dir)} && premisa`)
+    console.log(`cd ${shellArg(dir)} && npx @premisa/cli`)
+    console.log('(o "premisa", si lo instalaste con npm i -g @premisa/cli)')
   })
 
 program
