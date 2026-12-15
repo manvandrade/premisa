@@ -1,20 +1,19 @@
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { formatMigrations, getProjectFormat, migrateProject } from '../src/core/migrations'
 import { itemsDir, itemFile, configFile, backupsDir, gitignoreFile } from '../src/core/paths'
+import { copyProject } from './helpers/fixtures'
 
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cli = 'src/cli/index.ts'
 
-function copyProject(): string {
-  const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-migrate-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
-  return dir
+function asFormat0(root: string): void {
+  const file = configFile(root)
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/^format_version:.*\n/, ''))
 }
 
 function itemBytes(root: string): Map<string, Buffer> {
@@ -33,6 +32,7 @@ function premisa(args: string[]) {
 describe('migrateProject', () => {
   it('migrates a project without format_version and keeps every item byte for byte', () => {
     const root = copyProject()
+    asFormat0(root)
     const config = configFile(root)
     const original = `# cabecera
 ${readFileSync(config, 'utf8')}# pie
@@ -64,6 +64,7 @@ ${readFileSync(config, 'utf8')}# pie
 
   it('leaves an existing .premisa/.gitignore untouched', () => {
     const root = copyProject()
+    asFormat0(root)
     writeFileSync(gitignoreFile(root), 'keep\n')
     expect(migrateProject(root).ok).toBe(true)
     expect(readFileSync(gitignoreFile(root), 'utf8')).toBe('keep\n')
@@ -71,6 +72,7 @@ ${readFileSync(config, 'utf8')}# pie
 
   it('is idempotent when run twice', () => {
     const root = copyProject()
+    asFormat0(root)
     const first = migrateProject(root)
     expect(first.ok).toBe(true)
     if (!first.ok) return
@@ -92,8 +94,10 @@ ${readFileSync(config, 'utf8')}# pie
 
   it('does not write on --dry-run', () => {
     const root = copyProject()
+    asFormat0(root)
     const before = itemBytes(root)
     const config = readFileSync(configFile(root))
+    const gitignore = readFileSync(gitignoreFile(root))
 
     const result = migrateProject(root, { dryRun: true })
 
@@ -102,7 +106,7 @@ ${readFileSync(config, 'utf8')}# pie
     expect(result.backup).toBeUndefined()
     expect(result.applied).toHaveLength(1)
     expect(existsSync(backupsDir(root))).toBe(false)
-    expect(existsSync(gitignoreFile(root))).toBe(false)
+    expect(readFileSync(gitignoreFile(root)).equals(gitignore)).toBe(true)
     expect(readFileSync(configFile(root)).equals(config)).toBe(true)
     for (const [name, bytes] of before) {
       expect(readFileSync(path.join(itemsDir(root), name)).equals(bytes)).toBe(true)
@@ -154,6 +158,7 @@ ${readFileSync(config, 'utf8')}# pie
 describe('premisa migrate and check', () => {
   it('prints the dry run and then updates in a few lines', () => {
     const root = copyProject()
+    asFormat0(root)
     const preview = premisa(['migrate', root, '--dry-run'])
     expect(preview.status).toBe(0)
     expect(preview.stdout).toContain('Se actualizaría del formato 0 al 1. No se escribió nada.')
@@ -170,8 +175,7 @@ describe('premisa migrate and check', () => {
 
   it('warns on check when the format is behind and exits 1 when it is newer', () => {
     const behind = copyProject()
-    const broken = itemFile(behind, 'HR-004')
-    if (existsSync(broken)) writeFileSync(broken, readFileSync(broken, 'utf8').replace(/when:.*/, 'when: tarea'))
+    asFormat0(behind)
     const warned = premisa(['check', behind])
     expect(warned.status).toBe(0)
     expect(warned.stdout).toContain('Corre premisa migrate para actualizarlo.')
@@ -180,30 +184,29 @@ describe('premisa migrate and check', () => {
 
     const newer = copyProject()
     const file = configFile(newer)
-    const original = readFileSync(file, 'utf8')
-    writeFileSync(file, 'format_version: 2\n' + original)
+    const next = readFileSync(file, 'utf8').replace(/^format_version:.*\n/, 'format_version: 2\n')
+    writeFileSync(file, next)
     const refused = premisa(['check', newer])
     expect(refused.status).toBe(1)
     expect(refused.stdout).toContain('Este proyecto usa el formato 2 y tu Premisa soporta hasta 1. Actualiza Premisa.')
-    expect(readFileSync(file, 'utf8')).toBe('format_version: 2\n' + original)
+    expect(readFileSync(file, 'utf8')).toBe(next)
   }, 60_000)
 
   it('migrates on export and refuses a newer project', () => {
     const root = copyProject()
-    const broken = itemFile(root, 'HR-004')
-    if (existsSync(broken)) writeFileSync(broken, readFileSync(broken, 'utf8').replace(/when:.*/, 'when: tarea'))
+    asFormat0(root)
     const exported = premisa(['export', 'agents', root])
     expect(exported.status).toBe(0)
     expect(exported.stdout).toContain('Proyecto actualizado del formato 0 al 1. Respaldo en .premisa/.backups/')
 
     const newer = copyProject()
     const file = configFile(newer)
-    const original = readFileSync(file)
-    writeFileSync(file, 'format_version: 3\n' + original)
+    const next = readFileSync(file, 'utf8').replace(/^format_version:.*\n/, 'format_version: 3\n')
+    writeFileSync(file, next)
     const refused = premisa(['export', 'agents', newer])
     expect(refused.status).toBe(1)
     expect(refused.stdout).toContain('Actualiza Premisa.')
-    expect(readFileSync(file).equals(Buffer.from('format_version: 3\n' + original))).toBe(true)
+    expect(readFileSync(file, 'utf8')).toBe(next)
     expect(existsSync(backupsDir(newer))).toBe(false)
   }, 60_000)
 })

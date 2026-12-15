@@ -13,6 +13,7 @@ import { suggestedDestinations } from '../core/suggest-destinations'
 import { loadContext } from '../core/load-context'
 import { exportItemCount, itemToExport, itemsForExport, keepsUserFile } from '../core/render-export'
 import { exportFilePath, writeExports } from '../core/write-exports'
+import { createDemo } from '../core/create-demo'
 import { initContext } from '../core/init-context'
 import { PROJECT_DIR } from '../core/paths'
 
@@ -86,6 +87,20 @@ program
   })
 
 program
+  .command('demo')
+  .argument('[dir]', 'directory for the example project', './premisa-demo')
+  .description('Create an example project ready to open')
+  .action((dir: string) => {
+    const result = createDemo(dir, demoTemplateDir())
+    if (!result.ok) {
+      console.log(result.message)
+      process.exitCode = 1
+      return
+    }
+    console.log(`cd ${shellArg(dir)} && premisa`)
+  })
+
+program
   .command('migrate')
   .argument('[dir]', 'project directory', process.cwd())
   .option('--dry-run', 'show what would change without writing')
@@ -155,6 +170,17 @@ program
     const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
     console.log(`${exportFilePath(root, adapter)}: ${exportItemCount(adapter, items)} ítems`)
   })
+
+/** Packaged example. dist/cli/index.js -> ../../templates/demo, same depth from src/cli. Absolute so it is not resolved from cwd. */
+function demoTemplateDir(): string {
+  return fileURLToPath(new URL('../../templates/demo', import.meta.url))
+}
+
+/** Leave a path unquoted when it is safe to paste after cd. */
+function shellArg(value: string): string {
+  if (/^[A-Za-z0-9_./:@+-]+$/.test(value)) return value
+  return `'${value.replaceAll("'", `'\\''`)}'`
+}
 
 /** `agents,claude` → every registered destination on or off; the first unknown id fails. */
 function parseDestinationList(list: string): { ok: true; destinations: Destinations } | { ok: false; unknown: string } {

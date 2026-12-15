@@ -1,18 +1,17 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { MAX_SOURCE_BYTES, runCheck } from '../src/core/index'
 import { createApp } from '../src/server/app'
 import { listenConfig } from '../src/server/listen'
 import { itemsDir, itemFile, sourcesDir, configFile, briefFile, backupsDir, gitignoreFile } from '../src/core/paths'
+import { addInvalidWhen, copyProject as copyVersionedProject, fixture } from './helpers/fixtures'
 
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
-
-function copyProject(name: string): string {
+function copyProject(name = 'project'): string {
+  if (name === 'test-project' || name === 'project') return copyVersionedProject('premisa-server-')
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-server-')), 'project')
-  cpSync(path.join(fixtures, name), dir, { recursive: true })
+  cpSync(fixture(...name.split(path.sep)), dir, { recursive: true })
   return dir
 }
 
@@ -30,7 +29,7 @@ describe('listenConfig', () => {
 
 describe('premisa api', () => {
   it('rejects a foreign host on GET and accepts the local host', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
     const local = await app.request('/api/items', { headers: { host: '127.0.0.1:4319' } })
     const foreign = await app.request('/api/items', { headers: { host: 'evil.example:4319' } })
 
@@ -39,12 +38,12 @@ describe('premisa api', () => {
   })
 
   it('reports format status without migrating', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
     const response = await app.request('/api/status')
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
-      format: { version: 0, supported: 1, state: 'behind', migrated: false, backup: null },
+      format: { version: 1, supported: 1, state: 'current', migrated: false, backup: null },
     })
     expect(existsSync(backupsDir(dir))).toBe(false)
 
@@ -58,8 +57,10 @@ describe('premisa api', () => {
     })
   })
 
-  it('lists test-project items and keeps issues beside them', async () => {
-    const app = createApp(copyProject('test-project'))
+  it('lists project items and keeps issues beside them', async () => {
+    const dir = copyProject()
+    addInvalidWhen(dir)
+    const app = createApp(dir)
     const response = await app.request('/api/items')
     const body = (await response.json()) as {
       items: Array<Record<string, string>>
@@ -72,28 +73,24 @@ describe('premisa api', () => {
       'AR-001',
       'AR-002',
       'AR-003',
-      'AR-004',
-      'AR-005',
       'BR-001',
       'BR-002',
       'BR-003',
-      'BR-004',
       'DT-001',
       'DT-002',
-      'DT-003',
       'HR-001',
       'HR-002',
-      'HR-003',
     ])
     expect(Object.keys(body.items[0] ?? {}).sort()).toEqual(['id', 'source', 'status', 'title', 'type'])
-    expect(body.items.find((item) => item.id === 'DT-003')?.status).toBe('propuesto')
+    expect(body.items.find((item) => item.id === 'DT-002')?.status).toBe('propuesto')
+    expect(body.items.some((item) => item.id === 'HR-004')).toBe(false)
     expect(body.issues).toEqual([
       expect.objectContaining({ line: 4, code: 'invalid', message: 'when: Invalid when' }),
     ])
   })
 
   it('returns the board view for the project shell', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
     const response = await app.request('/api/board')
     const body = (await response.json()) as {
       project: string
@@ -103,34 +100,29 @@ describe('premisa api', () => {
     }
 
     expect(response.status).toBe(200)
-    expect(body.project).toBe('Test Project')
-    expect(body.layers).toEqual(['Frontend', 'API', 'MongoDB'])
+    expect(body.project).toBe('Siete Lizos')
+    expect(body.layers).toEqual(['Tienda', 'API'])
     expect(body.items.map((item) => item.id)).toEqual([
       'AR-001',
       'AR-002',
       'AR-003',
-      'AR-004',
-      'AR-005',
       'BR-001',
       'BR-002',
       'BR-003',
-      'BR-004',
       'DT-001',
       'DT-002',
-      'DT-003',
       'HR-001',
       'HR-002',
-      'HR-003',
     ])
-    expect(body.items.find((item) => item.id === 'BR-003')?.when).toContain('membresía')
-    expect(body.items.find((item) => item.id === 'AR-002')?.layer).toBe('API')
-    expect(body.items.find((item) => item.id === 'DT-001')?.fields).toHaveLength(4)
+    expect(body.items.find((item) => item.id === 'BR-001')?.when).toContain('30 días')
+    expect(body.items.find((item) => item.id === 'AR-001')?.layer).toBe('API')
+    expect(body.items.find((item) => item.id === 'DT-001')?.fields).toHaveLength(3)
     expect(body.items.every((item) => item.traced)).toBe(true)
-    expect(body.summary.byStatus).toEqual({ propuesto: 2, confirmado: 13 })
+    expect(body.summary.byStatus).toEqual({ propuesto: 3, confirmado: 7 })
   })
 
   it('saves settings into config.yml', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
     const response = await app.request('/api/config', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -161,7 +153,7 @@ describe('premisa api', () => {
   })
 
   it('refuses a product that is not text or is too long', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
     const post = (product: unknown) =>
       app.request('/api/config', {
         method: 'POST',
@@ -173,53 +165,53 @@ describe('premisa api', () => {
   })
 
   it('discards a proposed item and refuses a confirmed one', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
-    const proposed = itemFile(dir, 'DT-003')
-    const confirmed = itemFile(dir, 'BR-003')
+    const proposed = itemFile(dir, 'DT-002')
+    const confirmed = itemFile(dir, 'BR-001')
     const before = readFileSync(confirmed)
 
-    const removed = await app.request('/api/items/DT-003', { method: 'DELETE' })
+    const removed = await app.request('/api/items/DT-002', { method: 'DELETE' })
     expect(removed.status).toBe(200)
-    expect(await removed.json()).toEqual({ id: 'DT-003', discarded: true })
+    expect(await removed.json()).toEqual({ id: 'DT-002', discarded: true })
     expect(existsSync(proposed)).toBe(false)
 
-    const kept = await app.request('/api/items/BR-003', { method: 'DELETE' })
+    const kept = await app.request('/api/items/BR-001', { method: 'DELETE' })
     expect(kept.status).toBe(409)
     expect(await kept.json()).toMatchObject({ code: 'confirmed' })
     expect(readFileSync(confirmed).equals(before)).toBe(true)
   })
 
   it('returns index counts by type and status', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
     const response = await app.request('/api/summary')
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
-      byType: { BR: 4, AR: 5, DT: 3, HR: 3 },
-      byStatus: { propuesto: 2, confirmado: 13 },
+      byType: { BR: 3, AR: 3, DT: 2, HR: 2 },
+      byStatus: { propuesto: 3, confirmado: 7 },
     })
   })
 
   it('confirms a proposed item and rejects a second confirm', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
-    const file = itemFile(dir, 'DT-003')
+    const file = itemFile(dir, 'DT-002')
 
-    const first = await app.request('/api/items/DT-003/confirm', { method: 'POST' })
+    const first = await app.request('/api/items/DT-002/confirm', { method: 'POST' })
     expect(first.status).toBe(200)
-    expect(await first.json()).toEqual({ id: 'DT-003', status: 'confirmado' })
+    expect(await first.json()).toEqual({ id: 'DT-002', status: 'confirmado' })
     expect(readFileSync(file, 'utf8')).toContain('status: confirmado')
 
     const beforeSecond = readFileSync(file)
-    const second = await app.request('/api/items/DT-003/confirm', { method: 'POST' })
+    const second = await app.request('/api/items/DT-002/confirm', { method: 'POST' })
     expect(second.status).toBe(409)
     expect(await second.json()).toMatchObject({ code: 'already-confirmed' })
     expect(readFileSync(file).equals(beforeSecond)).toBe(true)
   })
 
   it('returns 404 when the id does not exist or is invalid', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
 
     const missing = await app.request('/api/items/BR-999/confirm', { method: 'POST' })
     expect(missing.status).toBe(404)
@@ -231,7 +223,7 @@ describe('premisa api', () => {
   })
 
   it('returns 400 when the item file is invalid', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     writeFileSync(itemFile(dir, 'BR-008'), 'not an item\n')
     const response = await createApp(dir).request('/api/items/BR-008/confirm', { method: 'POST' })
 
@@ -251,7 +243,7 @@ describe('premisa api', () => {
   })
 
   it('saves a source, rejects a duplicate and an invalid name', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
 
     const created = await app.request('/api/sources', {
@@ -283,7 +275,7 @@ describe('premisa api', () => {
   })
 
   it('creates a proposed item even when the body asks for confirmado', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
     const file = itemFile(dir, 'BR-009')
 
@@ -296,7 +288,7 @@ describe('premisa api', () => {
         status: 'confirmado',
         when: 'El socio no tiene membresía',
         then: 'Permitir la clase de prueba',
-        source: 'sources/reglas-box.md#L2',
+        source: 'sources/notas-devoluciones.md#L2',
       }),
       headers: { 'content-type': 'application/json' },
     })
@@ -308,7 +300,7 @@ describe('premisa api', () => {
   })
 
   it('returns 409 when the item id already exists', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const file = itemFile(dir, 'BR-003')
     const before = readFileSync(file)
 
@@ -321,7 +313,7 @@ describe('premisa api', () => {
         status: 'propuesto',
         when: 'cuando',
         then: 'entonces',
-        source: 'sources/reglas-box.md#L2',
+        source: 'sources/notas-devoluciones.md#L2',
       }),
       headers: { 'content-type': 'application/json' },
     })
@@ -332,7 +324,7 @@ describe('premisa api', () => {
   })
 
   it('returns 400 for an invalid item and does not create a file', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const file = itemFile(dir, 'BR-009')
 
     const response = await createApp(dir).request('/api/items', {
@@ -343,7 +335,7 @@ describe('premisa api', () => {
         title: 'Incompleta',
         status: 'propuesto',
         when: 'cuando',
-        source: 'sources/reglas-box.md#L2',
+        source: 'sources/notas-devoluciones.md#L2',
       }),
       headers: { 'content-type': 'application/json' },
     })
@@ -354,7 +346,7 @@ describe('premisa api', () => {
   })
 
   it('returns 400 when the source is missing or the line is past the end', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
     const missingFile = itemFile(dir, 'BR-005')
     const longFile = itemFile(dir, 'BR-006')
@@ -377,7 +369,7 @@ describe('premisa api', () => {
 
     const tooLong = await app.request('/api/items', {
       method: 'POST',
-      body: JSON.stringify({ ...item, id: 'BR-006', source: 'sources/reglas-box.md#L9999' }),
+      body: JSON.stringify({ ...item, id: 'BR-006', source: 'sources/notas-devoluciones.md#L9999' }),
       headers: { 'content-type': 'application/json' },
     })
     expect(tooLong.status).toBe(400)
@@ -386,7 +378,8 @@ describe('premisa api', () => {
   })
 
   it('saves a source, creates an item by hand and confirms it', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
+    addInvalidWhen(dir)
     const app = createApp(dir)
 
     const saved = await app.request('/api/sources', {
@@ -422,18 +415,18 @@ describe('premisa api', () => {
   })
 
   it('lists markdown sources and the configured layers', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
 
     const sources = await app.request('/api/sources')
     expect(sources.status).toBe(200)
     expect(await sources.json()).toEqual({
-      sources: ['harness.md', 'modelo-datos.md', 'notas-arquitectura.md', 'notas-reservas.md', 'reglas-box.md'],
+      sources: ['notas-devoluciones.md'],
     })
 
     const config = await app.request('/api/config')
     expect(config.status).toBe(200)
     expect(await config.json()).toEqual({
-      layers: ['Frontend', 'API', 'MongoDB'],
+      layers: ['Tienda', 'API'],
       idPrefixes: { BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' },
     })
   })
@@ -459,7 +452,7 @@ describe('premisa api', () => {
   })
 
   it('rejects an unreadable config', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     writeFileSync(configFile(dir), 'layers: [\n')
 
     const response = await createApp(dir).request('/api/config')
@@ -469,18 +462,18 @@ describe('premisa api', () => {
   })
 
   it('builds a prompt for a saved source and rejects a bad path or a missing file', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
 
     const created = await app.request('/api/prompt', {
       method: 'POST',
-      body: JSON.stringify({ sourcePath: 'sources/reglas-box.md' }),
+      body: JSON.stringify({ sourcePath: 'sources/notas-devoluciones.md' }),
       headers: { 'content-type': 'application/json' },
     })
     expect(created.status).toBe(200)
     const body = (await created.json()) as { prompt: string }
-    expect(body.prompt).toContain('sources/reglas-box.md')
+    expect(body.prompt).toContain('sources/notas-devoluciones.md')
     expect(body.prompt).toContain('- BR-001')
-    expect(body.prompt).toContain('- Frontend')
+    expect(body.prompt).toContain('- Tienda')
 
     const invalid = await app.request('/api/prompt', {
       method: 'POST',
@@ -508,7 +501,7 @@ describe('premisa api', () => {
   })
 
   it('rejects a source that is not text or is larger than 512 KiB', async () => {
-    const app = createApp(copyProject('test-project'))
+    const app = createApp(copyProject())
 
     const text = await app.request('/api/sources', {
       method: 'POST',
@@ -528,7 +521,7 @@ describe('premisa api', () => {
   })
 
   it('reads empty exports and writes only the marked block of the chosen files', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
     writeFileSync(path.join(dir, 'AGENTS.md'), 'Usa pnpm. No subas archivos .env.\n\n<!-- premisa:start -->\n- viejo\n<!-- premisa:end -->\n')
 
@@ -551,32 +544,31 @@ describe('premisa api', () => {
     const agents = readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
     expect(agents).toContain('Usa pnpm. No subas archivos .env.')
     expect(agents).toContain('Contexto de producto y reglas de negocio: ver `.premisa/brief.md`')
-    expect(agents).toContain('### HR-001 Lint sin errores')
-    expect(agents).toContain('- Comando: `pnpm lint`')
+    expect(agents).toContain('### HR-001 Los tests pasan antes de integrar')
+    expect(agents).toContain('- Comando: `npm test`')
     expect(agents).not.toContain('AR-001')
     expect(agents).not.toContain('viejo')
-    expect(agents).not.toContain('Cancelación tardía')
-    expect(agents).not.toContain('HR-004')
+    expect(agents).not.toContain('### BR-003')
+    expect(agents).not.toContain('HR-002')
 
-    // must → constitution; should (or no severity) → brief, which references the must ids.
+    // must → constitution; should → brief, which references the must ids.
     const constitution = readFileSync(path.join(dir, '.specify', 'memory', 'constitution.md'), 'utf8')
     expect(constitution.startsWith('# Constitution\n')).toBe(true)
-    expect(constitution).toContain('### AR-001 Solo presentación: no aplica reglas de negocio')
-    expect(constitution).toContain('- Capa: Frontend')
-    expect(constitution).toContain('El frontend no decide si una reserva es válida.')
-    expect(constitution).toContain('### BR-001 Choque de horario')
-    expect(constitution).toContain('- Entonces: Rechazar por choque de horario')
-    expect(constitution).toContain('### DT-001 Socio')
-    expect(constitution).toContain('- membresia_vence: fecha')
+    expect(constitution).toContain('### AR-001 La API decide y registra la devolución')
+    expect(constitution).toContain('- Capa: API')
+    expect(constitution).toContain('La API aplica el plazo, el estado del artículo y el motivo, y guarda el resultado.')
+    expect(constitution).toContain('### BR-001 Fuera de plazo no hay devolución')
+    expect(constitution).toContain('- Entonces: Rechazar la devolución')
+    expect(constitution).toContain('### DT-001 Pedido')
+    expect(constitution).toContain('  - entregado_en: fecha')
     expect(constitution).not.toContain('## Calidad')
 
     const brief = readFileSync(briefFile(dir), 'utf8')
-    expect(brief).toContain('### BR-003 ')
-    expect(brief).toContain('### DT-002 ')
+    expect(brief).toContain('### AR-002 ')
     expect(brief).not.toContain('### BR-001')
-    expect(brief).toContain('(no se repiten aquí): BR-001, BR-002, AR-001, AR-002, DT-001.')
-    expect(brief).not.toContain('Cancelación tardía')
-    expect(brief).not.toContain('### DT-003')
+    expect(brief).toContain('(no se repiten aquí): BR-001, BR-002, AR-001, AR-003, DT-001.')
+    expect(brief).not.toContain('### BR-003')
+    expect(brief).not.toContain('### DT-002')
 
     const again = await app.request('/api/exports', {
       method: 'POST',
@@ -589,7 +581,7 @@ describe('premisa api', () => {
   })
 
   it('refuses to write a document whose destination is off in config.yml', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const file = configFile(dir)
     writeFileSync(file, readFileSync(file, 'utf8').replace('speckit: true', 'speckit: false'))
     const app = createApp(dir)
@@ -614,7 +606,7 @@ describe('premisa api', () => {
   })
 
   it('can include proposed items and refuses broken markers without writing', async () => {
-    const dir = copyProject('test-project')
+    const dir = copyProject()
     const app = createApp(dir)
 
     const proposed = await app.request('/api/exports', {
@@ -624,12 +616,12 @@ describe('premisa api', () => {
     })
     expect(proposed.status).toBe(200)
     const brief = readFileSync(briefFile(dir), 'utf8')
-    expect(brief).toContain('### BR-004 Cancelación tardía')
-    expect(brief).toContain('### DT-003 Reserva')
-    expect(brief).toContain('- Relaciones: DT-001 (1-N), DT-002 (1-N)')
+    expect(brief).toContain('### BR-003 Un defecto se cambia o se reembolsa')
+    expect(brief).toContain('### DT-002 Devolución')
+    expect(brief).toContain('  - motivo: enum — defecto, arrepentimiento o error de envío')
     expect(existsSync(path.join(dir, 'AGENTS.md'))).toBe(false)
 
-    const brokenDir = copyProject('test-project')
+    const brokenDir = copyProject()
     const broken = createApp(brokenDir)
     const agentsFile = path.join(brokenDir, 'AGENTS.md')
     writeFileSync(agentsFile, '<!-- premisa:start -->\n')

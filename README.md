@@ -1,14 +1,92 @@
 # Premisa
 
-Local tool to capture, review and export the context your AI coding agents rely on.
+Premisa es una herramienta local para cargar, revisar y exportar el contexto que usan los agentes de IA de un proyecto.
+El contexto vive en archivos dentro de `.premisa/`. Una persona lo confirma y Premisa lo escribe en los archivos que leen los agentes. No hay base de datos: el historial lo da git.
 
-Disponible el 22 de diciembre.
+## Para quién es
+
+Devs y equipos, también de empresas grandes o reguladas, que trabajan con agentes de IA y necesitan que una persona revise el contexto antes de que un agente lo use.
+
+## Instalación
+
+Disponible en npm a partir del 22 de diciembre de 2026.
+
+Para probar desde el código fuente:
 
 ```bash
-premisa init
-premisa
+git clone https://github.com/manvandrade/premisa.git
+cd premisa
+npm ci
+npm run build
+node dist/cli/index.js demo
+node dist/cli/index.js premisa-demo
 ```
 
-`premisa` abre la interfaz en 127.0.0.1:4319. `--no-open` no abre el navegador. `PREMISA_PORT` cambia el puerto.
+`demo` crea `./premisa-demo` e imprime `cd ./premisa-demo && premisa`. Desde el código fuente, el segundo comando abre ese ejemplo con el CLI compilado. La interfaz escucha en `127.0.0.1:4319`. `--no-open` no abre el navegador. `PREMISA_PORT` cambia el puerto.
 
-También: `premisa check`, `premisa migrate`, `premisa export`.
+Hasta que el paquete esté en npm, donde esta página dice `premisa` se usa `node dist/cli/index.js`.
+
+## Flujo
+
+1. **Agregar contexto.** Pegas notas o das de alta un ítem a mano. Desde la interfaz, Premisa arma un prompt para que tu agente escriba ítems en `.premisa/items/`.
+2. **Revisar.** Lo nuevo queda propuesto. La interfaz muestra el ítem, su fuente y los errores de formato.
+3. **Confirmar.** Solo una persona pasa un ítem a confirmado.
+4. **Generar archivos.** Premisa exporta los ítems confirmados a los destinos activos en Ajustes.
+
+## Comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `premisa init [dir]` | Crea `.premisa/` vacío. En una terminal pregunta qué archivos generar. `--destinations agents,claude,speckit` elige sin preguntar. |
+| `premisa demo [dir]` | Crea un proyecto de ejemplo listo para abrir. Por defecto, `./premisa-demo`. Si el directorio existe y tiene archivos, no toca nada y termina con error. |
+| `premisa check [dir]` | Valida ítems, referencias y fuentes. Termina con error si encuentra problemas. |
+| `premisa migrate [dir]` | Actualiza `.premisa/` al formato de esta versión. `--dry-run` muestra el cambio sin escribir. |
+| `premisa export <archivo> [dir]` | Escribe un archivo generado: `agents`, `claude`, `constitution` o `brief`. No escribe si `check` falla. |
+| `premisa [dir] --no-open` | Abre la interfaz. `--no-open` no abre el navegador. |
+
+## Qué hay en `.premisa/`
+
+- `config.yml`: versión del formato, capas, destinos activos y, si quieres, el texto de producto.
+- `items/<ID>.md`: un archivo por ítem. El tipo va en el archivo. El ID no cambia.
+- `sources/`: las notas de origen. Cada ítem apunta a un archivo y una línea, por ejemplo `sources/notas.md#L8`.
+- `brief.md`: lo escribe la exportación de Spec Kit.
+- `premisa.lock`: hashes de los archivos generados.
+- `.gitignore`: deja `.backups/` fuera de git.
+
+Hay cuatro tipos: reglas de negocio (BR), arquitectura (AR), estructuras de datos (DT) y reglas de calidad (HR). En el archivo, el estado es `propuesto` o `confirmado`. En la interfaz, propuesto se lee «por revisar». `severity` es `must` (Obligatoria) o `should` (Recomendada).
+
+## Qué exporta
+
+Por defecto se exportan los ítems confirmados, y solo a los destinos activos en Ajustes. En la interfaz, Generar puede incluir los propuestos. Premisa escribe dentro de bloques marcados (`<!-- premisa:start -->` … `<!-- premisa:end -->`). El texto que está fuera de esas marcas se conserva. La interfaz muestra las diferencias antes de escribir.
+
+- **AGENTS.md.** Todas las reglas de calidad, obligatorias o recomendadas, y la línea que apunta a `.premisa/brief.md`.
+- **CLAUDE.md** (opcional). La línea `@AGENTS.md`, para que Claude Code lea el mismo archivo. Si `CLAUDE.md` ya existe, Premisa no lo modifica.
+- **Spec Kit.** `.specify/memory/constitution.md` lleva los ítems obligatorios de negocio, arquitectura y estructuras. `.premisa/brief.md` lleva los recomendados, más Producto, Glosario y Decisiones clave. Lo que ya está en la constitution se cita por ID.
+
+El orden al generar es AGENTS.md primero y Spec Kit al final.
+
+## Qué no hace la v1
+
+- Comparar el contexto con specs, dibujar un mapa de relaciones o listar en qué archivos del repo aparece cada ítem.
+- Importar Word, PDF, Jira o Confluence. La carga es texto o Markdown.
+- Agregar tipos distintos de los cuatro de arriba.
+- Exportar a otros destinos, como instrucciones propias de Copilot o Cursor, o reglas por ruta.
+- Tema oscuro, historial propio o un skill para agentes. El historial lo da git.
+- Ejecutar las reglas de calidad. Las deja escritas para el agente o el CI.
+- Generar texto con IA. El agente es el tuyo.
+
+## Requisitos
+
+Node.js 20 o superior.
+
+## Licencia
+
+[MIT](LICENSE).
+
+## English
+
+Premisa is a local tool for loading, reviewing and exporting the context AI coding agents use. Everything lives in `.premisa/`; a person confirms each item, and Premisa writes only that into the files agents read. Git keeps the history.
+
+It is for developers and teams, including regulated ones, who need a human to approve that context. The v1 exports Spec Kit, `AGENTS.md` and an optional `CLAUDE.md`. It does not run AI, execute quality rules, import office or ticket systems, or add other destinations.
+
+Requires Node.js 20 or newer. MIT license. On npm from 22 December 2026. From a clone: `npm ci`, `npm run build`, then `node dist/cli/index.js demo`.

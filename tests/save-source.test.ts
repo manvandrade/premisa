@@ -1,16 +1,14 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { MAX_SOURCE_BYTES, listSources, saveSource } from '../src/core/index'
 import { sourcesDir } from '../src/core/paths'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+import { projectFixture } from './helpers/fixtures'
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-source-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
 }
 
@@ -35,16 +33,16 @@ describe('saveSource', () => {
 
   it('does not overwrite an existing source', () => {
     const dir = copyProject()
-    const file = sourceFile(dir, 'reglas-box.md')
+    const file = sourceFile(dir, 'notas-devoluciones.md')
     const before = readFileSync(file)
 
-    const result = saveSource(dir, 'reglas-box.md', 'reemplazo\n')
+    const result = saveSource(dir, 'notas-devoluciones.md', 'reemplazo\n')
 
     expect(result).toEqual({
       ok: false,
       code: 'already-exists',
-      message: 'Source reglas-box.md already exists',
-      path: 'sources/reglas-box.md',
+      message: 'Source notas-devoluciones.md already exists',
+      path: 'sources/notas-devoluciones.md',
     })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
@@ -81,13 +79,7 @@ describe('saveSource', () => {
   it('lists markdown sources and returns nothing when the directory is missing', () => {
     const dir = copyProject()
 
-    expect(listSources(dir)).toEqual([
-      'harness.md',
-      'modelo-datos.md',
-      'notas-arquitectura.md',
-      'notas-reservas.md',
-      'reglas-box.md',
-    ])
+    expect(listSources(dir)).toEqual(['notas-devoluciones.md'])
     expect(listSources(path.join(dir, 'no-esta'))).toEqual([])
   })
 })

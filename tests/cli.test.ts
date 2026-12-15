@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { itemFile } from '../src/core/paths'
+import { fixture } from './helpers/fixtures'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fixtures = path.join(projectRoot, 'tests', 'fixtures')
@@ -10,8 +11,8 @@ const tsx = path.join(projectRoot, 'node_modules', '.bin', 'tsx')
 const cli = path.join(projectRoot, 'src', 'cli', 'index.ts')
 
 describe('premisa check', () => {
-  it('exits 1 for the invalid when in test-project', () => {
-    const root = path.join(fixtures, 'test-project')
+  it('exits 1 for the invalid when in the broken fixture', () => {
+    const root = fixture('broken', 'invalid-when')
     const result = spawnSync(tsx, [cli, 'check', root], {
       encoding: 'utf8',
     })

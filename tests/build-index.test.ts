@@ -1,23 +1,20 @@
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildIndex, loadContext, type Item } from '../src/core/index'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+import { projectFixture } from './helpers/fixtures'
 
 describe('buildIndex', () => {
-  it('counts test-project items and records incoming references to a data item', () => {
-    const loaded = loadContext(path.join(fixtures, 'test-project'))
+  it('counts project items and records incoming references to a data item', () => {
+    const loaded = loadContext(projectFixture)
     const index = buildIndex(loaded.items.map((entry) => entry.item))
 
     expect(index.counts).toEqual({
-      byType: { BR: 4, AR: 5, DT: 3, HR: 3 },
-      byStatus: { propuesto: 2, confirmado: 13 },
+      byType: { BR: 3, AR: 3, DT: 2, HR: 2 },
+      byStatus: { propuesto: 3, confirmado: 7 },
     })
     expect(index.duplicates).toEqual([])
-    expect(index.outgoing.get('BR-003')).toEqual(['BR-001', 'DT-001', 'DT-003'])
-    expect(index.outgoing.get('DT-003')).toEqual(['DT-001', 'DT-002'])
-    expect(index.incoming.get('DT-001')).toEqual(['BR-003', 'DT-003'])
+    expect(index.outgoing.get('BR-001')).toEqual(['DT-001'])
+    expect(index.outgoing.get('DT-001')).toEqual(['DT-002'])
+    expect(index.incoming.get('DT-001')).toEqual(['BR-001', 'DT-002'])
   })
 
   it('keeps the first item when the same id appears twice', () => {

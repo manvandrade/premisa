@@ -1,7 +1,6 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
 import { exportStaleness } from '../src/core/export-staleness'
@@ -15,12 +14,11 @@ import {
 import { renderSectionsBlock } from '../src/core/render-export'
 import { readExportFiles, writeExports } from '../src/core/write-exports'
 import { configFile } from '../src/core/paths'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+import { projectFixture } from './helpers/fixtures'
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-registry-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
 }
 
@@ -98,7 +96,7 @@ describe('a test adapter, without touching the core', () => {
     expect(written).toEqual({ ok: true, written: ['notes'] })
     const notes = readFileSync(path.join(dir, 'NOTES.md'), 'utf8')
     expect(notes.startsWith('# Notas\n\n<!-- premisa:start -->')).toBe(true)
-    expect(notes).toContain('### BR-001 Choque de horario')
+    expect(notes).toContain('### BR-001 Fuera de plazo no hay devolución')
     expect(notes).not.toContain('AR-001')
 
     const files = readExportFiles(dir, registry)

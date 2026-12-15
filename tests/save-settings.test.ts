@@ -1,7 +1,6 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { cpSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '../src/core/config'
@@ -10,18 +9,23 @@ import { saveSettings } from '../src/core/save-settings'
 import { validateItemFile } from '../src/core/validate-item-file'
 import { writeItem } from '../src/core/write-item'
 import { configFile } from '../src/core/paths'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
+import { projectFixture } from './helpers/fixtures'
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-settings-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
+}
+
+function withPrefixLabels(root: string): void {
+  const file = configFile(root)
+  writeFileSync(file, `${readFileSync(file, 'utf8')}prefixes:\n  BR: Reglas de negocio\n  HR: Reglas de calidad\n`)
 }
 
 describe('saveSettings', () => {
   it('updates the project fields and keeps the prefixes', () => {
     const root = copyProject()
+    withPrefixLabels(root)
     const result = saveSettings(root, {
       name: 'Box Hyrox',
       language: 'es',
@@ -36,12 +40,13 @@ describe('saveSettings', () => {
     expect(loaded.config.name).toBe('Box Hyrox')
     expect(loaded.config.language).toBe('es')
     expect(loaded.config.layers).toEqual(['MongoDB', 'API', 'Frontend'])
-    expect(loaded.config.destinations).toEqual({ speckit: false, agents: true })
+    expect(loaded.config.destinations).toEqual({ agents: true, claude: true, speckit: false })
     expect(loaded.config.prefixes).toMatchObject({ BR: 'Reglas de negocio', HR: 'Reglas de calidad' })
   })
 
   it('stores a custom id prefix and keeps the labels', () => {
     const root = copyProject()
+    withPrefixLabels(root)
     const result = saveSettings(root, {
       name: 'Box Hyrox',
       language: 'es',
@@ -74,7 +79,7 @@ describe('saveSettings', () => {
       status: 'propuesto',
       when: 'Cuando reserva',
       then: 'Crear la reserva',
-      source: 'sources/notas-reservas.md#L1',
+      source: 'sources/notas-devoluciones.md#L1',
     })
 
     expect(written.ok).toBe(true)

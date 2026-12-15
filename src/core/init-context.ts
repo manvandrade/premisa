@@ -3,7 +3,7 @@ import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { stringify } from 'yaml'
 import { sortByDestination } from './destinations'
-import { CONTEXT_GITIGNORE } from './migrations'
+import { writeContextGitignore } from './migrations'
 import { PROJECT_DIR, projectDir } from './paths'
 
 const INITIAL_CONFIG = 'format_version: 1\nlayers: []\n'
@@ -31,7 +31,7 @@ export function initContext(root: string, options: InitContextOptions = {}): Ini
     mkdirSync(path.join(tmp, 'items'), { recursive: true })
     mkdirSync(path.join(tmp, 'sources'), { recursive: true })
     writeFileSync(path.join(tmp, 'config.yml'), initialConfig(options.destinations))
-    writeFileSync(path.join(tmp, '.gitignore'), CONTEXT_GITIGNORE)
+    writeContextGitignore(tmp)
     renameSync(tmp, contextDir)
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true })

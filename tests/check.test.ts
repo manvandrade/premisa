@@ -3,12 +3,13 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { formatIssue, inspectSourceRef, runCheck } from '../src/core/index'
 import { projectDir, itemFile } from '../src/core/paths'
+import { fixture } from './helpers/fixtures'
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
 describe('runCheck', () => {
   it('reports the invalid when in HR-004', () => {
-    const root = path.join(fixtures, 'test-project')
+    const root = fixture('broken', 'invalid-when')
     const result = runCheck(root)
 
     expect(result.exitCode).toBe(1)

@@ -8,9 +8,9 @@ describe('parseActivity', () => {
   it('turns git name-status into a sentence of ids', () => {
     const raw = [
       '\x1emanu\x1f2026-12-07T23:06:18-03:00',
-      'A\ttests/fixtures/test-project/.premisa/items/DT-003.md',
-      'A\ttests/fixtures/test-project/.premisa/items/BR-003.md',
-      'A\ttests/fixtures/test-project/.premisa/items/README.txt',
+      'A\ttests/fixtures/project/.premisa/items/DT-003.md',
+      'A\ttests/fixtures/project/.premisa/items/BR-003.md',
+      'A\ttests/fixtures/project/.premisa/items/README.txt',
       '\x1emanu\x1f2026-12-08T10:00:00-03:00',
       'M\t.premisa/items/HR-007.md',
     ].join('\n')

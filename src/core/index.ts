@@ -25,11 +25,13 @@ export {
 } from './export-registry'
 export { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
 export { readExportFiles, writeExports, type ExportFiles, type WriteExportsResult } from './write-exports'
+export { createDemo, type CreateDemoResult } from './create-demo'
 export { initContext, type InitContextResult } from './init-context'
 export {
   behindFormatHint,
   CURRENT_FORMAT_VERSION,
   CONTEXT_GITIGNORE,
+  writeContextGitignore,
   ensureCurrentFormat,
   formatMigrations,
   getProjectFormat,

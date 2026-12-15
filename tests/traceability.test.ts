@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
 import { blockHash, readLock } from '../src/core/export-lock'
@@ -14,9 +13,9 @@ import { presentBoard } from '../src/core/present-board'
 import { headerIds, itemToExport, renderExportBlock, type ExportItem } from '../src/core/render-export'
 import { writeExports } from '../src/core/write-exports'
 import { lockFile, lockPath, PROJECT_DIR } from '../src/core/paths'
+import { projectFixture } from './helpers/fixtures'
 
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
-const source = 'sources/notas-reservas.md#L2'
+const source = 'sources/notas-devoluciones.md#L2'
 
 const raw: Item[] = [
   { id: 'HR-201', type: 'HR', title: 'Lint sin errores', status: 'confirmado', command: 'pnpm lint', when: 'commit', source },
@@ -40,7 +39,7 @@ function block(id: string, includeProposed = false): string {
 
 function copyProject(): string {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-trace-')), 'project')
-  cpSync(path.join(fixtures, 'test-project'), dir, { recursive: true })
+  cpSync(projectFixture, dir, { recursive: true })
   return dir
 }
 

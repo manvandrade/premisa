@@ -1,19 +1,9 @@
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { confirmItem, discardItem, fieldFileLine, rewriteItem, validateItemFile, writeItem } from '../src/core/index'
 import { itemsDir, itemFile } from '../src/core/paths'
-
-const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures')
-const testProject = path.join(fixtures, 'test-project')
-
-function copyProject(): string {
-  const dir = path.join(mkdtempSync(path.join(tmpdir(), 'premisa-write-')), 'project')
-  cpSync(testProject, dir, { recursive: true })
-  return dir
-}
+import { addInvalidWhen, copyProject, projectFixture } from './helpers/fixtures'
 
 function diffLines(before: string, after: string): Array<{ before: string; after: string }> {
   const left = before.split('\n')
@@ -28,7 +18,7 @@ function diffLines(before: string, after: string): Array<{ before: string; after
 
 describe('fieldFileLine', () => {
   it('points at the status line in the file and counts the opening fence once', () => {
-    const filePath = itemFile(testProject, 'DT-003')
+    const filePath = itemFile(projectFixture, 'DT-002')
     const fileLines = readFileSync(filePath, 'utf8').split('\n')
     const parsed = validateItemFile(filePath)
 
@@ -47,12 +37,13 @@ describe('fieldFileLine', () => {
 })
 
 describe('rewriteItem', () => {
-  it('rewrites test-project items byte for byte, including quotes and a comment', () => {
+  it('rewrites project items byte for byte, including a comment', () => {
     const dir = copyProject()
+    addInvalidWhen(dir)
     const coverage = itemFile(dir, 'AR-001')
     const commented = readFileSync(coverage, 'utf8').replace(
-      'title: "Solo presentación: no aplica reglas de negocio"',
-      'title: "Solo presentación: no aplica reglas de negocio" # comillas',
+      'title: La API decide y registra la devolución',
+      'title: La API decide y registra la devolución # comillas',
     )
     writeFileSync(coverage, commented)
 
@@ -74,11 +65,11 @@ describe('rewriteItem', () => {
 
   it('keeps CRLF bytes unchanged', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'DT-003')
+    const file = itemFile(dir, 'DT-002')
     const crlf = Buffer.from(readFileSync(file, 'utf8').replace(/\n/g, '\r\n'))
     writeFileSync(file, crlf)
 
-    expect(rewriteItem(dir, 'DT-003').ok).toBe(true)
+    expect(rewriteItem(dir, 'DT-002').ok).toBe(true)
     expect(readFileSync(file).equals(crlf)).toBe(true)
   })
 })
@@ -86,47 +77,47 @@ describe('rewriteItem', () => {
 describe('confirmItem', () => {
   it('changes exactly the status line of a proposed item', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'DT-003')
+    const file = itemFile(dir, 'DT-002')
     const before = readFileSync(file, 'utf8')
-    const result = confirmItem(dir, 'DT-003')
+    const result = confirmItem(dir, 'DT-002')
 
     expect(result).toMatchObject({ ok: true, changed: true })
     const after = readFileSync(file, 'utf8')
     expect(diffLines(before, after)).toEqual([{ before: 'status: propuesto', after: 'status: confirmado' }])
 
-    const again = confirmItem(dir, 'DT-003')
+    const again = confirmItem(dir, 'DT-002')
     expect(again).toMatchObject({
       ok: true,
       changed: false,
       code: 'already-confirmed',
-      message: 'DT-003 is already confirmado',
+      message: 'DT-002 is already confirmado',
     })
     expect(readFileSync(file, 'utf8')).toBe(after)
   })
 
   it('does not write when the item is already confirmed', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'BR-003')
+    const file = itemFile(dir, 'BR-001')
     const before = readFileSync(file)
 
-    const result = confirmItem(dir, 'BR-003')
+    const result = confirmItem(dir, 'BR-001')
 
     expect(result).toMatchObject({
       ok: true,
       changed: false,
       code: 'already-confirmed',
-      message: 'BR-003 is already confirmado',
+      message: 'BR-001 is already confirmado',
     })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 
   it('changes one CRLF line and keeps the carriage returns', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'DT-003')
+    const file = itemFile(dir, 'DT-002')
     const crlf = readFileSync(file, 'utf8').replace(/\n/g, '\r\n')
     writeFileSync(file, crlf)
 
-    const result = confirmItem(dir, 'DT-003')
+    const result = confirmItem(dir, 'DT-002')
 
     expect(result).toMatchObject({ ok: true, changed: true })
     const after = readFileSync(file, 'utf8')
@@ -149,11 +140,11 @@ describe('confirmItem', () => {
 
   it('keeps quotes, spaces and the comment on the status line', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'DT-003')
+    const file = itemFile(dir, 'DT-002')
     const raw = readFileSync(file, 'utf8').replace('status: propuesto', 'status: "propuesto"  # pendiente')
     writeFileSync(file, raw)
 
-    const result = confirmItem(dir, 'DT-003')
+    const result = confirmItem(dir, 'DT-002')
 
     expect(result).toMatchObject({ ok: true, changed: true })
     const after = readFileSync(file, 'utf8')
@@ -171,39 +162,39 @@ describe('writeItem', () => {
     status: 'propuesto',
     when: 'El socio no tiene membresía',
     then: 'Permitir la clase de prueba',
-    source: 'sources/notas-coaches.md#L2',
+    source: 'sources/notas-devoluciones.md#L2',
   }
 
   it('refuses to overwrite a confirmed item', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'BR-003')
+    const file = itemFile(dir, 'BR-001')
     const before = readFileSync(file)
 
-    const result = writeItem(dir, { ...proposed, id: 'BR-003' })
+    const result = writeItem(dir, { ...proposed, id: 'BR-001' })
 
     expect(result).toEqual({
       ok: false,
       code: 'already-exists',
-      message: 'Confirmed item BR-003 cannot be overwritten',
+      message: 'Confirmed item BR-001 cannot be overwritten',
     })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 
   it('refuses an id that already exists', () => {
     const dir = copyProject()
-    const file = itemFile(dir, 'DT-003')
+    const file = itemFile(dir, 'DT-002')
     const before = readFileSync(file)
 
     const result = writeItem(dir, {
-      id: 'DT-003',
+      id: 'DT-002',
       type: 'DT',
       title: 'Otra reserva',
       status: 'propuesto',
       fields: [{ name: 'id', type: 'ObjectId' }],
-      source: 'sources/modelo-datos.md#L12',
+      source: 'sources/notas-devoluciones.md#L12',
     })
 
-    expect(result).toEqual({ ok: false, code: 'already-exists', message: 'Item DT-003 already exists' })
+    expect(result).toEqual({ ok: false, code: 'already-exists', message: 'Item DT-002 already exists' })
     expect(readFileSync(file).equals(before)).toBe(true)
   })
 
@@ -235,14 +226,14 @@ describe('writeItem', () => {
 
   it('discards a proposed item and keeps a confirmed one', () => {
     const dir = copyProject()
-    const proposedFile = itemFile(dir, 'DT-003')
-    const confirmedFile = itemFile(dir, 'BR-003')
+    const proposedFile = itemFile(dir, 'DT-002')
+    const confirmedFile = itemFile(dir, 'BR-001')
     const confirmedBefore = readFileSync(confirmedFile)
 
-    expect(discardItem(dir, 'DT-003')).toMatchObject({ ok: true, file: proposedFile })
+    expect(discardItem(dir, 'DT-002')).toMatchObject({ ok: true, file: proposedFile })
     expect(existsSync(proposedFile)).toBe(false)
 
-    const refused = discardItem(dir, 'BR-003')
+    const refused = discardItem(dir, 'BR-001')
     expect(refused).toMatchObject({ ok: false, code: 'confirmed' })
     expect(readFileSync(confirmedFile).equals(confirmedBefore)).toBe(true)
     expect(discardItem(dir, 'BR-999')).toMatchObject({ ok: false, code: 'not-found' })
