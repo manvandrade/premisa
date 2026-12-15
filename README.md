@@ -9,22 +9,20 @@ Devs y equipos, también de empresas grandes o reguladas, que trabajan con agent
 
 ## Instalación
 
-Disponible en npm a partir del 22 de diciembre de 2026.
-
-Para probar desde el código fuente:
+Hace falta Node.js 20 o superior.
 
 ```bash
-git clone https://github.com/manvandrade/premisa.git
-cd premisa
-npm ci
-npm run build
-node dist/cli/index.js demo
-node dist/cli/index.js premisa-demo
+npx premisa demo
+cd premisa-demo && npx premisa
 ```
 
-`demo` crea `./premisa-demo` e imprime `cd ./premisa-demo && premisa`. Desde el código fuente, el segundo comando abre ese ejemplo con el CLI compilado. La interfaz escucha en `127.0.0.1:4319`. `--no-open` no abre el navegador. `PREMISA_PORT` cambia el puerto.
+`npx premisa demo` crea `./premisa-demo`. El segundo comando abre ese ejemplo. La interfaz escucha en `127.0.0.1:4319`. `--no-open` no abre el navegador. `PREMISA_PORT` cambia el puerto.
 
-Hasta que el paquete esté en npm, donde esta página dice `premisa` se usa `node dist/cli/index.js`.
+Para tener el comando `premisa` en cualquier carpeta:
+
+```bash
+npm i -g premisa
+```
 
 ## Flujo
 
@@ -89,4 +87,4 @@ Premisa is a local tool for loading, reviewing and exporting the context AI codi
 
 It is for developers and teams, including regulated ones, who need a human to approve that context. The v1 exports Spec Kit, `AGENTS.md` and an optional `CLAUDE.md`. It does not run AI, execute quality rules, import office or ticket systems, or add other destinations.
 
-Requires Node.js 20 or newer. MIT license. On npm from 22 December 2026. From a clone: `npm ci`, `npm run build`, then `node dist/cli/index.js demo`.
+Requires Node.js 20 or newer. MIT license. Try it with `npx premisa demo`, then `cd premisa-demo && npx premisa`, or install the command with `npm i -g premisa`.

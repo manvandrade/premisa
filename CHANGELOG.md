@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-15
+
+First public release. Premisa loads, reviews and exports the context AI coding agents use. A person confirms every item. Premisa does not generate text with AI, and it does not run quality rules.
+
+### Added
+
+- Local CLI and browser UI. Context lives as files in `.premisa/`. Git is the history. There is no database.
+- Four item types, each with its own view: business rules (BR), architecture with layers and patterns (AR), data structures (DT) and quality rules (HR).
+- Every item starts as `propuesto`. Only a person can set it to `confirmado`. Confirmed items are not rewritten by a later import.
+- Immutable ids and a source (file and line) on every item. Optional `origin`, `scope` and `severity` (`must` or `should`; a missing severity is treated as `should`). Architecture items can record a decision, its reason and a rejected alternative. Data items can record a definition. Config can record a product blurb.
+- Add context by pasting notes. Premisa builds a prompt for the user's own agent to write proposed items, or the user can create an item by hand.
+- Review of proposed items, their source and format errors, then confirmation.
+- Export of confirmed items into marked blocks (`<!-- premisa:start -->` … `<!-- premisa:end -->`), with a diff before writing. Text outside the markers is kept. The UI can include proposed items. Only destinations enabled in Settings are written. Each generated file lists the ids it contains, and `.premisa/premisa.lock` stores their hashes. The same text is not repeated across generated files.
+- Destinations, in this order: `AGENTS.md` first (every quality rule, plus a pointer to `.premisa/brief.md`), optional `CLAUDE.md` (the line `@AGENTS.md`; an existing file is left untouched), and Spec Kit last (`.specify/memory/constitution.md` for must items of business, architecture and data structures; `.premisa/brief.md` for should items of those types, plus product, glossary and key decisions, citing constitution ids instead of repeating them).
+- Commands: `premisa` (UI on `127.0.0.1`, `--no-open` skips the browser, `PREMISA_PORT` changes the port), `init`, `demo`, `check`, `migrate` (`--dry-run` prints the change without writing) and `export`.
+- Example project from `premisa demo`. The server listens only on `127.0.0.1`, requires a session token, and checks `Host` and `Origin` so another page cannot drive it.
+- Node.js 20 or newer.
