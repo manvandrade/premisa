@@ -2,10 +2,11 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, linkSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { sourcesDir } from './paths'
+import { containProjectPath } from './project-path'
 
 export const MAX_SOURCE_BYTES = 512 * 1024
 
-export type SaveSourceCode = 'invalid-name' | 'already-exists' | 'invalid-content' | 'too-large'
+export type SaveSourceCode = 'invalid-name' | 'already-exists' | 'invalid-content' | 'too-large' | 'escaped-path'
 
 export type SaveSourceResult =
   | { ok: true; name: string; path: string }
@@ -44,11 +45,13 @@ export function saveSource(root: string, name: string, content: string): SaveSou
 
   const target = path.join(dir, fileName)
   const relative = `sources/${fileName}`
-  if (existsSync(target)) {
+  const safe = containProjectPath(root, target)
+  if (!safe.ok) return { ok: false, code: 'escaped-path', message: safe.message, path: relative }
+  if (existsSync(safe.file)) {
     return { ok: false, code: 'already-exists', message: `Source ${fileName} already exists`, path: relative }
   }
 
-  const published = publishNewFile(target, content)
+  const published = publishNewFile(safe.file, content)
   if (!published) {
     return { ok: false, code: 'already-exists', message: `Source ${fileName} already exists`, path: relative }
   }

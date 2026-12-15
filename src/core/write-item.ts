@@ -6,6 +6,7 @@ import { loadConfig } from './config'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes } from './id-prefixes'
 import { itemSchemaFor, type Item } from './item'
 import { itemFile } from './paths'
+import { assertInsideProject, ProjectPathError } from './project-path'
 import { formatItemError, validateItemFile, type FieldLines, type ValidateItemResult } from './validate-item-file'
 
 const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
@@ -56,7 +57,8 @@ export function rewriteItem(dir: string, id: string): RewriteItemResult {
   const located = locateItem(dir, id)
   if (!located.ok) return { ok: false, file: located.file, message: located.message }
 
-  writeFileAtomic(located.file, readFileSync(located.file))
+  const written = writeContained(dir, located.file, readFileSync(located.file))
+  if (!written.ok) return { ok: false, file: located.file, message: written.message }
   return { ok: true, file: located.file }
 }
 
@@ -79,7 +81,8 @@ export function confirmItem(dir: string, id: string): ConfirmItemResult {
     return { ok: false, file, code: 'invalid-file', message: `Status line ${fileLine} does not contain propuesto` }
   }
 
-  writeFileAtomic(file, next)
+  const written = writeContained(dir, file, next)
+  if (!written.ok) return { ok: false, file, code: 'invalid-file', message: written.message }
   return { ok: true, changed: true, file }
 }
 
@@ -95,7 +98,8 @@ export function discardItem(dir: string, id: string): DiscardItemResult {
     }
   }
 
-  unlinkSync(located.file)
+  const removed = removeContained(dir, located.file)
+  if (!removed.ok) return { ok: false, file: located.file, code: 'invalid-file', message: removed.message }
   return { ok: true, file: located.file }
 }
 
@@ -146,7 +150,8 @@ function planStatus(
 export function setItemStatus(dir: string, id: string, status: Item['status'], note?: string): SetStatusResult {
   const planned = planStatus(dir, id, status, note)
   if (!planned.ok) return planned
-  writeFileAtomic(planned.plan.file, planned.plan.next)
+  const written = writeContained(dir, planned.plan.file, planned.plan.next)
+  if (!written.ok) return { ok: false, file: planned.plan.file, code: 'invalid-file', message: written.message }
   return { ok: true, file: planned.plan.file, previous: planned.plan.previous }
 }
 
@@ -165,7 +170,13 @@ export function setItemsStatus(dir: string, ids: readonly string[], status: Item
     if (!planned.ok) return { ...planned, id }
     plans.push(planned.plan)
   }
-  for (const plan of plans) writeFileAtomic(plan.file, plan.next)
+  const safeFiles: string[] = []
+  for (const plan of plans) {
+    const safe = contained(dir, plan.file)
+    if (!safe.ok) return { ok: false, id: ids[0] ?? '', file: plan.file, code: 'invalid-file', message: safe.message }
+    safeFiles.push(safe.file)
+  }
+  plans.forEach((plan, index) => writeFileAtomic(safeFiles[index]!, plan.next))
   return { ok: true, changed: [...ids] }
 }
 
@@ -198,7 +209,8 @@ export function writeItem(dir: string, item: unknown, body = ''): WriteItemResul
   const itemsDir = path.dirname(file)
   if (!existsSync(itemsDir)) return { ok: false, code: 'invalid', message: `Items directory not found: ${itemsDir}` }
 
-  writeFileAtomic(file, renderItem(value, body))
+  const written = writeContained(dir, file, renderItem(value, body))
+  if (!written.ok) return { ok: false, code: 'invalid', message: written.message }
   return { ok: true, file }
 }
 
@@ -210,14 +222,16 @@ function locateItem(
   | { ok: false; file: string; code: 'invalid-id' | 'not-found' | 'invalid-file'; message: string } {
   const file = itemPath(dir, id)
   if (file === undefined) return { ok: false, file: id, code: 'invalid-id', message: `Invalid id ${id}` }
-  if (!existsSync(file)) return { ok: false, file, code: 'not-found', message: `Item ${id} not found` }
+  const safe = contained(dir, file)
+  if (!safe.ok) return { ok: false, file, code: 'invalid-file', message: safe.message }
+  if (!existsSync(safe.file)) return { ok: false, file, code: 'not-found', message: `Item ${id} not found` }
 
-  const item = validateItemFile(file)
+  const item = validateItemFile(safe.file)
   if (!item.ok) {
     const error = item.errors[0]
     return { ok: false, file, code: 'invalid-file', message: error ? formatItemError(error) : 'Invalid item' }
   }
-  return { ok: true, file, item }
+  return { ok: true, file: safe.file, item }
 }
 
 function itemPath(dir: string, id: string): string | undefined {
@@ -289,6 +303,29 @@ function renderItem(item: Item, body: string): string {
   const yamlText = doc.toString({ flowCollectionPadding: false, lineWidth: 0 })
   const tail = body === '' || body.endsWith('\n') ? body : `${body}\n`
   return `---\n${yamlText}---\n${tail}`
+}
+
+function contained(dir: string, file: string): { ok: true; file: string } | { ok: false; message: string } {
+  try {
+    return { ok: true, file: assertInsideProject(dir, file) }
+  } catch (error) {
+    if (error instanceof ProjectPathError) return { ok: false, message: error.message }
+    throw error
+  }
+}
+
+function writeContained(dir: string, file: string, contents: string | Buffer): { ok: true } | { ok: false; message: string } {
+  const safe = contained(dir, file)
+  if (!safe.ok) return safe
+  writeFileAtomic(safe.file, contents)
+  return { ok: true }
+}
+
+function removeContained(dir: string, file: string): { ok: true } | { ok: false; message: string } {
+  const safe = contained(dir, file)
+  if (!safe.ok) return safe
+  unlinkSync(safe.file)
+  return { ok: true }
 }
 
 export function writeFileAtomic(filePath: string, contents: string | Buffer): void {

@@ -18,6 +18,12 @@ const emptyProgress = (): TypeProgress => ({
 })
 
 const loadError = 'El servidor local no responde. Revisa que npm run dev siga en marcha.'
+const sessionError = 'Esta pestaña no tiene el token de la sesión. Ciérrala y vuelve a abrir premisa.'
+
+function describeLoadError(caught: unknown): string {
+  if (caught instanceof ApiError && caught.status === 401) return sessionError
+  return loadError
+}
 
 function progressOf(data: BoardData | null): TypeProgress {
   const progress = emptyProgress()
@@ -75,9 +81,9 @@ export function App() {
         if (cancel) return
         setData(next)
         setError(null)
-      } catch {
+      } catch (caught) {
         if (cancel) return
-        setError(loadError)
+        setError(describeLoadError(caught))
       } finally {
         if (!cancel) setLoading(false)
       }
@@ -98,8 +104,8 @@ export function App() {
     try {
       setData(await load())
       setError(null)
-    } catch {
-      setError(loadError)
+    } catch (caught) {
+      setError(describeLoadError(caught))
     }
   }
 
@@ -107,6 +113,7 @@ export function App() {
 
   function failure(error: unknown, fallback: string): string {
     if (error instanceof ApiError && error.status === 409) return 'Otro cambio llegó antes: recarga la lista y vuelve a intentarlo.'
+    if (error instanceof ApiError && error.status === 401) return sessionError
     if (error instanceof ApiError && error.status === 403) return 'El servidor solo acepta cambios desde la interfaz local.'
     return fallback
   }

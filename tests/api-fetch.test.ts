@@ -51,6 +51,21 @@ describe('apiFetch', () => {
     expect(error).toMatchObject({ status: 400, code: 'invalid-name', message: 'Invalid source name' })
   })
 
+  it('sends the session token on every call', async () => {
+    const fetchMock = vi.fn(async (_input: string, init?: { headers?: HeadersInit }) => jsonResponse(200, { ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => (key === 'premisa-token' ? 'abc' : null),
+      setItem: () => undefined,
+    })
+
+    await apiFetch('/api/board', { headers: { 'content-type': 'application/json' } })
+
+    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers)
+    expect(headers.get('x-premisa-token')).toBe('abc')
+    expect(headers.get('content-type')).toBe('application/json')
+  })
+
   it('uses the status text when the body is not JSON', async () => {
     vi.stubGlobal(
       'fetch',

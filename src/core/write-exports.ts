@@ -7,7 +7,8 @@ import { loadContext } from './load-context'
 import { itemToExport, markerInExportItem, markerInText, renderExportFile, type ExportContext } from './render-export'
 import { writeFileAtomic } from './write-item'
 import { updateLock } from './export-lock'
-import { configFile } from './paths'
+import { configFile, lockFile } from './paths'
+import { assertInsideProject, ProjectPathError, resolveContainedPath } from './project-path'
 
 /** Adapter id → current file content, or null when the file does not exist. */
 export type ExportFiles = Record<string, string | null>
@@ -19,11 +20,21 @@ export type WriteExportsResult =
   | { ok: false; code: 'destination-disabled'; file: string; message: string }
   | { ok: false; code: 'invalid-markers'; file: string; message: string }
   | { ok: false; code: 'marker-in-content'; id: string; itemFile: string; message: string }
+  | { ok: false; code: 'escaped-path'; file: string; message: string }
 
 export function readExportFiles(root: string, registry: ExportRegistry = defaultRegistry): ExportFiles {
   const files: ExportFiles = {}
   for (const adapter of registry.adapters) {
-    const file = exportFilePath(root, adapter)
+    let file: string
+    try {
+      file = exportFilePath(root, adapter)
+    } catch (error) {
+      if (error instanceof ProjectPathError) {
+        files[adapter.id] = null
+        continue
+      }
+      throw error
+    }
     files[adapter.id] = existsSync(file) ? readFileSync(file, 'utf8') : null
   }
   return files
@@ -78,11 +89,24 @@ export function writeExports(
     next.set(adapter.id, rendered.content)
   }
 
+  const targets = new Map<string, string>()
+  try {
+    for (const adapter of adapters) targets.set(adapter.id, exportFilePath(root, adapter))
+    assertInsideProject(root, lockFile(root))
+  } catch (error) {
+    if (error instanceof ProjectPathError) {
+      const failed = adapters.find((adapter) => !targets.has(adapter.id))
+      return { ok: false, code: 'escaped-path', file: failed?.id ?? 'premisa.lock', message: error.message }
+    }
+    throw error
+  }
+
   const written: string[] = []
   for (const adapter of adapters) {
     const content = next.get(adapter.id)
     if (content === undefined || content === existing[adapter.id]) continue
-    const file = exportFilePath(root, adapter)
+    const file = targets.get(adapter.id)
+    if (file === undefined) return { ok: false, code: 'escaped-path', file: adapter.id, message: 'Path escaped the project' }
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileAtomic(file, content)
     written.push(adapter.id)
@@ -97,10 +121,7 @@ export function writeExports(
 }
 
 export function exportFilePath(root: string, adapter: ExportAdapter): string {
-  const base = path.resolve(root)
-  const resolved = path.resolve(base, adapter.path)
-  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
-    throw new Error('Export path escaped the project')
-  }
-  return resolved
+  const resolved = resolveContainedPath(root, adapter.path)
+  if (!resolved.ok) throw new ProjectPathError(resolved.message)
+  return resolved.file
 }

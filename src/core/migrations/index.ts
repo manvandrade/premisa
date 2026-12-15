@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from
 import path from 'node:path'
 import { isMap, parse, parseDocument } from 'yaml'
 import { backupsDir, backupsPath, configFile, gitignoreFile, gitignorePath, PROJECT_DIR, projectDir } from '../paths'
+import { assertInsideProject } from '../project-path'
 import { writeFileAtomic } from '../write-item'
 
 /** Format this build of Premisa can read and write. */
@@ -12,7 +13,9 @@ export const CONTEXT_GITIGNORE = '.backups/\n'
 
 /** One writer for `init`, `demo` and the format migration. npm pack drops every `.gitignore`. */
 export function writeContextGitignore(contextDir: string): void {
-  writeFileAtomic(path.join(contextDir, '.gitignore'), CONTEXT_GITIGNORE)
+  const dir = path.resolve(contextDir)
+  const file = path.join(dir, '.gitignore')
+  writeFileAtomic(assertInsideProject(path.dirname(dir), file), CONTEXT_GITIGNORE)
 }
 
 export type Migration = {
@@ -187,7 +190,7 @@ function migrate0to1(root: string): void {
   }
 
   if (!existsSync(gitignoreFile(root))) writeContextGitignore(projectDir(root))
-  if (next !== undefined) writeFileAtomic(file, next)
+  if (next !== undefined) writeFileAtomic(assertInsideProject(root, file), next)
 }
 
 function planMigrations(version: number): { ok: true; steps: Migration[] } | { ok: false; message: string } {
@@ -215,6 +218,8 @@ function describe(steps: readonly Migration[]): AppliedMigration[] {
 function backupContext(root: string, version: number): string {
   const contextDir = projectDir(root)
   const backups = backupsDir(root)
+  assertInsideProject(root, contextDir)
+  assertInsideProject(root, backups)
   const dest = uniqueBackupDir(backups, version)
   mkdirSync(dest, { recursive: true })
   try {

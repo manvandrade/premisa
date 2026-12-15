@@ -145,9 +145,16 @@ describe('compiled cli', () => {
 
       const escaped = await rawGet(port, '/../package.json')
       const encoded = await rawGet(port, '/%2e%2e/package.json')
-      const missing = await fetch(`http://127.0.0.1:${port}/api/does-not-exist`)
+      const url = stdout.match(/Premisa (http:\/\/127\.0\.0\.1:\d+\/\?token=([A-Za-z0-9_-]+))/)
+      expect(url).not.toBeNull()
+      const denied = await fetch(`http://127.0.0.1:${port}/api/does-not-exist`)
+      const missing = await fetch(`http://127.0.0.1:${port}/api/does-not-exist`, {
+        headers: { 'X-Premisa-Token': url?.[2] ?? '' },
+      })
       expect(escaped).not.toContain('OUTSIDE_UI_FILE')
       expect(encoded).not.toContain('OUTSIDE_UI_FILE')
+      expect(denied.status).toBe(401)
+      expect(await denied.json()).toEqual({ code: 'unauthorized', message: 'Invalid session token' })
       expect(missing.status).toBe(404)
       expect(await missing.json()).toEqual({ code: 'not-found', message: 'Not found' })
     } finally {
