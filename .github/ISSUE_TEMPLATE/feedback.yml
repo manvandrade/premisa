@@ -1,0 +1,45 @@
+name: Tester feedback
+description: What you tried, what worked, and what got in the way.
+title: "Feedback: "
+body:
+  - type: textarea
+    id: tried
+    attributes:
+      label: What did you try to do?
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked?
+    validations:
+      required: true
+  - type: textarea
+    id: confused
+    attributes:
+      label: What confused you?
+    validations:
+      required: true
+  - type: dropdown
+    id: destination
+    attributes:
+      label: Which export destination do you use?
+      description: v1 writes AGENTS.md, optional CLAUDE.md, and Spec Kit.
+      multiple: true
+      options:
+        - AGENTS.md
+        - CLAUDE.md
+        - Spec Kit
+        - None yet
+    validations:
+      required: true
+  - type: dropdown
+    id: would-use
+    attributes:
+      label: Would your team use it?
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"
+    validations:
+      required: true
