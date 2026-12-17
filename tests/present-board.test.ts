@@ -5,7 +5,7 @@ import { briefFile } from '../src/core/paths'
 import { addInvalidWhen, copyProject, fixture, projectFixture } from './helpers/fixtures'
 
 describe('presentBoard', () => {
-  it('names Siete Lizos and keeps the preview fields', () => {
+  it('names returns-api and keeps the preview fields', () => {
     const board = presentBoard(projectFixture)
     const business = board.items.find((item) => item.id === 'BR-001')
     const architecture = board.items.find((item) => item.id === 'AR-003')
@@ -13,7 +13,7 @@ describe('presentBoard', () => {
 
     expect(board.reviewer.name === null || board.reviewer.name.length > 0).toBe(true)
     expect(board.reviewer.email === null || board.reviewer.email.length > 0).toBe(true)
-    expect(board.project).toBe('Siete Lizos')
+    expect(board.project).toBe('returns-api')
     expect(board.layers).toEqual(['Tienda', 'API'])
     expect(board.destinations).toEqual({ agents: true, claude: true, speckit: true })
     expect(board.idPrefixes).toEqual({ BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' })
