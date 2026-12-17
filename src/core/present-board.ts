@@ -15,7 +15,6 @@ import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefi
 import { projectDir } from './paths'
 import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
-import { readActivity, type ActivityEntry } from './read-activity'
 import { readReviewer, type Reviewer } from './read-reviewer'
 import { itemSeverity, type Scope, type Severity } from './severity'
 
@@ -91,7 +90,6 @@ export type BoardView = {
   items: BoardViewItem[]
   issues: Issue[]
   rejected: RejectedItem[]
-  activity: ActivityEntry[]
   reviewer: Reviewer
   exports: ExportStaleness
   summary: {
@@ -121,7 +119,6 @@ export function presentBoard(root: string): BoardView {
     items,
     issues: check.issues,
     rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file))),
-    activity: readActivity(root),
     reviewer: readReviewer(root),
     // Only enabled destinations can make the board ask for a new export.
     exports: boardExports(root, loaded.items, items, config.ok ? config.config.product : undefined, destinations),

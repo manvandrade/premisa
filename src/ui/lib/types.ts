@@ -58,12 +58,6 @@ export type RejectedItem = {
   command?: string
 }
 
-export type ActivityEntry = {
-  author: string
-  at: string
-  summary: string
-}
-
 export type Reviewer = {
   name: string | null
   email: string | null
@@ -115,7 +109,6 @@ export type BoardData = {
   items: BoardItem[]
   issues: ItemIssue[]
   rejected?: RejectedItem[]
-  activity?: ActivityEntry[]
   reviewer?: Reviewer
   exports?: ExportStaleness
   summary: Summary

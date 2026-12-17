@@ -78,7 +78,6 @@ export {
   type WriteItemResult,
 } from './write-item'
 export { presentBoard, type BoardView, type BoardViewItem, type RejectedItem, type SourcePreview } from './present-board'
-export { parseActivity, readActivity, type ActivityEntry } from './read-activity'
 export { readReviewer, type Reviewer } from './read-reviewer'
 export { sameLineGroups } from './review-checks'
 export { citedIds, exportStaleness, type ExportStaleness, type DocStaleness } from './export-staleness'
