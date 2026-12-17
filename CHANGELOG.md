@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Node.js 22 or newer is now required. Node 20 reached end of life in April 2026.
+
 ## [0.1.2] - 2026-12-16
 
 ### Changed
