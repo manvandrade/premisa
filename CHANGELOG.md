@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-17
+
 ### Removed
 
 - Recent activity section from the board (git history remains the source of truth).
