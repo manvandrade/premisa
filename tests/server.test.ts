@@ -100,7 +100,7 @@ describe('premisa api', () => {
     }
 
     expect(response.status).toBe(200)
-    expect(body.project).toBe('Siete Lizos')
+    expect(body.project).toBe('returns-api')
     expect(body.layers).toEqual(['Tienda', 'API'])
     expect(body.items.map((item) => item.id)).toEqual([
       'AR-001',

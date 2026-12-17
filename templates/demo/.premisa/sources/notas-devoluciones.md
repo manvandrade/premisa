@@ -1,6 +1,6 @@
-# Notas de atención — Siete Lizos
+# Notas de atención — returns-api
 
-Siete Lizos es una tienda online ficticia de textiles para el hogar. Estas notas describen las devoluciones.
+returns-api es la API de devoluciones de una tienda online ficticia de textiles para el hogar. Estas notas describen las devoluciones.
 
 ## Devoluciones
 
