@@ -1,6 +1,6 @@
 {
   "name": "@premisa/cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local tool to capture, review and export the context your AI coding agents rely on.",
   "license": "MIT",
   "author": "@manvandrade",
