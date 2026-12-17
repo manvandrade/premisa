@@ -5,7 +5,7 @@ English: [README.md](README.md)
 [![npm version](https://img.shields.io/npm/v/@premisa/cli)](https://www.npmjs.com/package/@premisa/cli)
 [![CI](https://github.com/manvandrade/premisa/actions/workflows/ci.yml/badge.svg)](https://github.com/manvandrade/premisa/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/manvandrade/premisa/blob/main/LICENSE)
-[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org/)
+[![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org/)
 
 Premisa es una herramienta local para cargar, revisar y exportar el contexto que usan los agentes de IA de un proyecto.
 El contexto vive en archivos dentro de `.premisa/`. Una persona lo confirma y Premisa lo escribe en los archivos que leen los agentes. No hay base de datos: el historial lo da git.
@@ -18,7 +18,7 @@ Devs y equipos, también de empresas grandes o reguladas, que trabajan con agent
 
 ## Instalación
 
-Hace falta Node.js 20 o superior.
+Hace falta Node.js 22 o superior.
 
 ```bash
 npx @premisa/cli demo
@@ -87,7 +87,7 @@ El orden al generar es AGENTS.md primero y Spec Kit al final.
 
 ## Requisitos
 
-Node.js 20 o superior.
+Node.js 22 o superior.
 
 ## Licencia
 
@@ -99,4 +99,4 @@ Premisa is a local tool for loading, reviewing and exporting the context AI codi
 
 It is for developers and teams, including regulated ones, who need a human to approve that context. The v1 exports Spec Kit, `AGENTS.md` and an optional `CLAUDE.md`. It does not run AI, execute quality rules, import office or ticket systems, or add other destinations.
 
-Requires Node.js 20 or newer. MIT license. The installed command is `premisa`. Try it with `npx @premisa/cli demo`, then `cd premisa-demo && npx @premisa/cli`, or install it with `npm i -g @premisa/cli` and then run `premisa`.
+Requires Node.js 22 or newer. MIT license. The installed command is `premisa`. Try it with `npx @premisa/cli demo`, then `cd premisa-demo && npx @premisa/cli`, or install it with `npm i -g @premisa/cli` and then run `premisa`.
