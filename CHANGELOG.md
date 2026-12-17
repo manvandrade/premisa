@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-16
+
+### Changed
+
+- The README is now in English, with badges and a demo screenshot. The Spanish version is in README.es.md on GitHub.
+
 ## [0.1.0] - 2026-12-15
 
 First public release. Premisa loads, reviews and exports the context AI coding agents use. A person confirms every item. Premisa does not generate text with AI, and it does not run quality rules.
