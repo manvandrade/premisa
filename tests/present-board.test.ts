@@ -31,11 +31,6 @@ describe('presentBoard', () => {
     expect(board.items.find((item) => item.id === 'AR-002')?.layer).toBe('Tienda')
     expect(architecture?.stance).toBe('evitar')
     expect(board.items.find((item) => item.id === 'HR-002')?.when).toBe('merge')
-    for (const entry of board.activity) {
-      expect(entry.author.length).toBeGreaterThan(0)
-      expect(Number.isFinite(Date.parse(entry.at))).toBe(true)
-      expect(entry.summary.startsWith(entry.author)).toBe(true)
-    }
     expect(order?.fields?.map((field) => field.name)).toEqual(['id', 'entregado_en', 'estado'])
     expect(order?.relations).toEqual([{ target: 'DT-002', cardinality: '1-N' }])
     expect(order?.sourcePreview).toEqual({

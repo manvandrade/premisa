@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { IdPill, TypeBadge } from '@/components/item-badges'
-import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, History, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { matchesQuery, missingContext, relativeTime } from '@/lib/format'
 import { EntityPreviewDiagram } from '@/components/entity-preview'
@@ -13,7 +13,7 @@ import { LayerStack } from '@/components/layer-stack'
 import { MissingContextNotice } from '@/components/notices'
 import { attention, matchesQuery as matchesAttention, proposedSources, type AttentionRow } from '@/lib/attention'
 import { previewRelations } from '@/lib/entity-preview-layout'
-import type { ActivityEntry, BoardData, BoardItem, ItemIssue, ItemType } from '@/lib/types'
+import type { BoardData, BoardItem, ItemIssue, ItemType } from '@/lib/types'
 import { PROJECT_DIR } from '../../core/paths'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
@@ -211,8 +211,6 @@ function BoardContent({
           ))}
         </div>
       </section>
-
-      <Activity entries={data.activity ?? []} />
     </>
   )
 }
@@ -434,31 +432,6 @@ const momentIcon: Record<string, LucideIcon> = {
   tarea: ListChecks,
   merge: GitMerge,
 }
-
-function Activity({ entries }: { entries: ActivityEntry[] }) {
-  return (
-    <Card asChild className="px-4 py-3"><section>
-      <header className="flex items-center justify-between gap-3 py-1">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <History size={15} />
-          Actividad reciente
-        </h2>
-        <span className="text-xs text-gray-400">desde git log</span>
-      </header>
-      {entries.length === 0 ? <p className="border-t border-gray-100 py-3 text-sm text-gray-400">Git todavía no tiene cambios de contexto.</p> : null}
-      <ul>
-        {entries.map((entry) => (
-          <li key={`${entry.at}-${entry.summary}`} className="flex flex-col gap-0.5 border-t border-gray-100 py-3 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-            <span className="min-w-0 break-words text-gray-900">{entry.summary}</span>
-            <span className="shrink-0 text-xs text-gray-400">{relativeTime(entry.at)}</span>
-          </li>
-        ))}
-      </ul>
-    </section></Card>
-  )
-}
-
-
 
 function Legend({ swatch, label }: { swatch: string; label: string }) {
   return (
