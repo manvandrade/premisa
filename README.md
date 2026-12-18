@@ -1,5 +1,7 @@
 Español: [README.es.md](https://github.com/manvandrade/premisa/blob/main/README.es.md)
 
+> Note: the current interface and demo are in Spanish. English support is coming soon.
+
 # Premisa
 
 [![npm version](https://img.shields.io/npm/v/@premisa/cli)](https://www.npmjs.com/package/@premisa/cli)
