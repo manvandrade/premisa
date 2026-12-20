@@ -38,7 +38,15 @@ describe('premisa demo', () => {
 
     const loaded = loadContext(dir)
     expect(loaded.errors).toEqual([])
-    expect(loaded.items).toHaveLength(10)
+    expect(loaded.items).toHaveLength(11)
+    expect(existsSync(path.join(dir, '.premisa', 'items', 'BR-004.md'))).toBe(true)
+    expect(existsSync(path.join(dir, '.premisa', 'sources', 'propuesta-plazo-extendido.md'))).toBe(true)
+    const proposed = loaded.items.find((entry) => entry.item.id === 'BR-004')
+    expect(proposed?.item).toMatchObject({
+      type: 'BR',
+      status: 'propuesto',
+      source: 'sources/propuesta-plazo-extendido.md#L7',
+    })
     const flow = loaded.items.filter((entry) => entry.item.type === 'BR' && entry.item.flow === 'devolución')
     expect(flow.length).toBeGreaterThanOrEqual(3)
     expect(loaded.items.filter((entry) => entry.item.type === 'DT')).toHaveLength(2)
@@ -106,7 +114,9 @@ describe('npm pack', () => {
     const listing = `${result.stdout}\n${result.stderr}`
     expect(listing).toContain('templates/demo/.premisa/config.yml')
     expect(listing).toContain('templates/demo/.premisa/items/BR-001.md')
+    expect(listing).toContain('templates/demo/.premisa/items/BR-004.md')
     expect(listing).toContain('templates/demo/.premisa/sources/notas-devoluciones.md')
+    expect(listing).toContain('templates/demo/.premisa/sources/propuesta-plazo-extendido.md')
   })
 
   it('packs, extracts and creates a demo that check accepts', () => {
@@ -147,7 +157,9 @@ describe('npm pack', () => {
     expect(created.status, created.stdout + created.stderr).toBe(0)
     expect(readFileSync(path.join(demoDir, '.premisa', '.gitignore'), 'utf8')).toBe(CONTEXT_GITIGNORE)
     expect(readFileSync(path.join(demoDir, '.premisa', 'config.yml'), 'utf8')).toMatch(/^format_version: 1$/m)
-    expect(readdirSync(path.join(demoDir, '.premisa', 'items')).filter((name) => name.endsWith('.md'))).toHaveLength(10)
+    expect(readdirSync(path.join(demoDir, '.premisa', 'items')).filter((name) => name.endsWith('.md'))).toHaveLength(11)
+    expect(existsSync(path.join(demoDir, '.premisa', 'items', 'BR-004.md'))).toBe(true)
+    expect(existsSync(path.join(demoDir, '.premisa', 'sources', 'propuesta-plazo-extendido.md'))).toBe(true)
 
     const checked = spawnSync(process.execPath, [cli, 'check', demoDir], { cwd: scratch, encoding: 'utf8' })
     expect(checked.status, checked.stdout + checked.stderr).toBe(0)

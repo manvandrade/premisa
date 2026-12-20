@@ -10,6 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - On stacked Review layouts, the item detail appears above the list.
+- The returns-api demo now includes proposed `BR-004`, a Commercial request for a 60-day return window for registered customers.
 
 ### Fixed
 
