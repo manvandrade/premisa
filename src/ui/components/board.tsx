@@ -149,22 +149,23 @@ function BoardContent({
     <>
       {confirmError ? <ErrorNotice message={confirmError} /> : null}
 
-      <Card asChild className="grid gap-x-6 gap-y-4 px-4 py-4 sm:px-5 lg:flex lg:flex-wrap lg:items-center"><section>
-        <div className="min-w-[88px]">
+      <div className="@container">
+        <Card asChild className="grid gap-x-6 gap-y-4 px-4 py-4 sm:px-5 @lg:grid-cols-[auto_minmax(0,1fr)] @4xl:flex @4xl:flex-wrap @4xl:items-center"><section>
+        <div className="min-w-[88px] shrink-0">
           <p className="text-[32px] leading-none font-semibold tracking-tight text-gray-900 tabular-nums">
             {counts.confirmed}/{counts.total}
           </p>
           <p className="mt-1 text-sm text-gray-500">confirmados</p>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 lg:min-w-[320px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 @md:flex-row @md:items-center @md:gap-4 @4xl:min-w-[16rem]">
           <ProgressBar counts={counts} />
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 sm:shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
             <Legend swatch="bg-status-confirmed" label={`Confirmado ${counts.confirmed}`} />
             <Legend swatch="bg-status-proposed" label={`Propuesto ${counts.proposed}`} />
             <Legend swatch="bg-status-error" label={`Con error ${counts.errors}`} />
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-sm sm:flex sm:flex-wrap lg:shrink-0 lg:border-t-0 lg:pt-0">
+        <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-sm @sm:flex @sm:flex-wrap @lg:col-span-2 @4xl:col-span-1 @4xl:w-auto @4xl:shrink-0 @4xl:border-t-0 @4xl:pt-0">
           <Stat label="Con fuente" value={`${counts.traced}/${data.items.length}`} />
           <Stat label="Tipos" value={String(counts.typeCount)} />
           <div>
@@ -182,7 +183,8 @@ function BoardContent({
             </dd>
           </div>
         </dl>
-      </section></Card>
+        </section></Card>
+      </div>
 
       {review.length > 0 ? <PendingReview rows={review} data={data} onReview={onReview} {...actions} /> : null}
 
@@ -246,10 +248,10 @@ function BoardSkeleton() {
 }
 
 function ProgressBar({ counts }: { counts: Counts }) {
-  if (counts.total === 0) return <div className="h-2.5 w-full sm:w-auto sm:min-w-[160px] sm:flex-1 rounded-full bg-gray-100" />
+  if (counts.total === 0) return <div className="h-2.5 w-full min-w-0 @md:w-auto @md:min-w-[120px] @md:flex-1 rounded-full bg-gray-100" />
   const columns = [counts.confirmed, counts.proposed, counts.errors].filter((count) => count > 0).join('fr ') + 'fr'
   return (
-    <div className="grid h-2.5 w-full origin-left animate-bar-grow gap-1 transition-[grid-template-columns] duration-700 ease-premium sm:w-auto sm:min-w-[160px] sm:flex-1" style={{ gridTemplateColumns: columns }}>
+    <div className="grid h-2.5 w-full min-w-0 origin-left animate-bar-grow gap-1 transition-[grid-template-columns] duration-700 ease-premium @md:w-auto @md:min-w-[120px] @md:flex-1" style={{ gridTemplateColumns: columns }}>
       {counts.confirmed > 0 ? <div className="rounded-full bg-status-confirmed" /> : null}
       {counts.proposed > 0 ? <div className="rounded-full bg-status-proposed" /> : null}
       {counts.errors > 0 ? <div className="rounded-full bg-status-error" /> : null}
@@ -435,7 +437,7 @@ const momentIcon: Record<string, LucideIcon> = {
 
 function Legend({ swatch, label }: { swatch: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span className={`size-2 rounded-sm ${swatch}`} />
       {label}
     </span>

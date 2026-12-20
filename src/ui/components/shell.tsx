@@ -83,7 +83,7 @@ export function Shell({
 
   return (
     <div className="min-h-screen bg-background text-foreground lg:flex">
-      <div className="hidden w-[264px] shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar}</div>
+      <div className="hidden w-72 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar}</div>
       <Sheet open={navOpen} onOpenChange={setNavOpen}>
         <SheetContent side="left" showCloseButton={false} aria-describedby={undefined} className="w-[min(288px,85vw)] gap-0 border-r-0 p-0 lg:hidden">
           <SheetTitle className="sr-only">Navegación</SheetTitle>
@@ -96,12 +96,16 @@ export function Shell({
             <Menu className="size-5" />
           </Button>
           <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm sm:flex-none">
-            <span className="hidden truncate text-muted-foreground sm:inline">{project}</span>
+            <span className="hidden truncate text-muted-foreground sm:inline" title={project}>
+              {project}
+            </span>
             <ChevronRight size={14} className="hidden shrink-0 text-gray-300 sm:inline" />
-            <span className="truncate font-medium">{crumb}</span>
+            <span className="truncate font-medium" title={crumb}>
+              {crumb}
+            </span>
           </div>
-          <div className="order-last flex basis-full items-center gap-2 sm:order-none sm:ml-auto sm:basis-auto">
-            <div className="relative min-w-0 flex-1 sm:flex-none">
+          <div className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:ml-auto sm:basis-auto">
+            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
               <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
               <Input
                 ref={searchRef}
