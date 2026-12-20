@@ -32,8 +32,20 @@ export type ExportItem = {
   definition?: string
 }
 
-/** Project data an adapter may need besides the items (from config.yml). */
-export type ExportContext = { product?: string }
+/** Project data an adapter may need besides the items (from config.yml and destinations). */
+export type ExportContext = {
+  product?: string
+  /**
+   * Whether Spec Kit is on. Missing reads as on, matching config defaults.
+   * When off, the brief holds every BR/AR/DT item and AGENTS.md links to it only if those items exist.
+   */
+  speckit?: boolean
+}
+
+/** Spec Kit is on unless the export context says otherwise. */
+export function specKitOn(context: ExportContext = {}): boolean {
+  return context.speckit !== false
+}
 
 /** A titled section of a generated file holding every exported item of one type. */
 export type ExportSection = { title: string; type: ExportItem['type'] }
@@ -45,8 +57,8 @@ export function itemsForExport(items: readonly ExportItem[], includeProposed: bo
     .sort((left, right) => compareIds(left.id, right.id))
 }
 
-export function exportItemCount(adapter: ExportAdapter, items: readonly ExportItem[]): number {
-  return items.filter((item) => adapter.includes(item)).length
+export function exportItemCount(adapter: ExportAdapter, items: readonly ExportItem[], context: ExportContext = {}): number {
+  return items.filter((item) => adapter.includes(item, context)).length
 }
 
 export function itemToExport(item: Item, body = ''): ExportItem {
@@ -190,7 +202,7 @@ const NO_IDS = 'ninguno'
 export function includedIds(adapter: ExportAdapter, items: readonly ExportItem[], includeProposed: boolean, context: ExportContext = {}): string[] {
   const ids = adapter.includedIds
     ? adapter.includedIds(items, includeProposed, context)
-    : itemsForExport(items.filter((item) => adapter.includes(item)), includeProposed).map((item) => item.id)
+    : itemsForExport(items.filter((item) => adapter.includes(item, context)), includeProposed).map((item) => item.id)
   return [...new Set(ids)].sort(compareIds)
 }
 

@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { defaultRegistry } from './adapters'
 import { loadConfig } from './config'
-import { configuredDestinations, enabledAdapters, findAdapter, type ExportAdapter, type ExportRegistry } from './export-registry'
+import { configuredDestinations, enabledAdapters, findAdapter, type Destinations, type ExportAdapter, type ExportRegistry } from './export-registry'
 import { loadContext } from './load-context'
-import { itemToExport, markerInExportItem, markerInText, renderExportFile, type ExportContext } from './render-export'
+import { itemToExport, itemsForExport, markerInExportItem, markerInText, renderExportFile, type ExportContext, type ExportItem } from './render-export'
 import { writeFileAtomic } from './write-item'
 import { updateLock } from './export-lock'
 import { configFile, lockFile } from './paths'
@@ -51,17 +51,18 @@ export function writeExports(
     return { ok: false, code: 'missing-context', message: 'Context not found' }
   }
 
-  const adapters: ExportAdapter[] = []
+  const requested: ExportAdapter[] = []
   for (const id of ids) {
     const adapter = findAdapter(registry, id)
     if (!adapter) return { ok: false, code: 'unknown-export', file: id, message: 'Unknown export' }
-    adapters.push(adapter)
+    requested.push(adapter)
   }
 
   // Ajustes decides which files premisa may write: refuse a disabled destination before touching anything.
   const config = loadConfig(root)
-  const enabled = enabledAdapters(registry, configuredDestinations(config.ok ? (config.config as Record<string, unknown>) : {}, registry))
-  const disabled = adapters.find((adapter) => !enabled.includes(adapter))
+  const destinations = configuredDestinations(config.ok ? (config.config as Record<string, unknown>) : {}, registry)
+  const enabled = enabledAdapters(registry, destinations)
+  const disabled = requested.find((adapter) => !enabled.includes(adapter))
   if (disabled) {
     return { ok: false, code: 'destination-disabled', file: disabled.id, message: 'Destination is disabled in config.yml' }
   }
@@ -76,9 +77,13 @@ export function writeExports(
   if (markerInText(product)) {
     return { ok: false, code: 'marker-in-content', id: 'product', itemFile: configFile(root), message: 'Product contains premisa markers' }
   }
-  const context: ExportContext = product ? { product } : {}
-
+  const context: ExportContext = {
+    ...(product ? { product } : {}),
+    speckit: destinations.speckit !== false,
+  }
   const items = entries.map((entry) => entry.item)
+  const adapters = withBriefCompanion(requested, registry, destinations, items, includeProposed)
+
   const existing = readExportFiles(root, registry)
   const next = new Map<string, string>()
   for (const adapter of adapters) {
@@ -124,4 +129,25 @@ export function exportFilePath(root: string, adapter: ExportAdapter): string {
   const resolved = resolveContainedPath(root, adapter.path)
   if (!resolved.ok) throw new ProjectPathError(resolved.message)
   return resolved.file
+}
+
+/**
+ * AGENTS.md points at the brief when there are BR/AR/DT items (or Spec Kit is on).
+ * Writing agents without the brief would leave that pointer dangling.
+ */
+function withBriefCompanion(
+  requested: readonly ExportAdapter[],
+  registry: ExportRegistry,
+  destinations: Destinations,
+  items: readonly ExportItem[],
+  includeProposed: boolean,
+): ExportAdapter[] {
+  const adapters = [...requested]
+  if (!requested.some((adapter) => adapter.id === 'agents')) return adapters
+  if (adapters.some((adapter) => adapter.id === 'brief')) return adapters
+  const brief = findAdapter(registry, 'brief')
+  if (!brief || !enabledAdapters(registry, destinations).includes(brief)) return adapters
+  if (!itemsForExport(items, includeProposed).some((item) => item.type === 'BR' || item.type === 'AR' || item.type === 'DT')) return adapters
+  adapters.push(brief)
+  return adapters
 }

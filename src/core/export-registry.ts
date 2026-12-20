@@ -54,8 +54,13 @@ export type ExportAdapter = {
    * and Generar shows `note` instead of a diff.
    */
   keepUserFile?: { note: string }
+  /**
+   * Destinations that also allow writing this file. The brief belongs to Spec Kit
+   * and is also written with AGENTS.md, so agents can read BR/AR/DT without Spec Kit.
+   */
+  alsoEnabledWith?: readonly string[]
   /** Whether this file holds the item, status aside (counts, staleness, item view). */
-  includes(item: AdapterItem): boolean
+  includes(item: AdapterItem, context?: ExportContext): boolean
   /**
    * Ids the file mentions in any form, for the header inside the markers. Defaults to
    * the exported items it holds; an adapter that also cites other ids adds them here.
@@ -118,12 +123,19 @@ export function destinationsChosen(config: Record<string, unknown>): boolean {
   return Object.values(raw).some((value) => typeof value === 'boolean')
 }
 
+/** True when the adapter's destination, or one of `alsoEnabledWith`, is on. */
+export function adapterEnabled(adapter: ExportAdapter, destinations: Destinations): boolean {
+  if (destinations[adapter.destination] !== false) return true
+  return (adapter.alsoEnabledWith ?? []).some((id) => destinations[id] !== false)
+}
+
 /** Adapters whose destination is on, in destination order. */
 export function enabledAdapters(registry: ExportRegistry, destinations: Destinations): ExportAdapter[] {
-  return registry.adapters.filter((adapter) => destinations[adapter.destination] !== false)
+  return registry.adapters.filter((adapter) => adapterEnabled(adapter, destinations))
 }
 
 /** Enabled adapters whose file holds this item. */
 export function adaptersForItem(registry: ExportRegistry, destinations: Destinations, item: AdapterItem): ExportAdapter[] {
-  return enabledAdapters(registry, destinations).filter((adapter) => adapter.includes(item))
+  const context = { speckit: destinations.speckit !== false }
+  return enabledAdapters(registry, destinations).filter((adapter) => adapter.includes(item, context))
 }

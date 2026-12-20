@@ -13,7 +13,7 @@ import { exportFileState, exportStaleness, type ExportFileState, type LeavingRea
 import { Badge } from '@/components/ui/badge'
 import { itemSeverity } from '../../core/severity'
 import { defaultRegistry } from '../../core/adapters'
-import { configuredDestinations, enabledAdapters, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
+import { adapterEnabled, configuredDestinations, enabledAdapters, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
 import { configPath, PROJECT_DIR } from '../../core/paths'
 import {
   exportItemCount,
@@ -33,10 +33,16 @@ const registry = defaultRegistry
 const ADAPTER: Record<string, ExportAdapter> = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, adapter]))
 const DESTINATION: Record<string, ExportDestination> = Object.fromEntries(registry.destinations.map((destination) => [destination.id, destination]))
 
-/** Short file list of a destination, e.g. "constitution.md · brief.md". */
-function destinationFiles(id: string): string {
+/** Short file list of a destination, e.g. "AGENTS.md · brief.md". */
+function destinationFiles(id: string, destinations: Record<string, boolean>): string {
   return registry.adapters
-    .filter((adapter) => adapter.destination === id)
+    .filter((adapter) => {
+      if (adapter.destination === id) {
+        const companionOn = (adapter.alsoEnabledWith ?? []).some((other) => destinations[other])
+        return destinations[id] || !companionOn
+      }
+      return adapter.alsoEnabledWith?.includes(id) === true
+    })
     .map((adapter) => adapter.tab)
     .join(' · ')
 }
@@ -67,7 +73,7 @@ export function GenerateScreen({
   const DOCS = useMemo(() => enabledAdapters(registry, destinations).map((adapter) => adapter.id), [destinations])
   const disabledDestinations = registry.destinations.filter((destination) => !destinations[destination.id]).map((destination) => destination.id)
   const [checked, setChecked] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, destinations[adapter.destination] !== false])),
+    Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, adapterEnabled(adapter, destinations)])),
   )
   const [includeProposed, setIncludeProposed] = useState(false)
   // Empty until the user picks a tab: then the first file that needs writing is shown.
@@ -99,6 +105,10 @@ export function GenerateScreen({
 
   const items = useMemo(() => data.items.map(toExportItem), [data.items])
   const product = data.product?.trim() ?? ''
+  const exportContext = useMemo(
+    () => ({ ...(product ? { product } : {}), speckit: destinations.speckit !== false }),
+    [product, destinations],
+  )
   const selected = useMemo(() => itemsForExport(items, includeProposed), [items, includeProposed])
   const pending = useMemo(() => {
     const proposed = includeProposed ? [] : data.items.filter((item) => item.status === 'propuesto').map((item) => item.id)
@@ -109,26 +119,26 @@ export function GenerateScreen({
   const plans = useMemo(() => {
     return Object.fromEntries(
       DOCS.map((doc) => {
-        const rendered = renderExportFile(ADAPTER[doc]!, items, current[doc] ?? null, includeProposed, product ? { product } : {})
+        const rendered = renderExportFile(ADAPTER[doc]!, items, current[doc] ?? null, includeProposed, exportContext)
         if (!rendered.ok) return [doc, { ok: false as const }]
         const lines = diffLines(current[doc] ?? '', rendered.content)
         const state = exportFileState(current[doc], rendered.content)
         const kept = keepsUserFile(ADAPTER[doc]!, current[doc] ?? null)
-        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(ADAPTER[doc]!, selected), state, kept }]
+        return [doc, { ok: true as const, lines, ...diffCounts(lines), count: exportItemCount(ADAPTER[doc]!, selected, exportContext), state, kept }]
       }),
     ) as Record<
       string,
       { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number; state: ExportFileState; kept: boolean }
     >
-  }, [DOCS, items, current, includeProposed, selected, product])
+  }, [DOCS, items, current, includeProposed, selected, exportContext])
 
   // Ids that are in a generated file today and would leave it on the next write.
   const leaving = useMemo(() => {
-    const staleness = exportStaleness(data.items, current)
+    const staleness = exportStaleness(data.items, current, { context: exportContext })
     return Object.fromEntries(
       DOCS.map((doc) => [doc, includeProposed ? (staleness.byDoc[doc]?.leaving ?? []).filter((entry) => entry.reason !== 'proposed') : (staleness.byDoc[doc]?.leaving ?? [])]),
     ) as Record<string, { id: string; reason: LeavingReason }[]>
-  }, [DOCS, data.items, current, includeProposed])
+  }, [DOCS, data.items, current, includeProposed, exportContext])
   const backToReview = new Set(DOCS.flatMap((doc) => leaving[doc].filter((entry) => entry.reason === 'proposed').map((entry) => entry.id)))
 
   const stateOf = (doc: string): ExportFileState | null => {
@@ -211,7 +221,7 @@ export function GenerateScreen({
               <li key={key} className="flex items-center justify-between gap-4 px-3.5 py-3">
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-gray-900">{DESTINATION[key]!.label}</span>
-                  <span className="block truncate font-mono text-xs text-gray-400">{destinationFiles(key)}</span>
+                  <span className="block truncate font-mono text-xs text-gray-400">{destinationFiles(key, destinations)}</span>
                 </span>
                 <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">Apagado</span>
               </li>
@@ -482,7 +492,7 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
                   {destination.recommended ? <Badge variant="secondary">Recomendado</Badge> : null}
                 </span>
                 <span className="mt-0.5 block text-xs text-gray-500">{destination.detail}</span>
-                <span className="mt-0.5 block truncate font-mono text-xs text-gray-400">{destinationFiles(destination.id)}</span>
+                <span className="mt-0.5 block truncate font-mono text-xs text-gray-400">{destinationFiles(destination.id, chosen)}</span>
                 {destination.detect && suggested[destination.id] ? (
                   <span className="mt-1 block text-xs text-gray-500">Sugerido: el repo ya tiene {destination.detect.join(' o ')}</span>
                 ) : null}

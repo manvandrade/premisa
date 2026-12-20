@@ -1,11 +1,11 @@
 import type { ExportAdapter, ExportDestination } from '../export-registry'
 import { briefPath } from '../paths'
-import { renderSectionsBlock, type ExportSection } from '../render-export'
+import { itemsForExport, renderSectionsBlock, specKitOn, type ExportContext, type ExportItem, type ExportSection } from '../render-export'
 
 export const agentsDestination: ExportDestination = {
   id: 'agents',
   label: 'AGENTS.md',
-  detail: 'Instrucciones para agentes en la raíz del repo',
+  detail: `Instrucciones para agentes en la raíz del repo y ${briefPath()}`,
   /** Read by most agents: always suggested, so it has no `detect`. */
   recommended: true,
 }
@@ -14,6 +14,12 @@ export const agentsDestination: ExportDestination = {
 export const BRIEF_LINE = `Contexto de producto y reglas de negocio: ver \`${briefPath()}\``
 
 const sections: ExportSection[] = [{ title: 'Calidad', type: 'HR' }]
+
+/** True when AGENTS.md should point at the brief: Spec Kit always has one; otherwise only if BR/AR/DT will be exported. */
+export function agentsLinkBrief(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext = {}): boolean {
+  if (specKitOn(context)) return true
+  return itemsForExport(items, includeProposed).some((item) => item.type === 'BR' || item.type === 'AR' || item.type === 'DT')
+}
 
 /** Quality rules always go to AGENTS.md, must or should. */
 export const agentsAdapter: ExportAdapter = {
@@ -26,11 +32,11 @@ export const agentsAdapter: ExportAdapter = {
   help: 'Todas las reglas de calidad, obligatorias o recomendadas, y un enlace al brief.',
   tab: 'AGENTS.md',
   includes: (item) => item.type === 'HR',
-  renderBlock: (items, includeProposed) =>
+  renderBlock: (items, includeProposed, context) =>
     renderSectionsBlock(
       sections,
       items.filter((item) => agentsAdapter.includes(item)),
       includeProposed,
-      { lead: [BRIEF_LINE] },
+      agentsLinkBrief(items, includeProposed, context) ? { lead: [BRIEF_LINE] } : {},
     ),
 }

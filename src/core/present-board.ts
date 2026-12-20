@@ -137,7 +137,7 @@ function boardExports(
   const files = readExportFiles(root)
   const exportItems = loaded.map((entry) => itemToExport(entry.item, entry.body))
   const product = rawProduct?.trim()
-  const context = product ? { product } : {}
+  const context = { ...(product ? { product } : {}), speckit: destinations.speckit !== false }
   const next: Record<string, string | undefined> = {}
   for (const adapter of defaultRegistry.adapters) {
     const rendered = renderExportFile(adapter, exportItems, files[adapter.id] ?? null, false, context)
@@ -152,6 +152,7 @@ function boardExports(
     enabled: enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id),
     next,
     edited,
+    context,
   })
 }
 

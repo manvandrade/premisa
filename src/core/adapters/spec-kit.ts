@@ -1,12 +1,12 @@
 import type { AdapterItem, ExportAdapter, ExportDestination } from '../export-registry'
 import { briefPath } from '../paths'
-import { itemsForExport, renderSectionsBlock, type ExportItem, type ExportSection } from '../render-export'
+import { itemsForExport, renderSectionsBlock, specKitOn, type ExportContext, type ExportItem, type ExportSection } from '../render-export'
 import { itemSeverity } from '../severity'
 
 export const specKitDestination: ExportDestination = {
   id: 'speckit',
   label: 'Spec Kit',
-  detail: `.specify/memory/constitution.md y ${briefPath()}`,
+  detail: '.specify/memory/constitution.md',
   detect: ['.specify'],
   afterWrite: {
     text: 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
@@ -29,6 +29,11 @@ function isSpecKitType(item: AdapterItem): boolean {
 
 const isMust = (item: AdapterItem) => isSpecKitType(item) && itemSeverity(item) === 'must'
 const isShould = (item: AdapterItem) => isSpecKitType(item) && itemSeverity(item) === 'should'
+
+/** With Spec Kit, the brief holds should items; without it, every BR/AR/DT so the agent still sees them. */
+function briefHolds(item: AdapterItem, context: ExportContext = {}): boolean {
+  return specKitOn(context) ? isShould(item) : isSpecKitType(item)
+}
 
 export const constitutionAdapter: ExportAdapter = {
   id: 'constitution',
@@ -88,27 +93,39 @@ function joinSections(...parts: string[][]): string[] {
 /**
  * Should items of business, architecture and data, plus Producto, Glosario and
  * Decisiones clave. Must items stay in the constitution and are cited by id only.
+ * Without Spec Kit the brief holds every BR/AR/DT item, must and should.
  */
 export const briefAdapter: ExportAdapter = {
   id: 'brief',
   destination: 'speckit',
+  alsoEnabledWith: ['agents'],
   path: briefPath(),
   fileTitle: 'Brief',
-  title: 'Brief para /speckit.specify',
-  detail: 'Reglas recomendadas y contexto',
-  help: 'Las reglas recomendadas de negocio, arquitectura y datos, más producto, glosario y decisiones clave. Las obligatorias solo se citan por su ID.',
+  title: 'Brief',
+  detail: 'Reglas y contexto',
+  help: 'Las reglas de negocio, arquitectura y datos que lee el agente, más producto, glosario y decisiones clave. Con Spec Kit, las obligatorias van a la constitution y aquí solo se citan por su ID.',
   tab: 'brief.md',
-  includes: isShould,
+  includes: briefHolds,
   // Its own items, plus the constitution ids it references and the glossary and decision entries.
-  includedIds: (items, includeProposed) =>
+  includedIds: (items, includeProposed, context) =>
     itemsForExport(items, includeProposed)
-      .filter((item) => isShould(item) || isMust(item) || (item.type === 'DT' && item.definition) || (item.type === 'AR' && item.decision))
+      .filter(
+        (item) =>
+          briefHolds(item, context) ||
+          (specKitOn(context) && isMust(item)) ||
+          (item.type === 'DT' && item.definition) ||
+          (item.type === 'AR' && item.decision),
+      )
       .map((item) => item.id),
   renderBlock: (items, includeProposed, context) => {
     const exported = itemsForExport(items, includeProposed)
-    return renderSectionsBlock(sections, items.filter(isShould), includeProposed, {
+    return renderSectionsBlock(sections, items.filter((item) => briefHolds(item, context)), includeProposed, {
       head: productSection(context.product),
-      tail: joinSections(glossarySection(exported), decisionsSection(exported), constitutionReference(items, includeProposed)),
+      tail: joinSections(
+        glossarySection(exported),
+        decisionsSection(exported),
+        specKitOn(context) ? constitutionReference(items, includeProposed) : [],
+      ),
     })
   },
 }

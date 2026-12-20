@@ -67,7 +67,8 @@ describe('severity mapping', () => {
     expect(paths('BR', 'must')).toEqual(['.specify/memory/constitution.md'])
     expect(paths('AR', 'should')).toEqual(['.premisa/brief.md'])
     expect(paths('DT', undefined)).toEqual(['.premisa/brief.md'])
-    expect(paths('AR', 'must', { agents: true, speckit: false })).toEqual([])
+    expect(paths('AR', 'must', { agents: true, speckit: false })).toEqual(['.premisa/brief.md'])
+    expect(paths('BR', 'should', { agents: true, speckit: false })).toEqual(['.premisa/brief.md'])
   })
 })
 
