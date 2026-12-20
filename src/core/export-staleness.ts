@@ -1,6 +1,7 @@
 import { END_MARKER, START_MARKER } from './premisa-block'
 import { defaultRegistry } from './adapters'
 import type { ExportRegistry } from './export-registry'
+import type { ExportContext } from './render-export'
 import type { Severity } from './severity'
 
 type StalenessItem = { id: string; type: 'BR' | 'AR' | 'DT' | 'HR'; status: 'propuesto' | 'confirmado'; severity?: Severity }
@@ -66,6 +67,8 @@ export function exportStaleness(
     next?: Record<string, string | undefined>
     /** Adapter ids whose block was edited by hand (from the lock); computed by the caller, which can hash. */
     edited?: Record<string, boolean>
+    /** Destinations and product, so the brief expects must items when Spec Kit is off. */
+    context?: ExportContext
   } = {},
 ): ExportStaleness {
   const registry = options.registry ?? defaultRegistry
@@ -80,7 +83,7 @@ export function exportStaleness(
       continue
     }
     const cited = citedIds(content)
-    const expected = items.filter((item) => item.status === 'confirmado' && adapter.includes(item)).map((item) => item.id)
+    const expected = items.filter((item) => item.status === 'confirmado' && adapter.includes(item, options.context)).map((item) => item.id)
     const entering = expected.filter((id) => !cited.includes(id)).sort()
     const leaving = cited
       .filter((id) => !expected.includes(id))

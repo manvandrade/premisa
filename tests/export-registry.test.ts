@@ -65,7 +65,7 @@ describe('default export registry', () => {
     const ids = (destinations: Record<string, boolean>) => enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id)
     expect(ids({ agents: true, claude: true, speckit: true })).toEqual(['agents', 'claude', 'constitution', 'brief'])
     expect(ids({ agents: true, claude: false, speckit: true })).toEqual(['agents', 'constitution', 'brief'])
-    expect(ids({ agents: true, claude: false, speckit: false })).toEqual(['agents'])
+    expect(ids({ agents: true, claude: false, speckit: false })).toEqual(['agents', 'brief'])
     expect(ids({ agents: false, claude: false, speckit: true })).toEqual(['constitution', 'brief'])
     expect(ids({ agents: false, claude: false, speckit: false })).toEqual([])
   })

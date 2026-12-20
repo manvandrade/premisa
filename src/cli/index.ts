@@ -8,7 +8,8 @@ import { premisaVersion } from './version'
 import { formatIssue, runCheck } from '../core/check'
 import { behindFormatHint, ensureCurrentFormat, getProjectFormat, migrateProject, newerFormatMessage } from '../core/migrations'
 import { defaultRegistry } from '../core/adapters'
-import { findAdapter, type Destinations } from '../core/export-registry'
+import { loadConfig } from '../core/config'
+import { configuredDestinations, findAdapter, type Destinations } from '../core/export-registry'
 import { suggestedDestinations } from '../core/suggest-destinations'
 import { loadContext } from '../core/load-context'
 import { exportItemCount, itemToExport, itemsForExport, keepsUserFile } from '../core/render-export'
@@ -158,18 +159,26 @@ program
       process.exitCode = 1
       return
     }
+    const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
+    const loadedConfig = loadConfig(root)
+    const destinations = configuredDestinations(loadedConfig.ok ? (loadedConfig.config as Record<string, unknown>) : {}, defaultRegistry)
+    const context = { speckit: destinations.speckit !== false }
     if (!result.written.includes(adapter.id)) {
       const file = exportFilePath(root, adapter)
       const kept = existsSync(file) && keepsUserFile(adapter, readFileSync(file, 'utf8'))
       console.log(kept ? `${adapter.path} ya existe y no se modifica` : `${adapter.path} sin cambios`)
-      return
-    }
-    if (adapter.holdsItems === false) {
+    } else if (adapter.holdsItems === false) {
       console.log(exportFilePath(root, adapter))
-      return
+    } else {
+      console.log(`${exportFilePath(root, adapter)}: ${exportItemCount(adapter, items, context)} ítems`)
     }
-    const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
-    console.log(`${exportFilePath(root, adapter)}: ${exportItemCount(adapter, items)} ítems`)
+    // agents also writes the brief when BR/AR/DT items need it, so the pointer is not left dangling.
+    for (const id of result.written) {
+      if (id === adapter.id) continue
+      const extra = findAdapter(defaultRegistry, id)
+      if (!extra) continue
+      console.log(`${exportFilePath(root, extra)}: ${exportItemCount(extra, items, context)} ítems`)
+    }
   })
 
 /** Packaged example. dist/cli/index.js -> ../../templates/demo, same depth from src/cli. Absolute so it is not resolved from cwd. */

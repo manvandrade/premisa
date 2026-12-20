@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Exporting `AGENTS.md` with Spec Kit off now also writes `.premisa/brief.md`, so confirmed business, architecture and data items still reach the agent and the pointer in `AGENTS.md` is not left dangling.
+
 ## [0.1.4] - 2026-12-17
 
 ### Removed

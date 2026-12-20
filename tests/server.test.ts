@@ -588,21 +588,21 @@ describe('premisa api', () => {
 
     const refused = await app.request('/api/exports', {
       method: 'POST',
-      body: JSON.stringify({ files: ['agents', 'brief'], includeProposed: false }),
+      body: JSON.stringify({ files: ['constitution'], includeProposed: false }),
       headers: { 'content-type': 'application/json' },
     })
     expect(refused.status).toBe(403)
-    expect(await refused.json()).toMatchObject({ code: 'destination-disabled', file: 'brief' })
-    expect(existsSync(path.join(dir, 'AGENTS.md'))).toBe(false)
-    expect(existsSync(briefFile(dir))).toBe(false)
+    expect(await refused.json()).toMatchObject({ code: 'destination-disabled', file: 'constitution' })
+    expect(existsSync(path.join(dir, '.specify', 'memory', 'constitution.md'))).toBe(false)
 
     const allowed = await app.request('/api/exports', {
       method: 'POST',
-      body: JSON.stringify({ files: ['agents'], includeProposed: false }),
+      body: JSON.stringify({ files: ['agents', 'brief'], includeProposed: false }),
       headers: { 'content-type': 'application/json' },
     })
     expect(allowed.status).toBe(200)
-    expect(await allowed.json()).toEqual({ written: ['agents'] })
+    expect(await allowed.json()).toEqual({ written: ['agents', 'brief'] })
+    expect(existsSync(briefFile(dir))).toBe(true)
   })
 
   it('can include proposed items and refuses broken markers without writing', async () => {

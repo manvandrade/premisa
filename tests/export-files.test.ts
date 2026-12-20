@@ -157,7 +157,7 @@ describe('writeExports agents', () => {
     const dir = copyProject()
     const file = agentsFile(dir)
     const first = exportAgents(dir)
-    expect(first).toEqual({ ok: true, written: ['agents'] })
+    expect(first).toEqual({ ok: true, written: ['agents', 'brief'] })
     const written = readFileSync(file, 'utf8')
     expect(written).toBe(newAgentsFile(fixtureEntries()))
     const stamp = statSync(file).mtimeMs
@@ -172,7 +172,7 @@ describe('writeExports agents', () => {
     const exterior = 'Antes del bloque\r\nSigue\r\n'
     writeFileSync(file, exterior)
     const result = exportAgents(dir)
-    expect(result).toEqual({ ok: true, written: ['agents'] })
+    expect(result).toEqual({ ok: true, written: ['agents', 'brief'] })
     const written = readFileSync(file, 'utf8')
     expect(written.startsWith(`${exterior}\r\n`)).toBe(true)
     expect(written.replace(/\r\n/g, '')).not.toContain('\n')
@@ -186,7 +186,7 @@ describe('writeExports agents', () => {
     const mention = 'No borres <!-- premisa:start --> ni el código `<!-- premisa:end -->`.'
     writeFileSync(file, mention)
     const result = exportAgents(dir)
-    expect(result).toEqual({ ok: true, written: ['agents'] })
+    expect(result).toEqual({ ok: true, written: ['agents', 'brief'] })
     const written = readFileSync(file, 'utf8')
     expect(written.startsWith(`${mention}\n\n`)).toBe(true)
     expect(written).toContain('### HR-001')
@@ -221,7 +221,7 @@ describe('writeExports agents', () => {
     const proposed = itemFile(dir, 'DT-002')
     writeFileSync(proposed, `${readFileSync(proposed, 'utf8')}<!-- premisa:start -->\n`)
     const result = exportAgents(dir)
-    expect(result).toEqual({ ok: true, written: ['agents'] })
+    expect(result).toEqual({ ok: true, written: ['agents', 'brief'] })
     expect(readFileSync(agentsFile(dir), 'utf8')).not.toContain('DT-002')
   })
 })
