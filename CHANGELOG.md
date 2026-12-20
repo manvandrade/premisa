@@ -7,9 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- On stacked Review layouts, the item detail appears above the list.
+
 ### Fixed
 
 - Exporting `AGENTS.md` with Spec Kit off now also writes `.premisa/brief.md`, so confirmed business, architecture and data items still reach the agent and the pointer in `AGENTS.md` is not left dangling.
+- Sidebar, shell and Review spacing so menu labels, badges, metadata and field columns stay separated, and Review stacks until the detail panel has room.
+- Review now opens and changes type filters at the top of the page, without jumping to the selected row.
+- Board summary stays readable when the content area is narrow: status counts no longer overlap the source, type and export figures.
 
 ## [0.1.4] - 2026-12-17
 

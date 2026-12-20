@@ -58,7 +58,7 @@ export function Sidebar({
         <ProjectMenu project={project} screen={screen} reviewCount={reviewCount} snapshot={snapshot} onNavigate={onNavigate} />
       </div>
 
-      <nav className="flex min-h-0 flex-1 flex-col gap-1 px-2.5 pt-3">
+      <nav className="flex min-h-0 flex-1 flex-col gap-1.5 px-2.5 pt-3">
         <NavButton icon={LayoutGrid} active={screen === 'board'} onClick={() => onNavigate('board')}>
           Tablero
         </NavButton>
@@ -68,7 +68,7 @@ export function Sidebar({
           onClick={() => onNavigate('review')}
           trailing={
             reviewCount > 0 ? (
-              <span className="grid min-w-6 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-normal text-status-proposed-text tabular-nums">
+              <span className="ml-auto grid min-w-6 shrink-0 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-normal text-status-proposed-text tabular-nums">
                 {reviewCount}
               </span>
             ) : null
@@ -83,17 +83,19 @@ export function Sidebar({
           const active = screen === type || activeType === type
           return (
             <Button key={type} variant="surface" size="auto" className={menuItemClass(active)} onClick={() => onOpenType(type)}>
-              <span className="grid w-7 shrink-0 place-items-center">
+              <span className="grid w-9 shrink-0 place-items-center">
                 <span
-                  className={`grid h-4.5 min-w-7 place-items-center rounded-[5px] px-1 text-[10px] font-semibold tracking-[0.04em] text-gray-700 group-hover:bg-white ${
+                  className={`grid h-4.5 min-w-8 place-items-center rounded-[5px] px-1 text-[10px] font-semibold tracking-[0.04em] text-gray-700 group-hover:bg-white ${
                     active ? 'bg-white shadow-[0_0_0_1px_var(--hairline)]' : 'bg-gray-200'
                   }`}
                 >
                   {type}
                 </span>
               </span>
-              <span className="min-w-0 flex-1">{typeTitle[type]}</span>
-              <span className="shrink-0 text-[10px] font-normal text-gray-400 tabular-nums">
+              <span className="min-w-0 flex-1 truncate" title={String(typeTitle[type])}>
+                {typeTitle[type]}
+              </span>
+              <span className="ml-auto shrink-0 text-[10px] font-normal text-gray-400 tabular-nums">
                 {row.confirmed}/{row.total}
               </span>
             </Button>
@@ -150,7 +152,9 @@ function ProjectMenu({
         >
           <ProjectMark />
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-[13px] font-semibold tracking-[-0.01em] text-gray-900">{project}</span>
+            <span className="block truncate text-[13px] font-semibold tracking-[-0.01em] text-gray-900" title={project}>
+              {project}
+            </span>
             <span className="block text-[11px] text-gray-400">premisa</span>
           </span>
           <ChevronsUpDown size={14} strokeWidth={2} className="shrink-0 text-gray-400" />
@@ -160,7 +164,9 @@ function ProjectMenu({
         <DropdownMenuLabel className="flex items-center gap-2.5 px-2 py-2 font-normal">
           <ProjectMark />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[13px] font-semibold text-gray-900">{project}</span>
+            <span className="block truncate text-[13px] font-semibold text-gray-900" title={project}>
+              {project}
+            </span>
             <span className="block text-[11px] text-gray-400">Proyecto abierto</span>
           </span>
         </DropdownMenuLabel>
@@ -197,9 +203,11 @@ function ProjectMenu({
               onSelect={() => onNavigate(action.screen)}
             >
               <Icon size={15} strokeWidth={2} className="text-gray-900" />
-              <span className="min-w-0 flex-1">{action.label}</span>
+              <span className="min-w-0 flex-1 truncate" title={action.label}>
+                {action.label}
+              </span>
               {action.badge && action.badge > 0 ? (
-                <span className="grid min-w-6 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-status-proposed-text tabular-nums">
+                <span className="ml-auto grid min-w-6 shrink-0 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-status-proposed-text tabular-nums">
                   {action.badge}
                 </span>
               ) : null}
@@ -222,7 +230,7 @@ function countLabel(count: number, one: string, many: string) {
 }
 
 function menuItemClass(active: boolean) {
-  return `group flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] leading-5 text-gray-900 transition-colors hover:bg-gray-200 cursor-pointer ${
+  return `group flex w-full min-w-0 items-center gap-3 rounded-md px-2.5 py-2 text-left text-[13px] leading-5 text-gray-900 transition-colors hover:bg-gray-200 cursor-pointer ${
     active ? 'bg-gray-200' : 'font-normal'
   }`
 }
@@ -242,10 +250,12 @@ function NavButton({
 }) {
   return (
     <Button variant="surface" size="auto" className={menuItemClass(active)} onClick={onClick}>
-      <span className="grid w-7 shrink-0 place-items-center">
+      <span className="grid w-9 shrink-0 place-items-center">
         <Icon size={16} strokeWidth={2} className="text-gray-900" />
       </span>
-      <span className="min-w-0 flex-1">{children}</span>
+      <span className="min-w-0 flex-1 truncate" title={typeof children === 'string' ? children : undefined}>
+        {children}
+      </span>
       {trailing}
     </Button>
   )

@@ -6,7 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ReviewScreen } from '../src/ui/components/screens'
 import type { BoardData, BoardItem } from '../src/ui/lib/types'
 
-afterEach(cleanup)
+const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
+const originalScrollTo = window.scrollTo
+
+afterEach(() => {
+  cleanup()
+  HTMLElement.prototype.scrollIntoView = originalScrollIntoView
+  window.scrollTo = originalScrollTo
+})
 
 function item(id: string, title: string, source: string, extra: Partial<BoardItem> = {}): BoardItem {
   return {
@@ -94,6 +101,35 @@ describe('ReviewScreen keyboard', () => {
     const { user, onConfirm } = setup()
     await user.type(screen.getByPlaceholderText('Filtrar por texto o ID'), 'c')
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+})
+
+describe('ReviewScreen scrolling', () => {
+  it('does not move the page to keep the selected row in view', () => {
+    const scrollIntoView = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    setup()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('returns to the top of the page when the type filter changes', async () => {
+    const { user } = setup()
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+    await user.click(screen.getByRole('radio', { name: 'Calidad1' }))
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' })
+  })
+})
+
+describe('ReviewScreen stacked order', () => {
+  it('places the detail card before the list when the layout stacks', () => {
+    setup()
+    const detail = screen.getByRole('article', { name: 'Detalle de AR-005' })
+    const list = screen.getByRole('region', { name: 'Ítems por revisar' })
+    expect(detail.className).toContain('order-1')
+    expect(detail.className).toContain('@4xl:order-2')
+    expect(list.className).toContain('order-2')
+    expect(list.className).toContain('@4xl:order-1')
   })
 })
 

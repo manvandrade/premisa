@@ -24,7 +24,7 @@ import { PreviewRow, PreviewSection } from '@/components/fitted-preview'
 import { LayerStack } from '@/components/layer-stack'
 import { EntityDiagram } from '@/components/entity-diagram'
 import { ENTITY_WIDTH, layoutEntities } from '@/lib/entity-layout'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { EmptyNotice, MissingContextNotice } from '@/components/notices'
 import {
   attention,
@@ -182,9 +182,26 @@ export function ReviewScreen({
     return () => window.removeEventListener('keydown', onKey)
   }, [onSelect])
 
+  // A type filter is a new view of Revisión: start at the top of the page and of the list.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    if (listRef.current) listRef.current.scrollTop = 0
+  }, [tab])
+
+  // Keep the selected row visible inside the list only. scrollIntoView would also move the page.
+  useLayoutEffect(() => {
+    if (!selected || !listRef.current) return
+    revealRowInList(listRef.current, selected.id)
+  }, [selected?.id, tab])
+
   useEffect(() => {
-    if (!selected) return
-    listRef.current?.querySelector(`[data-row="${selected.id}"]`)?.scrollIntoView?.({ block: 'nearest' })
+    function onResize() {
+      const id = selected?.id
+      if (!id || !listRef.current) return
+      revealRowInList(listRef.current, id)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
   }, [selected?.id])
 
   if (missingContext(data.issues)) {
@@ -204,8 +221,9 @@ export function ReviewScreen({
   ]
 
   return (
-    <div className="flex flex-col lg:h-[calc(100dvh-6.375rem)]">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="@container">
+      <div className="flex flex-col @4xl:h-[calc(100dvh-6.375rem)]">
+        <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Revisión</h1>
           <p className="mt-1 text-sm text-gray-500">
@@ -269,8 +287,8 @@ export function ReviewScreen({
         </div>
       </div>
 
-      <div className="mt-4 grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-        <Card asChild className="flex min-h-0 flex-col overflow-hidden max-lg:max-h-[70vh]"><section aria-label="Ítems por revisar">
+      <div className="mt-4 grid min-h-0 flex-1 gap-4 @4xl:grid-cols-[minmax(16rem,27.5rem)_minmax(22rem,1fr)] @4xl:grid-rows-[minmax(0,1fr)]">
+        <Card asChild className="order-2 flex min-h-0 min-w-0 flex-col overflow-hidden max-h-[70vh] @4xl:order-1 @4xl:max-h-none"><section aria-label="Ítems por revisar">
           <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-gray-100 bg-gray-50 px-4 py-2">
             <Label className="flex-1 cursor-pointer gap-3">
               <Checkbox
@@ -344,10 +362,15 @@ export function ReviewScreen({
                             className="min-h-11 min-w-0 flex-1 shrink gap-2.5 rounded-none"
                             onClick={() => {
                               onSelect(row.id)
-                              // List and detail are stacked below lg: bring the detail into view.
-                              if (window.matchMedia('(max-width: 1023.98px)').matches) {
-                                requestAnimationFrame(() => document.getElementById('review-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-                              }
+                              // When list and detail are stacked, bring the detail into view.
+                              requestAnimationFrame(() => {
+                                const detail = document.getElementById('review-detail')
+                                const list = listRef.current
+                                if (!detail || !list) return
+                                if (Math.abs(detail.getBoundingClientRect().top - list.getBoundingClientRect().top) > 8) {
+                                  detail.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                                }
+                              })
                             }}
                           >
                             <IdPill id={row.id} />
@@ -389,10 +412,11 @@ export function ReviewScreen({
             onMerge={(ids) => void bulk(ids, 'discard')}
           />
         ) : (
-          <Card asChild className="p-6 text-sm text-gray-500"><p>
+          <Card asChild className="order-1 p-6 text-sm text-gray-500 @4xl:order-2"><p>
             {rows.length === 0 ? 'No hay ítems por revisar. Los propuestos y los archivos con error aparecen acá.' : 'Ningún ítem coincide con este filtro.'}
           </p></Card>
         )}
+      </div>
       </div>
     </div>
   )
@@ -400,6 +424,16 @@ export function ReviewScreen({
 
 function pairKey(left: string, right: string): string {
   return [left, right].sort().join('|')
+}
+
+/** Scroll the list so the row is visible, without moving the page. */
+function revealRowInList(list: HTMLElement, id: string) {
+  const row = list.querySelector<HTMLElement>(`[data-row="${id}"]`)
+  if (!row) return
+  const listRect = list.getBoundingClientRect()
+  const rowRect = row.getBoundingClientRect()
+  if (rowRect.top < listRect.top) list.scrollTop -= listRect.top - rowRect.top
+  else if (rowRect.bottom > listRect.bottom) list.scrollTop += rowRect.bottom - listRect.bottom
 }
 
 const kindLabel: Record<string, string> = { capa: 'Capa', patron: 'Patrón' }
@@ -474,16 +508,16 @@ function ReviewDetail({
         ? `Referencias a ${joinSpanish(refs)} existen`
         : `Falta ${joinSpanish(missing)}`
   return (
-    <Card asChild className="@container min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5"><article ref={detailRef} id="review-detail" aria-label={`Detalle de ${row.id}`}>
+    <Card asChild className="@container order-1 min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5 @4xl:order-2"><article ref={detailRef} id="review-detail" aria-label={`Detalle de ${row.id}`}>
       <header>
         {/* Same layout for every item: meta and navigation on one row, title below, actions after. */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
             <IdPill id={row.id} />
-            <span className="truncate">{row.kind}</span>
+            <span className="min-w-0 break-words">{row.kind}</span>
             <StatusTag tone={row.tone} />
           </p>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <span className="mr-1 font-mono text-xs whitespace-nowrap text-gray-500 tabular-nums" aria-live="polite">
               {position} de {total}
             </span>
@@ -587,16 +621,16 @@ function ReviewDetail({
             <Detail label="Capa" value={item.layer} />
             <Detail label="Clase" value={item.kind ? kindLabel[item.kind] : undefined} />
             {item.stance ? (
-              <div className="flex items-center gap-3 border-t border-gray-100 py-2 first:border-t-0">
-                <span className="w-24 shrink-0 text-gray-400">Postura</span>
+              <div className={detailRowClass}>
+                <span className="text-gray-400">Postura</span>
                 <StanceTag stance={item.stance} />
               </div>
             ) : null}
             <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order !== undefined ? ` · ${item.order}` : ''}` : undefined} />
             <Detail label="Comando" value={item.command} />
-            <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
-              <span className="w-24 shrink-0 text-gray-400">Archivo</span>
-              <Button variant="link" size="auto" className="font-mono text-[13px] font-normal text-gray-700" onClick={() => onOpenItem(item.id)}>
+            <div className={detailRowClass}>
+              <span className="text-gray-400">Archivo</span>
+              <Button variant="link" size="auto" className="min-w-0 justify-start font-mono text-[13px] font-normal break-all text-gray-700" onClick={() => onOpenItem(item.id)}>
                 {itemPath(item.id)}
               </Button>
             </div>
@@ -1386,7 +1420,7 @@ export function ItemScreen({
               <Card className="p-4"><p className="text-xs text-gray-400">Entonces</p><p className="mt-1 text-lg font-medium">{item.then}</p></Card>
             </div>
           ) : null}
-          <Card asChild className="p-4 text-sm"><section>
+          <Card asChild className="@container p-4 text-sm"><section>
             <h2 className="mb-3 font-semibold">Detalles</h2>
             <SeverityDetail item={item} />
             <Detail label="Alcance" value={scopeText(item.scope)} />
@@ -1398,8 +1432,8 @@ export function ItemScreen({
             <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order ? ` · paso ${item.order}` : ''}` : undefined} />
             <Detail label="Capa" value={item.layer} />
             {item.stance ? (
-              <div className="flex items-center gap-3 border-t border-gray-100 py-2 first:border-t-0">
-                <span className="w-24 shrink-0 text-gray-400">Postura</span>
+              <div className={detailRowClass}>
+                <span className="text-gray-400">Postura</span>
                 <StanceTag stance={item.stance} />
               </div>
             ) : null}
@@ -1469,23 +1503,24 @@ export { GenerateScreen } from '@/components/generate-screen'
 export { SettingsScreen } from '@/components/settings-screen'
 
 function FieldTable({ item }: { item: BoardItem }) {
+  const cell = 'px-0 pr-4 last:pr-0 py-1.5 align-top break-words whitespace-normal'
   return (
-    <div className="mt-4">
+    <div className="mt-4 min-w-0">
       <h3 className="mb-2 text-sm font-semibold">Campos</h3>
       <Table className="w-full text-left text-sm">
         <TableHeader className="text-xs text-gray-400">
           <TableRow className="border-gray-100 hover:bg-transparent">
-            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Nombre</TableHead>
-            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Tipo</TableHead>
-            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Regla</TableHead>
+            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>Nombre</TableHead>
+            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>Tipo</TableHead>
+            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>Regla</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {(item.fields ?? []).map((field) => (
             <TableRow key={field.name} className="border-gray-100 hover:bg-transparent">
-              <TableCell className="p-0 whitespace-normal py-2 font-mono text-xs">{field.name}</TableCell>
-              <TableCell className="p-0 whitespace-normal py-2">{field.type}</TableCell>
-              <TableCell className="p-0 whitespace-normal py-2 text-gray-500">{field.rule ?? '—'}</TableCell>
+              <TableCell className={`${cell} font-mono text-xs`}>{field.name}</TableCell>
+              <TableCell className={cell}>{field.type}</TableCell>
+              <TableCell className={`${cell} text-gray-500`}>{field.rule ?? '—'}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -1501,10 +1536,10 @@ function SourceBlock({ item }: { item: BoardItem }) {
   const gutter = `${String(Math.max(...preview.lines.map((line) => line.number), 0)).length}ch`
   return (
     <div className="mt-5">
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-semibold text-gray-900">Fuente</span>
-          <span className="ml-2 text-gray-500">{PROJECT_DIR}/{preview.file}:{preview.focus}</span>
+          <span className="min-w-0 break-all text-gray-500">{PROJECT_DIR}/{preview.file}:{preview.focus}</span>
         </p>
         <Button asChild variant="link" size="auto" className="gap-1 text-gray-900">
           <a href={`#origen-${item.id}`}>
@@ -1538,12 +1573,17 @@ function StanceTag({ stance }: { stance: 'usar' | 'evitar' }) {
   )
 }
 
+const detailRowClass =
+  'grid grid-cols-1 gap-x-4 gap-y-1 border-t border-gray-100 py-2 first:border-t-0 @sm:grid-cols-[minmax(7.5rem,max-content)_minmax(0,1fr)]'
+
 function SeverityDetail({ item }: { item: BoardItem }) {
   return (
-    <div className="flex items-center gap-3 border-t border-gray-100 py-2 first:border-t-0">
-      <span className="w-24 shrink-0 text-gray-400">Severidad</span>
-      <SeverityTag severity={item.severity} />
-      {item.severityMissing ? <span className="text-xs text-gray-500">Sin indicar en el archivo</span> : null}
+    <div className={detailRowClass}>
+      <span className="text-gray-400">Severidad</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <SeverityTag severity={item.severity} />
+        {item.severityMissing ? <span className="text-xs break-words text-gray-500">Sin indicar en el archivo</span> : null}
+      </span>
     </div>
   )
 }
@@ -1551,9 +1591,9 @@ function SeverityDetail({ item }: { item: BoardItem }) {
 function Detail({ label, value }: { label: string; value?: string }) {
   if (!value) return null
   return (
-    <div className="flex gap-3 border-t border-gray-100 py-2 first:border-t-0">
-      <span className="w-24 shrink-0 text-gray-400">{label}</span>
-      <span>{value}</span>
+    <div className={detailRowClass}>
+      <span className="text-gray-400">{label}</span>
+      <span className="min-w-0 break-words">{value}</span>
     </div>
   )
 }
