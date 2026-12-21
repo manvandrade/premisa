@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-21
+
 ### Added
 
 - Review shows confirmed items that overlap the current proposal (same type, linked by `related`, shared `applies_to`, or the same `flow`), so contradictions can be checked before confirming.
