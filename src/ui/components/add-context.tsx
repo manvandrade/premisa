@@ -164,7 +164,7 @@ export function AddContext({
         />
       </div>
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {ready === null ? null : ready === false ? (
             <Card asChild className="p-5"><section>
               <p className="text-sm text-gray-900">Este proyecto todavía no tiene {PROJECT_DIR}</p>
@@ -531,7 +531,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       {type === 'DT' ? <p className="text-xs text-gray-400">Cada fila es un dato: su nombre y qué guarda.</p> : null}
       {type === 'DT'
         ? fields.map((field, index) => (
-            <div key={index} className={`grid gap-2 ${fields.length > 1 ? 'sm:grid-cols-[1fr_1fr_auto]' : 'sm:grid-cols-2'}`}>
+            <div key={index} className={`grid min-w-0 gap-2 ${fields.length > 1 ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-2'}`}>
               <Field
                 label="Campo"
                 value={field.name}

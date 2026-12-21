@@ -39,7 +39,7 @@ import {
   severityNotice,
   type AttentionRow,
 } from '@/lib/attention'
-import { sameLineGroups } from '../../core/review-checks'
+import { confirmedOverlaps, sameLineGroups } from '../../core/review-checks'
 import { nextPendingId, reviewKeyAction } from '@/lib/review-keys'
 import { AmberNotice, Segmented, SelectionStrip } from '@/components/controls'
 import { RowMenu } from '@/components/row-menu'
@@ -118,6 +118,7 @@ export function ReviewScreen({
   const errors = rows.length - proposedRows.length
   const sources = proposedSources(rows)
   const sameLine = sameLineGroups(data.items)
+  const overlaps = confirmedOverlaps(data.items)
   const busy = pendingId !== null
   const checkedRows = rows.filter((row) => checked.has(row.id) && row.item)
   const checkedProposed = checkedRows.filter((row) => row.tone === 'propuesto').map((row) => row.id)
@@ -401,6 +402,7 @@ export function ReviewScreen({
             position={index + 1}
             total={ordered.length}
             siblings={(sameLine[selected.id] ?? []).filter((id) => !kept.has(pairKey(selected.id, id)))}
+            overlaps={overlaps[selected.id] ?? []}
             pendingId={pendingId}
             onPrevious={index > 0 ? () => onSelect(ordered[index - 1]!.id) : undefined}
             onNext={ordered[index + 1] ? () => onSelect(ordered[index + 1]!.id) : undefined}
@@ -469,6 +471,7 @@ function ReviewDetail({
   position,
   total,
   siblings,
+  overlaps,
   pendingId,
   onPrevious,
   onNext,
@@ -484,6 +487,7 @@ function ReviewDetail({
   position: number
   total: number
   siblings: string[]
+  overlaps: string[]
   pendingId: string | null
   onPrevious?: () => void
   onNext?: () => void
@@ -572,6 +576,50 @@ function ReviewDetail({
             </li>
           </ul>
 
+          {item.status === 'propuesto' && overlaps.length > 0 ? (
+            <div className="mt-4">
+              <AmberNotice icon={<CircleAlert size={18} />}>
+                <p className="font-semibold">
+                  {item.type === 'BR'
+                    ? 'Ya hay reglas confirmadas en el mismo alcance — revisa que no haya contradicción antes de confirmar'
+                    : 'Ya hay ítems confirmados en el mismo alcance — revisa que no haya contradicción antes de confirmar'}
+                </p>
+                <ul className="mt-3 space-y-3">
+                  {overlaps.map((id) => {
+                    const confirmed = data.items.find((entry) => entry.id === id)
+                    if (!confirmed) return null
+                    return (
+                      <li key={id} className="min-w-0">
+                        <Button
+                          variant="link"
+                          size="auto"
+                          className="h-auto min-w-0 justify-start px-0 font-mono text-[13px] font-medium text-gray-900"
+                          onClick={() => onOpenItem(id)}
+                        >
+                          {id}
+                        </Button>
+                        {item.type === 'BR' && confirmed.when && confirmed.then ? (
+                          <div className="mt-1.5 grid min-w-0 gap-2 @md:grid-cols-2">
+                            <p className="min-w-0 break-words">
+                              <span className="text-gray-500">Si </span>
+                              {confirmed.when}
+                            </p>
+                            <p className="min-w-0 break-words">
+                              <span className="text-gray-500">Entonces </span>
+                              {confirmed.then}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="mt-1 min-w-0 break-words text-gray-700">{confirmed.title}</p>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </AmberNotice>
+            </div>
+          ) : null}
+
           {item.reviewNote ? (
             <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
               <p className="font-medium text-gray-900">Volvió a revisión</p>
@@ -638,14 +686,14 @@ function ReviewDetail({
 
           {item.fields ? <FieldTable item={item} /> : null}
           {item.when && item.then ? (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-gray-200 p-3">
+            <div className="mt-4 grid min-w-0 gap-3 @md:grid-cols-2">
+              <div className="min-w-0 rounded-lg border border-gray-200 p-3">
                 <p className="text-xs text-gray-400">Si</p>
-                <p className="mt-1 font-medium">{item.when}</p>
+                <p className="mt-1 font-medium break-words">{item.when}</p>
               </div>
-              <div className="rounded-lg border border-gray-200 p-3">
+              <div className="min-w-0 rounded-lg border border-gray-200 p-3">
                 <p className="text-xs text-gray-400">Entonces</p>
-                <p className="mt-1 font-medium">{item.then}</p>
+                <p className="mt-1 font-medium break-words">{item.then}</p>
               </div>
             </div>
           ) : null}
@@ -1412,15 +1460,16 @@ export function ItemScreen({
           </div>
         </section></Card>
       ) : null}
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[1fr_280px]">
-        <div className="space-y-4">
+      <div className="@container mt-5 min-w-0">
+      <div className="grid min-w-0 items-start gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(16rem,280px)]">
+        <div className="@container min-w-0 space-y-4">
           {item.when ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Card className="p-4"><p className="text-xs text-gray-400">Si</p><p className="mt-1 text-lg font-medium">{item.when}</p></Card>
-              <Card className="p-4"><p className="text-xs text-gray-400">Entonces</p><p className="mt-1 text-lg font-medium">{item.then}</p></Card>
+            <div className="grid min-w-0 gap-3 @md:grid-cols-2">
+              <Card className="min-w-0 p-4"><p className="text-xs text-gray-400">Si</p><p className="mt-1 text-lg font-medium break-words">{item.when}</p></Card>
+              <Card className="min-w-0 p-4"><p className="text-xs text-gray-400">Entonces</p><p className="mt-1 text-lg font-medium break-words">{item.then}</p></Card>
             </div>
           ) : null}
-          <Card asChild className="@container p-4 text-sm"><section>
+          <Card asChild className="@container min-w-0 p-4 text-sm"><section>
             <h2 className="mb-3 font-semibold">Detalles</h2>
             <SeverityDetail item={item} />
             <Detail label="Alcance" value={scopeText(item.scope)} />
@@ -1451,8 +1500,8 @@ export function ItemScreen({
               }
             />
           </section></Card>
-          {item.fields ? <Card asChild className="p-4"><section><FieldTable item={item} /></section></Card> : null}
-          <Card asChild className={`scroll-mt-20 p-4 ${editing ? 'border-gray-900' : ''}`}><section ref={fileRef} id="archivo">
+          {item.fields ? <Card asChild className="min-w-0 p-4"><section><FieldTable item={item} /></section></Card> : null}
+          <Card asChild className={`min-w-0 scroll-mt-20 p-4 ${editing ? 'border-gray-900' : ''}`}><section ref={fileRef} id="archivo">
             {editing ? (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-100 px-3 py-2 text-sm">
                 <span>
@@ -1478,21 +1527,22 @@ export function ItemScreen({
                 {copied ? 'Copiado' : 'Copiar'}
               </Button>
             </header>
-            <pre className="overflow-x-auto rounded-lg bg-gray-100 px-4 py-3 text-xs leading-5 text-gray-900">{item.document}</pre>
+            <pre className="max-w-full min-w-0 overflow-x-auto rounded-lg bg-gray-100 px-4 py-3 text-xs leading-5 text-gray-900">{item.document}</pre>
           </section></Card>
         </div>
-        <Card asChild className="p-4"><aside>
+        <Card asChild className="min-w-0 p-4"><aside>
           <h2 className="mb-2 text-sm font-semibold">Relacionados</h2>
           <ul className="space-y-2 text-sm">
             {(item.related ?? []).map((related) => (
-              <li key={related}><IdPill id={related} /> <span className="ml-1">{titleOf(data, related)}</span></li>
+              <li key={related} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1"><IdPill id={related} /> <span className="min-w-0 break-words">{titleOf(data, related)}</span></li>
             ))}
             {(item.relations ?? []).map((relation) => (
-              <li key={relation.target}><IdPill id={relation.target} /> <span className="ml-1">{titleOf(data, relation.target)}</span></li>
+              <li key={relation.target} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1"><IdPill id={relation.target} /> <span className="min-w-0 break-words">{titleOf(data, relation.target)}</span></li>
             ))}
             {(item.related ?? []).length === 0 && (item.relations ?? []).length === 0 ? <li className="text-gray-400">Sin relacionados.</li> : null}
           </ul>
         </aside></Card>
+      </div>
       </div>
     </div>
   )
@@ -1535,7 +1585,7 @@ function SourceBlock({ item }: { item: BoardItem }) {
   // Gutter as wide as the longest line number, so 2- and 3-digit files keep the same left edge.
   const gutter = `${String(Math.max(...preview.lines.map((line) => line.number), 0)).length}ch`
   return (
-    <div className="mt-5">
+    <div className="mt-5 min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-semibold text-gray-900">Fuente</span>
@@ -1548,7 +1598,7 @@ function SourceBlock({ item }: { item: BoardItem }) {
           </a>
         </Button>
       </div>
-      <pre id={`origen-${item.id}`} className="mt-3 overflow-x-auto rounded-lg bg-gray-100 py-2 font-mono text-[13px] leading-6 text-gray-900">
+      <pre id={`origen-${item.id}`} className="mt-3 max-w-full min-w-0 overflow-x-auto rounded-lg bg-gray-100 py-2 font-mono text-[13px] leading-6 text-gray-900">
         {preview.lines.map((line) => (
           <div key={line.number} className={`border-l-2 px-4 ${line.number === preview.focus ? 'border-source-focus-border bg-source-focus' : 'border-transparent'}`}>
             <span className="mr-4 inline-block text-right text-gray-400 tabular-nums" style={{ width: gutter }}>{line.number}</span>
