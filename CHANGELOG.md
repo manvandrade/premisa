@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Review shows confirmed items that overlap the current proposal (same type, linked by `related`, shared `applies_to`, or the same `flow`), so contradictions can be checked before confirming.
+
+### Fixed
+
+- Item files and long Si/Then text no longer stretch the item screen past the viewport or push Related off-screen. Review stacks Si/Then when the detail panel is narrow.
+
 ## [0.1.5] - 2026-12-20
 
 ### Changed
