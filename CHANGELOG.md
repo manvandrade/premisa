@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-22
+
 ### Added
 
 - Exported `AGENTS.md`, `.premisa/brief.md` and `.specify/memory/constitution.md` follow the project language.
