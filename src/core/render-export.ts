@@ -1,4 +1,15 @@
 import type { ExportAdapter } from './export-registry'
+import {
+  kindLabel,
+  QUALITY_WHENS,
+  stanceLabel,
+  t,
+  whenLabel,
+  type ArchitectureKind,
+  type ArchitectureStance,
+  type QualityWhen,
+  type SupportedLanguage,
+} from './i18n'
 import type { Item } from './item'
 import { itemSeverity, type Severity } from './severity'
 import { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
@@ -40,6 +51,13 @@ export type ExportContext = {
    * When off, the brief holds every BR/AR/DT item and AGENTS.md links to it only if those items exist.
    */
   speckit?: boolean
+  /** Language of generated labels. Missing keeps the historical Spanish export. */
+  language?: SupportedLanguage
+}
+
+/** Export labels stay Spanish unless the context asks for another language. */
+export function exportContextLanguage(context: ExportContext = {}): SupportedLanguage {
+  return context.language ?? 'es'
 }
 
 /** Spec Kit is on unless the export context says otherwise. */
@@ -112,35 +130,35 @@ export function itemToExport(item: Item, body = ''): ExportItem {
   }
 }
 
-export function renderItem(item: ExportItem): string[] {
+export function renderItem(item: ExportItem, language: SupportedLanguage = 'es'): string[] {
   const lines = [`### ${item.id} ${item.title}`]
   if (item.type === 'BR') {
-    if (item.when) lines.push(`- Si: ${item.when}`)
-    if (item.then) lines.push(`- Entonces: ${item.then}`)
-    if (item.appliesTo && item.appliesTo.length > 0) lines.push(`- Aplica a: ${item.appliesTo.join(', ')}`)
-    if (item.flow) lines.push(`- Flujo: ${item.flow}`)
-    if (item.order !== undefined) lines.push(`- Orden: ${item.order}`)
+    if (item.when) lines.push(`- ${t(language, 'export.field.if')}: ${item.when}`)
+    if (item.then) lines.push(`- ${t(language, 'export.field.then')}: ${item.then}`)
+    if (item.appliesTo && item.appliesTo.length > 0) lines.push(`- ${t(language, 'export.field.appliesTo')}: ${item.appliesTo.join(', ')}`)
+    if (item.flow) lines.push(`- ${t(language, 'export.field.flow')}: ${item.flow}`)
+    if (item.order !== undefined) lines.push(`- ${t(language, 'export.field.order')}: ${item.order}`)
   } else if (item.type === 'AR') {
-    if (item.layer) lines.push(`- Capa: ${item.layer}`)
-    if (item.kind) lines.push(`- kind: ${item.kind}`)
-    if (item.stance) lines.push(`- stance: ${item.stance}`)
+    if (item.layer) lines.push(`- ${t(language, 'export.field.layer')}: ${item.layer}`)
+    if (item.kind) lines.push(`- kind: ${kindLabel(language, item.kind as ArchitectureKind)}`)
+    if (item.stance) lines.push(`- stance: ${stanceLabel(language, item.stance as ArchitectureStance)}`)
   } else if (item.type === 'DT') {
     if (item.fields && item.fields.length > 0) {
-      lines.push('- Campos:')
+      lines.push(`- ${t(language, 'export.field.fields')}:`)
       for (const field of item.fields) {
         const rule = field.rule ? ` — ${field.rule}` : ''
         lines.push(`  - ${field.name}: ${field.type}${rule}`)
       }
     }
     if (item.relations && item.relations.length > 0) {
-      lines.push(`- Relaciones: ${item.relations.map((relation) => `${relation.target} (${relation.cardinality})`).join(', ')}`)
+      lines.push(`- ${t(language, 'export.field.relations')}: ${item.relations.map((relation) => `${relation.target} (${relation.cardinality})`).join(', ')}`)
     }
   } else {
-    if (item.command) lines.push(`- Comando: \`${item.command}\``)
-    if (item.when) lines.push(`- Cuando: ${item.when}`)
+    if (item.command) lines.push(`- ${t(language, 'export.field.command')}: \`${item.command}\``)
+    if (item.when) lines.push(`- ${t(language, 'export.field.when')}: ${exportWhen(item.when, language)}`)
   }
-  if (item.related && item.related.length > 0) lines.push(`- Relacionados: ${item.related.join(', ')}`)
-  if (item.source) lines.push(`- origen: ${item.source}`)
+  if (item.related && item.related.length > 0) lines.push(`- ${t(language, 'export.field.related')}: ${item.related.join(', ')}`)
+  if (item.source) lines.push(`- ${t(language, 'export.field.source')}: ${item.source}`)
   const body = item.body.replace(/\r\n/g, '\n').trim()
   if (body.length > 0) {
     lines.push('')
@@ -159,8 +177,9 @@ export function renderSectionsBlock(
   sectionList: readonly ExportSection[],
   items: readonly ExportItem[],
   includeProposed: boolean,
-  extra: { lead?: readonly string[]; head?: readonly string[]; tail?: readonly string[] } = {},
+  extra: { lead?: readonly string[]; head?: readonly string[]; tail?: readonly string[]; language?: SupportedLanguage } = {},
 ): string {
+  const language = extra.language ?? 'es'
   const selected = itemsForExport(items, includeProposed)
   const lines = [START_MARKER, '']
   if (extra.lead && extra.lead.length > 0) lines.push(...extra.lead, '')
@@ -170,12 +189,12 @@ export function renderSectionsBlock(
   const sections = sectionList
     .map((section) => ({
       title: section.title,
-      blocks: selected.filter((item) => item.type === section.type).map(renderItem),
+      blocks: selected.filter((item) => item.type === section.type).map((item) => renderItem(item, language)),
     }))
     .filter((section) => section.blocks.length > 0)
 
   if (sections.length === 0 && head.length === 0 && tail.length === 0) {
-    lines.push(includeProposed ? 'Sin ítems para exportar todavía' : 'Sin ítems confirmados todavía')
+    lines.push(includeProposed ? t(language, 'export.empty.any') : t(language, 'export.empty.confirmed'))
   } else {
     sections.forEach((section, index) => {
       if (index > 0 || head.length > 0) lines.push('')
@@ -196,7 +215,7 @@ export function renderSectionsBlock(
 }
 
 const HEADER = /^<!-- ítems: (.+) -->$/
-const NO_IDS = 'ninguno'
+const NO_IDS = new Set(['ninguno', 'none'])
 
 /** Ids a file includes: the adapter's own list, or the exported items it holds. Sorted, without repeats. */
 export function includedIds(adapter: ExportAdapter, items: readonly ExportItem[], includeProposed: boolean, context: ExportContext = {}): string[] {
@@ -218,7 +237,8 @@ export function renderExportBlock(
 ): string {
   const block = adapter.renderBlock(items, includeProposed, context)
   const ids = includedIds(adapter, items, includeProposed, context)
-  const header = `<!-- ítems: ${ids.length > 0 ? ids.join(', ') : NO_IDS} -->`
+  const empty = t(exportContextLanguage(context), 'export.header.none')
+  const header = `<!-- ítems: ${ids.length > 0 ? ids.join(', ') : empty} -->`
   const start = `${START_MARKER}\n`
   return block.startsWith(start) ? `${start}${header}\n${block.slice(start.length)}` : block
 }
@@ -233,7 +253,7 @@ export function headerIds(content: string): string[] {
     else if (inside) {
       const match = HEADER.exec(line)
       if (!match) return []
-      return match[1] === NO_IDS ? [] : match[1]!.split(',').map((id) => id.trim())
+      return NO_IDS.has(match[1]!) ? [] : match[1]!.split(',').map((id) => id.trim())
     }
   }
   return []
@@ -250,8 +270,9 @@ export function renderExportFile(
   if (keepsUserFile(adapter, existing)) return { ok: true, content: existing! }
   const merged = mergePremisaBlock(existing, renderExportBlock(adapter, items, includeProposed, context))
   if (!merged.ok) return merged
-  if ((existing === null || existing.length === 0) && adapter.fileTitle) {
-    return { ok: true, content: `# ${adapter.fileTitle}\n\n${merged.content}` }
+  const fileTitle = exportedFileTitle(adapter, exportContextLanguage(context))
+  if ((existing === null || existing.length === 0) && fileTitle) {
+    return { ok: true, content: `# ${fileTitle}\n\n${merged.content}` }
   }
   return merged
 }
@@ -288,6 +309,15 @@ export function markerInExportItem(item: ExportItem): boolean {
     ...(item.relations ?? []).map((relation) => relation.target),
   ].join('\n')
   return text.includes(START_MARKER) || text.includes(END_MARKER)
+}
+
+function exportedFileTitle(adapter: ExportAdapter, language: SupportedLanguage): string | undefined {
+  if (adapter.id === 'agents') return t(language, 'export.agents.fileTitle')
+  return adapter.fileTitle
+}
+
+function exportWhen(when: string, language: SupportedLanguage): string {
+  return (QUALITY_WHENS as readonly string[]).includes(when) ? whenLabel(language, when as QualityWhen) : when
 }
 
 function compareIds(left: string, right: string): number {

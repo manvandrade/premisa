@@ -261,7 +261,9 @@ describe('premisa export <target>', () => {
     expect(exported.status).toBe(0)
     const file = agentsFile(dir)
     const written = readFileSync(file, 'utf8')
-    expect(written).toContain('Sin ítems confirmados todavía')
+    expect(written).toContain('No confirmed items yet')
+    expect(written).toContain('<!-- ítems: none -->')
+    expect(written).not.toContain('ninguno')
     expect(exported.stdout).toContain(file)
     expect(exported.stdout).toContain('0 items')
 

@@ -1,6 +1,15 @@
 import type { ExportAdapter, ExportDestination } from '../export-registry'
+import { t } from '../i18n'
 import { briefPath } from '../paths'
-import { itemsForExport, renderSectionsBlock, specKitOn, type ExportContext, type ExportItem, type ExportSection } from '../render-export'
+import {
+  exportContextLanguage,
+  itemsForExport,
+  renderSectionsBlock,
+  specKitOn,
+  type ExportContext,
+  type ExportItem,
+  type ExportSection,
+} from '../render-export'
 
 export const agentsDestination: ExportDestination = {
   id: 'agents',
@@ -13,7 +22,13 @@ export const agentsDestination: ExportDestination = {
 /** Points agents to the product and business context instead of repeating it. */
 export const BRIEF_LINE = `Contexto de producto y reglas de negocio: ver \`${briefPath()}\``
 
-const sections: ExportSection[] = [{ title: 'Calidad', type: 'HR' }]
+function agentsSections(context: ExportContext): ExportSection[] {
+  return [{ title: t(exportContextLanguage(context), 'export.section.HR'), type: 'HR' }]
+}
+
+function briefLine(context: ExportContext): string {
+  return t(exportContextLanguage(context), 'export.agents.briefLine', { brief: briefPath() })
+}
 
 /** True when AGENTS.md should point at the brief: Spec Kit always has one; otherwise only if BR/AR/DT will be exported. */
 export function agentsLinkBrief(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext = {}): boolean {
@@ -34,9 +49,12 @@ export const agentsAdapter: ExportAdapter = {
   includes: (item) => item.type === 'HR',
   renderBlock: (items, includeProposed, context) =>
     renderSectionsBlock(
-      sections,
+      agentsSections(context),
       items.filter((item) => agentsAdapter.includes(item)),
       includeProposed,
-      agentsLinkBrief(items, includeProposed, context) ? { lead: [BRIEF_LINE] } : {},
+      {
+        language: exportContextLanguage(context),
+        ...(agentsLinkBrief(items, includeProposed, context) ? { lead: [briefLine(context)] } : {}),
+      },
     ),
 }

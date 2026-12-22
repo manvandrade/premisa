@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   destinationDetail,
   dictionaries,
+  exportLanguage,
   kindLabel,
   resolveLanguage,
   severityLabelFor,
@@ -93,5 +94,14 @@ describe('i18n dictionaries', () => {
     expect(resolveLanguage('EN')).toBe('en')
     expect(resolveLanguage('en')).toBe('en')
     expect(resolveLanguage('es')).toBe('es')
+  })
+
+  it('keeps export labels in Spanish when language is missing', () => {
+    expect(exportLanguage(undefined)).toBe('es')
+    expect(exportLanguage(null)).toBe('es')
+    expect(exportLanguage('')).toBe('es')
+    expect(exportLanguage('es')).toBe('es')
+    expect(exportLanguage('en')).toBe('en')
+    expect(exportLanguage('fr')).toBe('en')
   })
 })

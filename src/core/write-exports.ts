@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { defaultRegistry } from './adapters'
 import { loadConfig } from './config'
+import { exportLanguage } from './i18n'
 import { configuredDestinations, enabledAdapters, findAdapter, type Destinations, type ExportAdapter, type ExportRegistry } from './export-registry'
 import { loadContext } from './load-context'
 import { itemToExport, itemsForExport, markerInExportItem, markerInText, renderExportFile, type ExportContext, type ExportItem } from './render-export'
@@ -80,6 +81,7 @@ export function writeExports(
   const context: ExportContext = {
     ...(product ? { product } : {}),
     speckit: destinations.speckit !== false,
+    language: exportLanguage(config.ok ? config.config.language : undefined),
   }
   const items = entries.map((entry) => entry.item)
   const adapters = withBriefCompanion(requested, registry, destinations, items, includeProposed)

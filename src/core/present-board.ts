@@ -17,7 +17,7 @@ import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
 import { readReviewer, type Reviewer } from './read-reviewer'
 import { itemSeverity, type Scope, type Severity } from './severity'
-import { DEFAULT_LANGUAGE, resolveLanguage, type SupportedLanguage } from './i18n'
+import { DEFAULT_LANGUAGE, exportLanguage, resolveLanguage, type SupportedLanguage } from './i18n'
 import { presentIssueMessage } from './present-issue'
 
 export type BoardViewItem = {
@@ -81,6 +81,8 @@ export type BoardView = {
   project: string
   layers: string[]
   language: string
+  /** Language of generated export labels. Missing config language stays Spanish. */
+  exportLanguage: SupportedLanguage
   /** Producto text from config.yml ('' when unset). */
   product: string
   destinations: Destinations
@@ -110,11 +112,13 @@ export function presentBoard(root: string): BoardView {
   const knownFiles = new Set(loaded.items.map((entry) => entry.file))
   const language = config.ok ? configuredLanguage(config.config as Record<string, unknown>) : DEFAULT_LANGUAGE
   const lang = resolveLanguage(language)
+  const exportedLanguage = exportLanguage(config.ok ? config.config.language : undefined)
 
   return {
     project: config.ok ? configuredName(config.config as Record<string, unknown>, projectName(root, lang)) : projectName(root, lang),
     layers: config.ok ? config.config.layers : [],
     language,
+    exportLanguage: exportedLanguage,
     product: config.ok ? (config.config.product ?? '').trim() : '',
     destinations,
     destinationsChosen: config.ok && destinationsChosen(config.config as Record<string, unknown>),
@@ -125,7 +129,7 @@ export function presentBoard(root: string): BoardView {
     rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file)), lang),
     reviewer: readReviewer(root),
     // Only enabled destinations can make the board ask for a new export.
-    exports: boardExports(root, loaded.items, items, config.ok ? config.config.product : undefined, destinations),
+    exports: boardExports(root, loaded.items, items, config.ok ? config.config.product : undefined, destinations, exportedLanguage),
     summary: index.counts,
   }
 }
@@ -137,11 +141,12 @@ function boardExports(
   items: readonly BoardViewItem[],
   rawProduct: string | undefined,
   destinations: Destinations,
+  language: SupportedLanguage,
 ): ExportStaleness {
   const files = readExportFiles(root)
   const exportItems = loaded.map((entry) => itemToExport(entry.item, entry.body))
   const product = rawProduct?.trim()
-  const context = { ...(product ? { product } : {}), speckit: destinations.speckit !== false }
+  const context = { ...(product ? { product } : {}), speckit: destinations.speckit !== false, language }
   const next: Record<string, string | undefined> = {}
   for (const adapter of defaultRegistry.adapters) {
     const rendered = renderExportFile(adapter, exportItems, files[adapter.id] ?? null, false, context)

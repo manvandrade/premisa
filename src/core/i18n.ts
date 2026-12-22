@@ -13,6 +13,15 @@ export function isSupportedLanguage(value: unknown): value is SupportedLanguage 
   return value === 'es' || value === 'en'
 }
 
+/**
+ * Language of generated export files. A missing `language` keeps the historical
+ * Spanish labels; any other value goes through `resolveLanguage`.
+ */
+export function exportLanguage(value: unknown): SupportedLanguage {
+  if (value === undefined || value === null || value === '') return 'es'
+  return resolveLanguage(value)
+}
+
 const es = {
   'itemType.BR': 'Reglas de negocio',
   'itemType.AR': 'Arquitectura',
@@ -66,6 +75,34 @@ const es = {
   'cli.migrate.failed': 'falló',
   'cli.migrate.notMap': 'config.yml no es un mapa',
   'cli.migrate.noPath': 'No hay una migración desde el formato {version}.',
+  'export.agents.fileTitle': 'Instrucciones para agentes',
+  'export.agents.briefLine': 'Contexto de producto y reglas de negocio: ver `{brief}`',
+  'export.section.HR': 'Calidad',
+  'export.section.BR': 'Negocio',
+  'export.section.AR': 'Arquitectura',
+  'export.section.DT': 'Estructuras',
+  'export.empty.confirmed': 'Sin ítems confirmados todavía',
+  'export.empty.any': 'Sin ítems para exportar todavía',
+  'export.field.if': 'Si',
+  'export.field.then': 'Entonces',
+  'export.field.appliesTo': 'Aplica a',
+  'export.field.flow': 'Flujo',
+  'export.field.order': 'Orden',
+  'export.field.layer': 'Capa',
+  'export.field.fields': 'Campos',
+  'export.field.relations': 'Relaciones',
+  'export.field.command': 'Comando',
+  'export.field.when': 'Cuando',
+  'export.field.related': 'Relacionados',
+  'export.field.source': 'origen',
+  'export.brief.product': 'Producto',
+  'export.brief.glossary': 'Glosario',
+  'export.brief.decisions': 'Decisiones clave',
+  'export.brief.reason': 'Por qué',
+  'export.brief.rejected': 'Alternativa descartada',
+  'export.brief.constitution': 'Constitution',
+  'export.brief.constitutionRef': 'Obligatorios en `{path}` (no se repiten aquí): {ids}.',
+  'export.header.none': 'ninguno',
 } as const
 
 export type MessageKey = keyof typeof es
@@ -123,6 +160,34 @@ const en = {
   'cli.migrate.failed': 'failed',
   'cli.migrate.notMap': 'config.yml is not a map',
   'cli.migrate.noPath': 'There is no migration from format {version}.',
+  'export.agents.fileTitle': 'Agent instructions',
+  'export.agents.briefLine': 'Product and business context: see `{brief}`',
+  'export.section.HR': 'Quality',
+  'export.section.BR': 'Business',
+  'export.section.AR': 'Architecture',
+  'export.section.DT': 'Data structures',
+  'export.empty.confirmed': 'No confirmed items yet',
+  'export.empty.any': 'No items to export yet',
+  'export.field.if': 'If',
+  'export.field.then': 'Then',
+  'export.field.appliesTo': 'Applies to',
+  'export.field.flow': 'Flow',
+  'export.field.order': 'Order',
+  'export.field.layer': 'Layer',
+  'export.field.fields': 'Fields',
+  'export.field.relations': 'Relations',
+  'export.field.command': 'Command',
+  'export.field.when': 'When',
+  'export.field.related': 'Related',
+  'export.field.source': 'source',
+  'export.brief.product': 'Product',
+  'export.brief.glossary': 'Glossary',
+  'export.brief.decisions': 'Key decisions',
+  'export.brief.reason': 'Why',
+  'export.brief.rejected': 'Rejected alternative',
+  'export.brief.constitution': 'Constitution',
+  'export.brief.constitutionRef': 'Required in `{path}` (not repeated here): {ids}.',
+  'export.header.none': 'none',
 } as const satisfies Record<MessageKey, string>
 
 export const dictionaries: Record<SupportedLanguage, Record<MessageKey, string>> = { es, en }
