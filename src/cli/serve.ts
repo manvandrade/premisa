@@ -2,18 +2,25 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { serve } from '@hono/node-server'
+import { loadConfig } from '../core/config'
+import { DEFAULT_LANGUAGE, resolveLanguage, t, type SupportedLanguage } from '../core/i18n'
 import { ensureCurrentFormat } from '../core/migrations'
 import { projectDir } from '../core/paths'
 import { createApp } from '../server/app'
 import { listenConfig } from '../server/listen'
 import { createSessionToken } from '../server/token'
 
-export function missingContextMessage(): string {
-  return 'No hay .premisa/ en este proyecto. Corre premisa init para crearlo, o premisa demo para un ejemplo.'
+export function missingContextMessage(lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
+  return t(lang, 'cli.serve.missingContext')
 }
 
-export function portInUseMessage(port: number): string {
-  return `El puerto ${port} ya está en uso. Cámbialo con PREMISA_PORT (por ejemplo, PREMISA_PORT=4320).`
+export function portInUseMessage(port: number, lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
+  return t(lang, 'cli.serve.portInUse', { port })
+}
+
+function projectLanguage(root: string): SupportedLanguage {
+  const loaded = loadConfig(root)
+  return loaded.ok ? resolveLanguage(loaded.config.language) : DEFAULT_LANGUAGE
 }
 
 /** Open the UI in the system browser. A failure leaves the server running. */
@@ -36,6 +43,7 @@ export function servePremisa(dir: string, open: boolean, uiDir: string): ReturnT
     process.exitCode = 1
     return
   }
+  const lang = projectLanguage(root)
   const format = ensureCurrentFormat(root)
   if (!format.ok) {
     console.error(format.message)
@@ -55,7 +63,7 @@ export function servePremisa(dir: string, open: boolean, uiDir: string): ReturnT
     },
   )
   server.on('error', (error: NodeJS.ErrnoException) => {
-    if (error.code === 'EADDRINUSE') console.error(portInUseMessage(port))
+    if (error.code === 'EADDRINUSE') console.error(portInUseMessage(port, lang))
     else console.error(error.message)
     process.exit(1)
   })

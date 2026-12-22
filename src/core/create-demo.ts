@@ -1,5 +1,6 @@
 import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { DEFAULT_LANGUAGE, t, type SupportedLanguage } from './i18n'
 import { writeContextGitignore } from './migrations'
 import { gitignoreFile, projectDir } from './paths'
 
@@ -9,20 +10,20 @@ export type CreateDemoResult = { ok: true; dir: string } | { ok: false; message:
  * Copy the packaged example into `root`.
  * A directory that already contains anything is left untouched.
  */
-export function createDemo(root: string, templateDir: string): CreateDemoResult {
+export function createDemo(root: string, templateDir: string, language: SupportedLanguage = DEFAULT_LANGUAGE): CreateDemoResult {
   const target = path.resolve(root)
   const template = path.resolve(templateDir)
 
   if (!isDirectory(template)) {
-    return { ok: false, message: `No se encontró la plantilla del ejemplo: ${template}` }
+    return { ok: false, message: t(language, 'cli.demo.missingTemplate', { path: template }) }
   }
 
   const existing = exists(target)
   if (existing && !isDirectory(target)) {
-    return { ok: false, message: `No se creó el ejemplo: ${target} no es un directorio. No se escribió nada.` }
+    return { ok: false, message: t(language, 'cli.demo.notDirectory', { path: target }) }
   }
   if (existing && readdirSync(target).length > 0) {
-    return { ok: false, message: `No se creó el ejemplo: ${target} ya existe y no está vacío. No se escribió nada.` }
+    return { ok: false, message: t(language, 'cli.demo.notEmpty', { path: target }) }
   }
 
   const names = readdirSync(template)
@@ -37,7 +38,7 @@ export function createDemo(root: string, templateDir: string): CreateDemoResult 
   } catch (error) {
     rollback(target, names, existing)
     rmSync(gitignore, { force: true })
-    const message = error instanceof Error ? error.message : 'No se pudo crear el ejemplo'
+    const message = error instanceof Error ? error.message : t(language, 'cli.demo.createFailed')
     return { ok: false, message }
   }
 

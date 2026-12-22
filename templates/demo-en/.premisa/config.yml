@@ -1,0 +1,11 @@
+format_version: 1
+name: returns-api
+language: en
+product: Fictional online store for home textiles. The example gathers the returns policy so it can be reviewed before export.
+layers:
+  - Store
+  - API
+destinations:
+  agents: true
+  claude: true
+  speckit: true

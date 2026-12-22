@@ -1,3 +1,5 @@
+import { DEFAULT_LANGUAGE, severityLabelFor } from './i18n'
+
 export const SEVERITIES = ['must', 'should'] as const
 
 export type Severity = (typeof SEVERITIES)[number]
@@ -5,8 +7,11 @@ export type Severity = (typeof SEVERITIES)[number]
 /** An item without severity is read as should (and flagged in review). */
 export const DEFAULT_SEVERITY: Severity = 'should'
 
-/** How the UI reads each value. The file keeps must / should. */
-export const severityLabel: Readonly<Record<Severity, string>> = { must: 'Obligatoria', should: 'Recomendada' }
+/** How the UI reads each value. The file keeps must / should. Spanish until the UI reads the project language. */
+export const severityLabel: Readonly<Record<Severity, string>> = {
+  must: severityLabelFor('must', DEFAULT_LANGUAGE),
+  should: severityLabelFor('should', DEFAULT_LANGUAGE),
+}
 
 export function itemSeverity(item: { severity?: Severity }): Severity {
   return item.severity ?? DEFAULT_SEVERITY
