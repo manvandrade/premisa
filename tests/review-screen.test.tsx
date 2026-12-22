@@ -13,6 +13,7 @@ afterEach(() => {
   cleanup()
   HTMLElement.prototype.scrollIntoView = originalScrollIntoView
   window.scrollTo = originalScrollTo
+  vi.unstubAllGlobals()
 })
 
 function item(id: string, title: string, source: string, extra: Partial<BoardItem> = {}): BoardItem {
@@ -74,7 +75,7 @@ describe('ReviewScreen keyboard', () => {
     expect(heading()).toBe('Solo es consumido por la API')
     await user.keyboard('j')
     expect(heading()).toBe('Solo habla con MongoDB')
-    expect(screen.getByText('2 de 3')).toBeTruthy()
+    expect(screen.getByText('2 of 3')).toBeTruthy()
     await user.keyboard('k')
     expect(heading()).toBe('Solo es consumido por la API')
   })
@@ -91,15 +92,15 @@ describe('ReviewScreen keyboard', () => {
     await user.keyboard('e')
     expect(onEdit).toHaveBeenCalledWith('AR-005')
     await user.keyboard(' ')
-    expect(screen.getByText('1 seleccionado')).toBeTruthy()
-    expect(screen.getByLabelText('Seleccionar AR-005').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText('1 selected')).toBeTruthy()
+    expect(screen.getByLabelText('Select AR-005').getAttribute('aria-checked')).toBe('true')
     await user.keyboard('x')
     expect(onDiscard).toHaveBeenCalledWith(['AR-005'])
   })
 
   it('ignores shortcuts while typing in the search box', async () => {
     const { user, onConfirm } = setup()
-    await user.type(screen.getByPlaceholderText('Filtrar por texto o ID'), 'c')
+    await user.type(screen.getByPlaceholderText('Filter by text or ID'), 'c')
     expect(onConfirm).not.toHaveBeenCalled()
   })
 })
@@ -116,7 +117,7 @@ describe('ReviewScreen scrolling', () => {
     const { user } = setup()
     const scrollTo = vi.fn()
     window.scrollTo = scrollTo
-    await user.click(screen.getByRole('radio', { name: 'Calidad1' }))
+    await user.click(screen.getByRole('radio', { name: 'Quality1' }))
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' })
   })
 })
@@ -124,8 +125,8 @@ describe('ReviewScreen scrolling', () => {
 describe('ReviewScreen stacked order', () => {
   it('places the detail card before the list when the layout stacks', () => {
     setup()
-    const detail = screen.getByRole('article', { name: 'Detalle de AR-005' })
-    const list = screen.getByRole('region', { name: 'Ítems por revisar' })
+    const detail = screen.getByRole('article', { name: 'Detail of AR-005' })
+    const list = screen.getByRole('region', { name: 'Items to review' })
     expect(detail.className).toContain('order-1')
     expect(detail.className).toContain('@4xl:order-2')
     expect(list.className).toContain('order-2')
@@ -133,17 +134,68 @@ describe('ReviewScreen stacked order', () => {
   })
 })
 
+describe('ReviewScreen open source', () => {
+  it('asks the server to open the cited source file', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ opened: true }), { status: 200, headers: { 'content-type': 'application/json' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const onConfirm = vi.fn(async () => true)
+    const sourceData: BoardData = {
+      ...data,
+      items: data.items.map((entry) =>
+        entry.id === 'AR-005'
+          ? {
+              ...entry,
+              sourcePreview: {
+                file: 'sources/notas-reservas.md',
+                focus: 44,
+                lines: [{ number: 44, text: 'Solo es consumido por la API' }],
+              },
+            }
+          : entry,
+      ),
+    }
+    function Harness() {
+      const [selectedId, setSelectedId] = useState<string | null>(null)
+      return (
+        <ReviewScreen
+          data={sourceData}
+          selectedId={selectedId}
+          pendingId={null}
+          confirmError={null}
+          reviewed={0}
+          onSelect={setSelectedId}
+          onOpenItem={() => undefined}
+          onConfirm={onConfirm}
+          onDiscard={async () => true}
+          onEdit={() => undefined}
+        />
+      )
+    }
+    render(<Harness />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Open source' }))
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/sources/open',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ path: 'sources/notas-reservas.md' }),
+      }),
+    )
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('ReviewScreen same-line notice', () => {
   it('offers to merge items that come from the same line', async () => {
     const { user, onDiscard } = setup()
-    expect(screen.getByText('AR-005 y AR-006 salen de la misma línea.')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Unir' }))
+    expect(screen.getByText('AR-005 and AR-006 come from the same line.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Merge' }))
     expect(onDiscard).toHaveBeenCalledWith(['AR-006'])
   })
 
   it('hides the notice when the items are kept apart', async () => {
     const { user } = setup()
-    await user.click(screen.getByRole('button', { name: 'Mantener separadas' }))
-    expect(screen.queryByText('AR-005 y AR-006 salen de la misma línea.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Keep separate' }))
+    expect(screen.queryByText('AR-005 and AR-006 come from the same line.')).toBeNull()
   })
 })

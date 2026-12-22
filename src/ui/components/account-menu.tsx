@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { ScreenName } from '@/components/sidebar'
 import { accountCase } from '@/lib/account'
+import { useUi } from '@/lib/language'
 import type { Reviewer } from '@/lib/types'
 
 export function AccountMenu({
@@ -25,6 +26,7 @@ export function AccountMenu({
   onNavigate: (screen: ScreenName) => void
   onSearch: () => void
 }) {
+  const { t, lang } = useUi()
   const [copied, setCopied] = useState(false)
   const searchNext = useRef(false)
   const state = accountCase(reviewer, loaded)
@@ -40,7 +42,7 @@ export function AccountMenu({
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Cuenta" className="text-gray-600">
+        <Button variant="outline" size="icon" aria-label={t('account.label')} className="text-gray-600">
           <CircleUser />
         </Button>
       </DropdownMenuTrigger>
@@ -58,31 +60,31 @@ export function AccountMenu({
       >
         <DropdownMenuLabel className="flex items-center gap-2.5 px-1.5 py-1.5 font-normal">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gray-100 text-[13px] font-semibold text-gray-900">
-            {name ? name.charAt(0).toLocaleUpperCase('es') : <CircleUser size={16} />}
+            {name ? name.charAt(0).toLocaleUpperCase(lang) : <CircleUser size={16} />}
           </span>
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[13px] font-semibold text-gray-900">
-              {state.kind === 'unloaded' ? 'Sesión local' : (name ?? 'Sin nombre en git')}
+              {state.kind === 'unloaded' ? t('account.local') : (name ?? t('account.unnamed'))}
             </span>
             <span className="block truncate text-[11px] text-gray-400">
-              {state.kind === 'unloaded' ? 'En esta máquina' : (email ?? 'Quién usa Premisa')}
+              {state.kind === 'unloaded' ? t('account.machine') : (email ?? t('account.who'))}
             </span>
           </span>
         </DropdownMenuLabel>
-        {state.kind === 'named' ? <p className="px-1.5 pb-1.5 text-[12px] leading-5 text-gray-500">Este nombre es user.name de git en esta máquina.</p> : null}
+        {state.kind === 'named' ? <p className="px-1.5 pb-1.5 text-[12px] leading-5 text-gray-500">{t('account.gitName')}</p> : null}
         {state.kind === 'anonymous' ? (
-          <p className="px-1.5 pb-1.5 text-[12px] leading-5 text-gray-500">Sin user.name, la actividad no dice quién hizo el cambio.</p>
+          <p className="px-1.5 pb-1.5 text-[12px] leading-5 text-gray-500">{t('account.noGitName')}</p>
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem className="cursor-pointer" onSelect={() => (searchNext.current = true)}>
           <Search />
-          Buscar
+          {t('account.search')}
           <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
         </DropdownMenuItem>
         {state.kind !== 'unloaded' ? (
           <DropdownMenuItem className="cursor-pointer" onSelect={() => onNavigate('settings')}>
             <Settings />
-            Ajustes
+            {t('nav.settings')}
           </DropdownMenuItem>
         ) : null}
         {email ? (
@@ -95,7 +97,7 @@ export function AccountMenu({
             }}
           >
             <Copy />
-            {copied ? 'Correo copiado' : 'Copiar correo'}
+            {copied ? t('account.copiedEmail') : t('account.copyEmail')}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

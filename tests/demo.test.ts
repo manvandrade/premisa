@@ -29,25 +29,26 @@ describe('premisa demo', () => {
     const created = premisa(['demo', dir], cwd)
 
     expect(created.status, created.stdout + created.stderr).toBe(0)
-    expect(created.stdout.trim()).toBe(`cd ${dir} && npx @premisa/cli\n(o "premisa", si lo instalaste con npm i -g @premisa/cli)`)
+    expect(created.stdout.trim()).toBe(`cd ${dir} && npx @premisa/cli\n(or "premisa", if you installed it with npm i -g @premisa/cli)`)
 
     const config = loadConfig(dir)
     expect(config.ok).toBe(true)
     if (!config.ok) return
     expect(config.config.format_version).toBe(CURRENT_FORMAT_VERSION)
+    expect(config.config.language).toBe('en')
 
     const loaded = loadContext(dir)
     expect(loaded.errors).toEqual([])
     expect(loaded.items).toHaveLength(11)
     expect(existsSync(path.join(dir, '.premisa', 'items', 'BR-004.md'))).toBe(true)
-    expect(existsSync(path.join(dir, '.premisa', 'sources', 'propuesta-plazo-extendido.md'))).toBe(true)
+    expect(existsSync(path.join(dir, '.premisa', 'sources', 'extended-window-proposal.md'))).toBe(true)
     const proposed = loaded.items.find((entry) => entry.item.id === 'BR-004')
     expect(proposed?.item).toMatchObject({
       type: 'BR',
       status: 'propuesto',
-      source: 'sources/propuesta-plazo-extendido.md#L7',
+      source: 'sources/extended-window-proposal.md#L7',
     })
-    const flow = loaded.items.filter((entry) => entry.item.type === 'BR' && entry.item.flow === 'devolución')
+    const flow = loaded.items.filter((entry) => entry.item.type === 'BR' && entry.item.flow === 'return')
     expect(flow.length).toBeGreaterThanOrEqual(3)
     expect(loaded.items.filter((entry) => entry.item.type === 'DT')).toHaveLength(2)
     expect(loaded.items.filter((entry) => entry.item.type === 'HR')).toHaveLength(2)
@@ -71,12 +72,27 @@ describe('premisa demo', () => {
     const created = premisa(['demo'], cwd)
 
     expect(created.status, created.stdout + created.stderr).toBe(0)
-    expect(created.stdout.trim()).toBe('cd ./premisa-demo && npx @premisa/cli\n(o "premisa", si lo instalaste con npm i -g @premisa/cli)')
+    expect(created.stdout.trim()).toBe('cd ./premisa-demo && npx @premisa/cli\n(or "premisa", if you installed it with npm i -g @premisa/cli)')
     expect(existsSync(configFile(path.join(cwd, 'premisa-demo')))).toBe(true)
     const config = loadConfig(path.join(cwd, 'premisa-demo'))
     expect(config.ok).toBe(true)
     if (!config.ok) return
+    expect(config.config.language).toBe('en')
+  })
+
+  it('copies the Spanish demo when --lang es', () => {
+    const cwd = emptyDir()
+    const dir = path.join(cwd, 'returns-es')
+    const created = premisa(['demo', dir, '--lang', 'es'], cwd)
+
+    expect(created.status, created.stdout + created.stderr).toBe(0)
+    expect(created.stdout.trim()).toBe(`cd ${dir} && npx @premisa/cli\n(o "premisa", si lo instalaste con npm i -g @premisa/cli)`)
+
+    const config = loadConfig(dir)
+    expect(config.ok).toBe(true)
+    if (!config.ok) return
     expect(config.config.language).toBe('es')
+    expect(existsSync(path.join(dir, '.premisa', 'sources', 'propuesta-plazo-extendido.md'))).toBe(true)
   })
 
   it('copies the English demo when --lang en', () => {
@@ -107,8 +123,8 @@ describe('premisa demo', () => {
     const result = premisa(['demo', dir], dir)
 
     expect(result.status).toBe(1)
-    expect(result.stdout).toContain('no está vacío')
-    expect(result.stdout).toContain('No se escribió nada')
+    expect(result.stdout).toContain('not empty')
+    expect(result.stdout).toContain('Nothing was written')
     expect(readdirSync(dir)).toEqual(before)
     expect(readFileSync(path.join(dir, 'keep.txt'), 'utf8')).toBe('keep\n')
     expect(existsSync(path.join(dir, '.premisa'))).toBe(false)
@@ -188,7 +204,7 @@ describe('npm pack', () => {
     expect(readFileSync(path.join(demoDir, '.premisa', 'config.yml'), 'utf8')).toMatch(/^format_version: 1$/m)
     expect(readdirSync(path.join(demoDir, '.premisa', 'items')).filter((name) => name.endsWith('.md'))).toHaveLength(11)
     expect(existsSync(path.join(demoDir, '.premisa', 'items', 'BR-004.md'))).toBe(true)
-    expect(existsSync(path.join(demoDir, '.premisa', 'sources', 'propuesta-plazo-extendido.md'))).toBe(true)
+    expect(existsSync(path.join(demoDir, '.premisa', 'sources', 'extended-window-proposal.md'))).toBe(true)
 
     const checked = spawnSync(process.execPath, [cli, 'check', demoDir], { cwd: scratch, encoding: 'utf8' })
     expect(checked.status, checked.stdout + checked.stderr).toBe(0)

@@ -3,6 +3,7 @@ import { Card } from '@/components/ui/card'
 import { ArrowRight, Check, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { TruncatedText } from '@/components/truncated-text'
+import { useUi } from '@/lib/language'
 
 /**
  * Body of a board card that can take the height of its row partner instead of setting it.
@@ -173,14 +174,15 @@ export function PreviewRow({
 }
 
 function RuleStatus({ proposed }: { proposed: boolean }) {
+  const { t } = useUi()
   return proposed ? (
     <span
       className="mt-[3px] size-3 shrink-0 rounded-full border border-dashed border-status-proposed-border bg-status-proposed-soft"
-      aria-label="Por revisar"
-      title="Por revisar"
+      aria-label={t('status.toReview')}
+      title={t('status.toReview')}
     />
   ) : (
-    <span className="mt-[3px] grid size-3 shrink-0 place-items-center rounded-full bg-status-confirmed" aria-label="Confirmada" title="Confirmada">
+    <span className="mt-[3px] grid size-3 shrink-0 place-items-center rounded-full bg-status-confirmed" aria-label={t('status.confirmedFeminine')} title={t('status.confirmedFeminine')}>
       <Check size={8} strokeWidth={3} className="text-white" />
     </span>
   )

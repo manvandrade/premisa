@@ -9,17 +9,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { typeTitle } from '@/i18n'
+import { useUi } from '@/lib/language'
 import type { ItemType } from '@/lib/types'
 import { PROJECT_DIR } from '../../core/paths'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
-
-const typeTitle: Record<ItemType, ReactNode> = {
-  BR: 'Reglas de negocio',
-  AR: 'Arquitectura',
-  DT: 'Estructuras de datos',
-  HR: 'Reglas de calidad',
-}
 
 export type TypeProgress = Record<ItemType, { confirmed: number; total: number }>
 
@@ -52,6 +47,7 @@ export function Sidebar({
   onNavigate: (screen: ScreenName) => void
   onOpenType: (type: ItemType) => void
 }) {
+  const { t, lang } = useUi()
   return (
     <aside className="flex h-full w-full flex-col overflow-y-auto border-r border-gray-200 bg-gray-50">
       <div className="px-2.5 pt-3 pb-1">
@@ -60,7 +56,7 @@ export function Sidebar({
 
       <nav className="flex min-h-0 flex-1 flex-col gap-1.5 px-2.5 pt-3">
         <NavButton icon={LayoutGrid} active={screen === 'board'} onClick={() => onNavigate('board')}>
-          Tablero
+          {t('nav.board')}
         </NavButton>
         <NavButton
           icon={SquareCheck}
@@ -74,13 +70,14 @@ export function Sidebar({
             ) : null
           }
         >
-          Revisión
+          {t('nav.review')}
         </NavButton>
 
-        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-gray-400">Contexto</p>
+        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-gray-400">{t('nav.context')}</p>
         {types.map((type) => {
           const row = progress[type]
           const active = screen === type || activeType === type
+          const title = typeTitle(lang, type)
           return (
             <Button key={type} variant="surface" size="auto" className={menuItemClass(active)} onClick={() => onOpenType(type)}>
               <span className="grid w-9 shrink-0 place-items-center">
@@ -92,8 +89,8 @@ export function Sidebar({
                   {type}
                 </span>
               </span>
-              <span className="min-w-0 flex-1 truncate" title={String(typeTitle[type])}>
-                {typeTitle[type]}
+              <span className="min-w-0 flex-1 truncate" title={title}>
+                {title}
               </span>
               <span className="ml-auto shrink-0 text-[10px] font-normal text-gray-400 tabular-nums">
                 {row.confirmed}/{row.total}
@@ -102,14 +99,14 @@ export function Sidebar({
           )
         })}
 
-        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-gray-400">Salida</p>
+        <p className="mt-4 mb-0.5 px-2.5 text-[11px] font-medium text-gray-400">{t('nav.output')}</p>
         <NavButton icon={FileText} active={screen === 'generate'} onClick={() => onNavigate('generate')}>
-          Generar archivos
+          {t('nav.generate')}
         </NavButton>
 
         <div className="mt-auto border-t border-gray-200 py-2">
           <NavButton icon={Settings} active={screen === 'settings'} onClick={() => onNavigate('settings')}>
-            Ajustes
+            {t('nav.settings')}
           </NavButton>
         </div>
       </nav>
@@ -130,14 +127,15 @@ function ProjectMenu({
   snapshot: ProjectSnapshot | null
   onNavigate: (screen: ScreenName) => void
 }) {
+  const { t } = useUi()
   const [open, setOpen] = useState(false)
 
   const actions: { screen: ScreenName; label: string; icon: LucideIcon; badge?: number }[] = [
-    { screen: 'board', label: 'Tablero', icon: LayoutGrid },
-    { screen: 'review', label: 'Revisión', icon: SquareCheck, badge: reviewCount },
-    { screen: 'add', label: 'Agregar contexto', icon: Plus },
-    { screen: 'generate', label: 'Generar archivos', icon: FileText },
-    { screen: 'settings', label: 'Ajustes', icon: Settings },
+    { screen: 'board', label: t('nav.board'), icon: LayoutGrid },
+    { screen: 'review', label: t('nav.review'), icon: SquareCheck, badge: reviewCount },
+    { screen: 'add', label: t('nav.add'), icon: Plus },
+    { screen: 'generate', label: t('nav.generate'), icon: FileText },
+    { screen: 'settings', label: t('nav.settings'), icon: Settings },
   ]
 
   return (
@@ -167,31 +165,31 @@ function ProjectMenu({
             <span className="block truncate text-[13px] font-semibold text-gray-900" title={project}>
               {project}
             </span>
-            <span className="block text-[11px] text-gray-400">Proyecto abierto</span>
+            <span className="block text-[11px] text-gray-400">{t('project.open')}</span>
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {snapshot?.missing ? (
-          <p className="px-2 py-2 text-[13px] text-gray-500">Este proyecto todavía no tiene {PROJECT_DIR}</p>
+          <p className="px-2 py-2 text-[13px] text-gray-500">{t('project.missing', { dir: PROJECT_DIR })}</p>
         ) : snapshot ? (
           <div className="px-2 py-1.5">
-            <p className="text-[11px] font-medium text-gray-400">En {PROJECT_DIR}</p>
+            <p className="text-[11px] font-medium text-gray-400">{t('project.inDir', { dir: PROJECT_DIR })}</p>
             <p className="mt-1 text-[13px] leading-5 text-gray-900">
-              <span className="text-status-confirmed-text">{countLabel(snapshot.confirmed, 'confirmado', 'confirmados')}</span>
+              <span className="text-status-confirmed-text">{t(snapshot.confirmed === 1 ? 'project.confirmed.one' : 'project.confirmed.many', { count: snapshot.confirmed })}</span>
               <span className="text-gray-300"> · </span>
-              {snapshot.proposed} por revisar
+              {t('project.toReview', { count: snapshot.proposed })}
             </p>
             {snapshot.errors > 0 ? (
-              <p className="text-[13px] leading-5 text-warning-text">{countLabel(snapshot.errors, 'archivo no carga', 'archivos no cargan')}</p>
+              <p className="text-[13px] leading-5 text-warning-text">{t(snapshot.errors === 1 ? 'project.unload.one' : 'project.unload.many', { count: snapshot.errors })}</p>
             ) : null}
             {snapshot.layers.length > 0 ? (
               <p className="mt-1.5 truncate text-[12px] text-gray-500">{snapshot.layers.join(' · ')}</p>
             ) : (
-              <p className="mt-1.5 text-[12px] text-gray-400">Sin capas en la configuración.</p>
+              <p className="mt-1.5 text-[12px] text-gray-400">{t('project.noLayers')}</p>
             )}
           </div>
         ) : (
-          <p className="px-2 py-2 text-[13px] text-gray-500">El contexto todavía no está cargado.</p>
+          <p className="px-2 py-2 text-[13px] text-gray-500">{t('project.unloaded')}</p>
         )}
         <DropdownMenuSeparator />
         {actions.map((action) => {
@@ -223,10 +221,6 @@ function ProjectMark() {
   return (
     <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-gray-900 text-[13px] font-semibold text-white">P</span>
   )
-}
-
-function countLabel(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
 }
 
 function menuItemClass(active: boolean) {

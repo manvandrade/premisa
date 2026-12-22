@@ -82,7 +82,7 @@ program
       // Without a terminal (CI, scripts) the suggestion is taken as is; it can be changed in Ajustes.
       destinations = process.stdin.isTTY && process.stdout.isTTY ? await askDestinations(suggested, messageLang) : suggested
     }
-    const result = initContext(dir, { destinations, messages: messageLang, ...(language ? { language } : {}) })
+    const result = initContext(dir, { destinations, messages: messageLang, language: messageLang })
     if (!result.ok) {
       console.log(result.message)
       process.exitCode = 1

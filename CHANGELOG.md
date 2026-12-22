@@ -10,6 +10,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - CLI `--lang` for `init` and `demo`, shared ES/EN labels in core, and an English returns-api demo.
+- ES/EN interface strings and a Settings language selector that saves `language` in `.premisa/config.yml`.
+- English is the default language for the CLI, the demo and the interface. `--lang es` selects Spanish.
+
+### Fixed
+
+- Review, item errors, Settings save failures, the save toast and the copied extract prompt now follow the interface language.
+- Schema and YAML errors shown in the Spanish interface are translated instead of remaining in English.
+- The Architecture view lists configured layers in the interface language.
+- Review's Open source button opens the cited source file.
 
 ## [0.1.6] - 2026-12-21
 

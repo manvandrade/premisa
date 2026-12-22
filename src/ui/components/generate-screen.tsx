@@ -26,6 +26,17 @@ import {
 import { MissingContextNotice } from '@/components/notices'
 import { ApiError, apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
+import {
+  adapterDetail,
+  adapterHelp,
+  adapterKept,
+  adapterTitle,
+  destinationAfterWrite,
+  destinationDetailUi,
+  joinList,
+} from '@/i18n'
+import { useUi } from '@/lib/language'
+import { briefPath } from '../../core/paths'
 import type { BoardData, BoardItem } from '@/lib/types'
 
 /** Everything about destinations and files comes from the export registry. */
@@ -49,11 +60,6 @@ function destinationFiles(id: string, destinations: Record<string, boolean>): st
 
 type ExportFiles = Record<string, string | null>
 
-const leavingText: Record<LeavingReason, string> = {
-  proposed: 'volvió a revisión',
-  moved: 'cambió de severidad y va a otro archivo',
-  removed: 'ya no existe',
-}
 const EMPTY_FILES: ExportFiles = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, null]))
 
 export function GenerateScreen({
@@ -67,6 +73,7 @@ export function GenerateScreen({
   onOpenSettings: () => void
   onDestinationsSaved: () => void
 }) {
+  const { t, lang } = useUi()
   const destinationsKey = JSON.stringify(data.destinations ?? {})
   const destinations = useMemo(() => configuredDestinations({ destinations: data.destinations }, registry), [destinationsKey])
   // Only files of destinations enabled in Ajustes, AGENTS.md first and Spec Kit last.
@@ -166,11 +173,13 @@ export function GenerateScreen({
       setCurrent(normalizeFiles(await apiFetch<ExportFiles>('/api/exports')))
       setNotice(
         result.written.length === 0
-          ? 'Esos archivos ya estaban al día.'
-          : `Listo. Se ${result.written.length === 1 ? 'escribió 1 archivo' : `escribieron ${result.written.length} archivos`}.`,
+          ? t('generate.alreadyCurrent')
+          : result.written.length === 1
+            ? t('generate.wrote.one')
+            : t('generate.wrote.many', { count: result.written.length }),
       )
     } catch (error) {
-      setNotice(writeError(error))
+      setNotice(writeError(error, t))
     } finally {
       setWriting(false)
     }
@@ -186,7 +195,7 @@ export function GenerateScreen({
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('generate.title')}</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -198,7 +207,7 @@ export function GenerateScreen({
   if (data.destinationsChosen === false) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('generate.title')}</h1>
         <DestinationChoice suggested={data.suggestedDestinations ?? destinations} onSaved={onDestinationsSaved} />
       </div>
     )
@@ -207,14 +216,14 @@ export function GenerateScreen({
   if (DOCS.length === 0) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('generate.title')}</h1>
         <Card asChild className="mt-5 px-6 py-12 sm:py-16"><section className="flex flex-col items-center text-center">
           <span className="grid size-12 place-items-center rounded-full bg-gray-100 text-gray-500">
             <FileText size={20} />
           </span>
-          <h2 className="mt-4 text-base font-semibold text-gray-900">No hay destinos activos</h2>
+          <h2 className="mt-4 text-base font-semibold text-gray-900">{t('generate.noDestinations')}</h2>
           <p className="mt-1 max-w-sm text-sm leading-6 text-gray-500">
-            Premisa no tiene ningún archivo permitido para escribir. Activa al menos uno en Ajustes.
+            {t('generate.noDestinationsBody')}
           </p>
           <ul className="mt-6 w-full max-w-sm divide-y divide-gray-100 rounded-lg border border-gray-200 text-left">
             {disabledDestinations.map((key) => (
@@ -223,13 +232,13 @@ export function GenerateScreen({
                   <span className="block text-sm font-medium text-gray-900">{DESTINATION[key]!.label}</span>
                   <span className="block truncate font-mono text-xs text-gray-400">{destinationFiles(key, destinations)}</span>
                 </span>
-                <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">Apagado</span>
+                <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">{t('generate.offBadge')}</span>
               </li>
             ))}
           </ul>
           <Button className="mt-6" onClick={onOpenSettings}>
             <Settings />
-            Activar en Ajustes
+            {t('generate.enableSettings')}
           </Button>
         </section></Card>
       </div>
@@ -240,32 +249,30 @@ export function GenerateScreen({
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Generar archivos</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('generate.title')}</h1>
       <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-500">
-        {includeProposed
-          ? 'Se exportan los ítems confirmados y los propuestos.'
-          : 'Se exportan solo los ítems confirmados.'}{' '}
-        Si un archivo ya existe, premisa muestra las diferencias antes de escribir y solo toca lo que está entre sus marcas.
+        {includeProposed ? t('generate.withProposed') : t('generate.confirmedOnly')}{' '}
+        {t('generate.diffHint')}
       </p>
 
-      {nothingToExport ? <p className="mt-4 text-sm text-gray-500">Todavía no hay ítems para exportar.</p> : null}
+      {nothingToExport ? <p className="mt-4 text-sm text-gray-500">{t('generate.nothing')}</p> : null}
 
       {pending.length > 0 ? (
         <Alert variant="notice" role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl">
           <p className="flex flex-wrap items-center gap-2 text-sm text-gray-900">
             <Clock size={16} className="text-notice-icon" />
             <span>
-              {pending.length} {pending.length === 1 ? 'ítem' : 'ítems'} sin confirmar {pending.length === 1 ? 'queda' : 'quedan'} fuera:
+              {t(pending.length === 1 ? 'generate.pending.one' : 'generate.pending.many', { count: pending.length })}
             </span>
             {pending.map((id) => (
               <span key={id} className="inline-flex items-center gap-1">
                 <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs font-medium text-gray-600">{id}</span>
-                {backToReview.has(id) ? <span className="text-xs text-diff-del-text">volvió a revisión</span> : null}
+                {backToReview.has(id) ? <span className="text-xs text-diff-del-text">{t('generate.backToReview')}</span> : null}
               </span>
             ))}
           </p>
           <Button variant="outline" className="shrink-0 bg-white" onClick={onReview}>
-            Revisarlos primero
+            {t('generate.reviewFirst')}
           </Button>
         </Alert>
       ) : null}
@@ -275,23 +282,23 @@ export function GenerateScreen({
         <Card asChild className="p-4"><section>
           <Collapsible>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-semibold">Destinos</h2>
+              <h2 className="font-semibold">{t('generate.destinations')}</h2>
               <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-7 text-gray-400 hover:text-gray-900 data-[state=open]:text-gray-900" aria-label="Qué va en cada archivo" title="Qué va en cada archivo">
+                <Button variant="ghost" size="icon" className="size-7 text-gray-400 hover:text-gray-900 data-[state=open]:text-gray-900" aria-label={t('generate.whatGoes')} title={t('generate.whatGoes')}>
                   <Info size={16} />
                 </Button>
               </CollapsibleTrigger>
             </div>
             <CollapsibleContent className="mt-2 rounded-lg bg-gray-50 px-3 py-2.5 text-xs leading-relaxed text-gray-600">
-              <p className="font-medium text-gray-900">Qué va en cada archivo</p>
+              <p className="font-medium text-gray-900">{t('generate.whatGoes')}</p>
               <ul className="mt-1.5 space-y-1.5">
                 {DOCS.filter((doc) => ADAPTER[doc]!.help).map((doc) => (
                   <li key={doc}>
-                    <span className="font-medium text-gray-900">{ADAPTER[doc]!.tab}</span>: {ADAPTER[doc]!.help}
+                    <span className="font-medium text-gray-900">{ADAPTER[doc]!.tab}</span>: {adapterHelp(lang, doc, ADAPTER[doc]!.help ?? '')}
                   </li>
                 ))}
               </ul>
-              <p className="mt-2">Cada regla aparece en un solo archivo. Si un ítem no indica si es obligatorio, cuenta como recomendado.</p>
+              <p className="mt-2">{t('generate.oneFile')}</p>
             </CollapsibleContent>
           </Collapsible>
           <div className="mt-2 divide-y divide-gray-100">
@@ -309,12 +316,12 @@ export function GenerateScreen({
                   <Label htmlFor={`export-${doc}`} className="block min-w-0 flex-1 cursor-pointer font-normal leading-normal">
                     {/* Title and diff on one row; the diff never shrinks, the title wraps. State goes with the detail, never squeezed next to the title. */}
                     <span className="flex items-start justify-between gap-3">
-                      <span className="min-w-0 text-sm leading-snug font-medium text-balance break-words">{label.title}</span>
+                      <span className="min-w-0 text-sm leading-snug font-medium text-balance break-words">{adapterTitle(lang, doc, label.title)}</span>
                       <span className="shrink-0 pt-px">
                         {!plan.ok ? (
-                          <span className="text-xs whitespace-nowrap text-status-error-text">marcas rotas</span>
+                          <span className="text-xs whitespace-nowrap text-status-error-text">{t('generate.broken')}</span>
                         ) : filesLoaded && plan.kept ? (
-                          <span className="text-xs whitespace-nowrap text-gray-400">No se toca</span>
+                          <span className="text-xs whitespace-nowrap text-gray-400">{t('generate.kept')}</span>
                         ) : (
                           <DiffStat added={plan.added} removed={plan.removed} />
                         )}
@@ -324,17 +331,17 @@ export function GenerateScreen({
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                       <FileStateBadge state={stateOf(doc)} />
                       <span>
-                        {label.detail}
-                        {label.holdsItems === false ? null : ` · ${plan.ok ? countLabel(plan.count) : '—'}`}
+                        {adapterDetail(lang, doc, label.detail)}
+                        {label.holdsItems === false ? null : ` · ${plan.ok ? countLabel(plan.count, t) : '—'}`}
                       </span>
                     </span>
-                    {filesLoaded && plan.ok && plan.kept ? <span className="mt-1 block text-xs text-gray-500">{keptText(label)}</span> : null}
+                    {filesLoaded && plan.ok && plan.kept ? <span className="mt-1 block text-xs text-gray-500">{keptText(label, lang)}</span> : null}
                     {data.exports?.byDoc[doc]?.edited && stateOf(doc) === 'stale' ? (
-                      <span className="mt-1 block text-xs text-amber-800">Alguien editó el bloque de premisa a mano. Al escribir, esos cambios se reemplazan.</span>
+                      <span className="mt-1 block text-xs text-amber-800">{t('generate.edited')}</span>
                     ) : null}
                     {leaving[doc].map((entry) => (
                       <span key={entry.id} className="mt-0.5 block text-xs text-diff-del-text">
-                        Sale {entry.id}: {leavingText[entry.reason]}
+                        {t('generate.leaving', { id: entry.id, reason: t(entry.reason === 'proposed' ? 'generate.leaving.proposed' : entry.reason === 'moved' ? 'generate.leaving.moved' : 'generate.leaving.removed') })}
                       </span>
                     ))}
                   </Label>
@@ -345,15 +352,15 @@ export function GenerateScreen({
           <div className="flex items-center gap-3 border-t border-gray-100 pt-3">
             <Switch id="include-proposed" checked={includeProposed} onCheckedChange={setIncludeProposed} />
             <Label htmlFor="include-proposed" className="cursor-pointer font-normal text-gray-900">
-              Incluir propuestos
+              {t('generate.includeProposed')}
             </Label>
           </div>
         </section></Card>
         {disabledDestinations.length > 0 ? (
           <p className="px-1 text-xs text-gray-400">
-            {disabledDestinations.map((key) => DESTINATION[key]!.label).join(' y ')} {disabledDestinations.length === 1 ? 'está apagado' : 'están apagados'} ·{' '}
+            {t(disabledDestinations.length === 1 ? 'generate.off.one' : 'generate.off.many', { names: joinList(lang, disabledDestinations.map((key) => DESTINATION[key]!.label)) })} ·{' '}
             <Button variant="link" className="h-auto p-0 text-xs font-normal text-gray-600 underline underline-offset-2 hover:text-gray-900" onClick={onOpenSettings}>
-              Cambiar en Ajustes
+              {t('generate.changeSettings')}
             </Button>
           </p>
         ) : null}
@@ -362,7 +369,7 @@ export function GenerateScreen({
         <Card asChild className="flex min-w-0 flex-col"><section>
           <Tabs value={activeTab ?? ''} onValueChange={setTab} className="gap-0">
           <div className="flex items-end gap-5 overflow-x-auto border-b border-gray-200 px-4">
-            <TabsList variant="line" aria-label="Vista previa por archivo" className="gap-5 p-0 group-data-[orientation=horizontal]/tabs:h-auto">
+            <TabsList variant="line" aria-label={t('generate.previewTabs')} className="gap-5 p-0 group-data-[orientation=horizontal]/tabs:h-auto">
               {DOCS.map((doc) => (
                 <TabsTrigger
                   key={doc}
@@ -371,16 +378,16 @@ export function GenerateScreen({
                 >
                   {ADAPTER[doc]!.tab}
                   {stateOf(doc) === 'stale' || stateOf(doc) === 'new' ? (
-                    <span className={`inline-block size-1.5 rounded-full ${stateOf(doc) === 'stale' ? 'bg-amber-500' : 'bg-gray-400'}`} aria-label={stateOf(doc) === 'stale' ? 'desactualizado' : 'nuevo'} />
+                    <span className={`inline-block size-1.5 rounded-full ${stateOf(doc) === 'stale' ? 'bg-amber-500' : 'bg-gray-400'}`} aria-label={stateOf(doc) === 'stale' ? t('generate.stale') : t('generate.new')} />
                   ) : null}
                 </TabsTrigger>
               ))}
             </TabsList>
-            <span className="ml-auto hidden shrink-0 self-center pt-1 text-xs text-gray-400 sm:inline">Vista previa de cambios</span>
+            <span className="ml-auto hidden shrink-0 self-center pt-1 text-xs text-gray-400 sm:inline">{t('generate.preview')}</span>
           </div>
           <TabsContent value={activeTab ?? ''} className="max-h-[440px] overflow-auto py-3 font-mono text-[13px] leading-6 text-gray-900">
             {active?.ok && filesLoaded && active.kept && activeTab ? (
-              <p className="mb-3 border-b border-gray-100 px-4 pb-3 font-sans text-sm text-gray-500">{keptText(ADAPTER[activeTab]!)}</p>
+              <p className="mb-3 border-b border-gray-100 px-4 pb-3 font-sans text-sm text-gray-500">{keptText(ADAPTER[activeTab]!, lang)}</p>
             ) : null}
             {active?.ok ? (
               active.lines.map((line, index) => (
@@ -397,18 +404,18 @@ export function GenerateScreen({
                 </div>
               ))
             ) : (
-              <p className="px-4 text-sm text-status-error-text">Las marcas de premisa en este archivo están rotas. No se puede escribir.</p>
+              <p className="px-4 text-sm text-status-error-text">{t('generate.brokenFile')}</p>
             )}
           </TabsContent>
           </Tabs>
           <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               {notice ? <p className="mb-1 text-xs text-gray-700">{notice}</p> : null}
-              <p className="text-xs text-gray-400">Lo que está fuera de las marcas premisa:start y premisa:end no se toca.</p>
+              <p className="text-xs text-gray-400">{t('generate.markersHint')}</p>
             </div>
             <Button className="w-full shrink-0 justify-center pointer-coarse:h-11 sm:w-auto" disabled={writing || toWrite.length === 0 || blocked} onClick={() => void writeFiles()}>
               <FileText size={15} />
-              {writing ? 'Escribiendo…' : filesLoaded && selectedDocs.length > 0 && toWrite.length === 0 ? 'Todo al día' : writeLabel(toWrite.length)}
+              {writing ? t('generate.writing') : filesLoaded && selectedDocs.length > 0 && toWrite.length === 0 ? t('generate.allCurrent') : writeLabel(toWrite.length, t)}
             </Button>
           </div>
         </section></Card>
@@ -416,16 +423,16 @@ export function GenerateScreen({
 
       {tips.length > 0 ? (
         <Card asChild className="mt-4 p-4"><section>
-          <h2 className="font-semibold">Después de escribir</h2>
+          <h2 className="font-semibold">{t('generate.after')}</h2>
           {tips.map((tip, index) => (
             <div key={tip.destination} className={index === 0 ? 'mt-1' : 'mt-4'}>
-              <p className="text-sm text-gray-500">{tip.text}</p>
+              <p className="text-sm text-gray-500">{destinationAfterWrite(lang, tip.destination, tip.text)}</p>
               <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white">
                 <code className="min-w-0 font-mono break-all">{tip.command}</code>
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label={copied === tip.command ? 'Copiado' : 'Copiar comando'}
+                  aria-label={copied === tip.command ? t('item.copied') : t('generate.copyCommand')}
                   className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white"
                   onClick={() => copyCommand(tip.command)}
                 >
@@ -442,6 +449,7 @@ export function GenerateScreen({
 
 /** First visit to Generar: the user picks the destinations, preselected from what the repo has. */
 function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, boolean>; onSaved: () => void }) {
+  const { t, lang } = useUi()
   const [chosen, setChosen] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(registry.destinations.map((destination) => [destination.id, suggested[destination.id] === true])),
   )
@@ -463,7 +471,7 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
       })
       onSaved()
     } catch {
-      setError('No se pudieron guardar los destinos.')
+      setError(t('generate.saveDestError'))
       setSaving(false)
     }
   }
@@ -472,10 +480,10 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
     <Card asChild className="mt-5 max-w-2xl p-5 sm:p-6">
       <section aria-labelledby="destination-choice-title">
         <h2 id="destination-choice-title" className="text-base font-semibold text-gray-900">
-          ¿Qué archivos va a generar premisa?
+          {t('generate.chooseTitle')}
         </h2>
         <p className="mt-1 text-sm leading-6 text-gray-500">
-          Premisa solo escribe en los destinos que elijas. Lo marcado viene de lo que ya hay en el repo. Puedes cambiarlo después en Ajustes.
+          {t('generate.chooseBody')}
         </p>
         <ul className="mt-4 divide-y divide-gray-100 rounded-lg border border-gray-200">
           {registry.destinations.map((destination) => (
@@ -489,23 +497,23 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
               <Label htmlFor={`destination-${destination.id}`} className="block min-w-0 flex-1 cursor-pointer font-normal leading-normal">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium text-gray-900">{destination.label}</span>
-                  {destination.recommended ? <Badge variant="secondary">Recomendado</Badge> : null}
+                  {destination.recommended ? <Badge variant="secondary">{t('generate.recommended')}</Badge> : null}
                 </span>
-                <span className="mt-0.5 block text-xs text-gray-500">{destination.detail}</span>
+                <span className="mt-0.5 block text-xs text-gray-500">{destinationDetailUi(lang, destination.id, destination.detail, briefPath())}</span>
                 <span className="mt-0.5 block truncate font-mono text-xs text-gray-400">{destinationFiles(destination.id, chosen)}</span>
                 {destination.detect && suggested[destination.id] ? (
-                  <span className="mt-1 block text-xs text-gray-500">Sugerido: el repo ya tiene {destination.detect.join(' o ')}</span>
+                  <span className="mt-1 block text-xs text-gray-500">{t('generate.suggested', { paths: destination.detect.join(lang === 'en' ? ' or ' : ' o ') })}</span>
                 ) : null}
               </Label>
             </li>
           ))}
         </ul>
-        {dangling ? <p className="mt-3 text-xs text-warning-text">CLAUDE.md solo apunta a AGENTS.md. Actívalo también para que sirva de algo.</p> : null}
+        {dangling ? <p className="mt-3 text-xs text-warning-text">{t('generate.dangling')}</p> : null}
         {error ? <p className="mt-3 text-sm text-alert-error-text">{error}</p> : null}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-gray-400">{none ? 'Elige al menos un destino.' : `Se guarda en ${configPath()}.`}</p>
+          <p className="text-xs text-gray-400">{none ? t('generate.chooseOne') : t('generate.savedIn', { path: configPath() })}</p>
           <Button className="w-full justify-center pointer-coarse:h-11 sm:w-auto" disabled={none || saving} onClick={() => void save()}>
-            {saving ? 'Guardando…' : 'Guardar y continuar'}
+            {saving ? t('review.saving') : t('generate.saveContinue')}
           </Button>
         </div>
       </section>
@@ -513,16 +521,16 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
   )
 }
 
-const fileStateLabel: Record<Exclude<ExportFileState, 'current'>, string> = { stale: 'Desactualizado', new: 'Nuevo' }
-
 /** Same rule as the board: stale when writing would change a file that already exists. */
 function FileStateBadge({ state }: { state: ExportFileState | null }) {
+  const { t } = useUi()
   if (state === null || state === 'current') return null
-  return <Badge variant={state}>{fileStateLabel[state]}</Badge>
+  return <Badge variant={state}>{t(state === 'stale' ? 'generate.state.stale' : 'generate.state.new')}</Badge>
 }
 
 function DiffStat({ added, removed }: { added: number; removed: number }) {
-  if (added === 0 && removed === 0) return <span className="text-xs whitespace-nowrap text-gray-400">Al día</span>
+  const { t } = useUi()
+  if (added === 0 && removed === 0) return <span className="text-xs whitespace-nowrap text-gray-400">{t('generate.current')}</span>
   return (
     <span className="shrink-0 text-xs font-medium whitespace-nowrap tabular-nums">
       {added > 0 ? <span className="text-diff-add-text">+{added}</span> : null}
@@ -533,33 +541,33 @@ function DiffStat({ added, removed }: { added: number; removed: number }) {
 }
 
 /** Why an existing file is left alone (CLAUDE.md written by the user). */
-function keptText(adapter: ExportAdapter): string {
-  return adapter.keepUserFile?.note ?? ''
+function keptText(adapter: ExportAdapter, lang: ReturnType<typeof useUi>['lang']): string {
+  return adapterKept(lang, adapter.id, adapter.keepUserFile?.note ?? '')
 }
 
-function countLabel(count: number): string {
-  return `${count} ${count === 1 ? 'ítem' : 'ítems'}`
+function countLabel(count: number, t: ReturnType<typeof useUi>['t']): string {
+  return t(count === 1 ? 'generate.count.one' : 'generate.count.many', { count })
 }
 
-function writeLabel(count: number): string {
-  if (count === 1) return 'Escribir 1 archivo'
-  return `Escribir ${count} archivos`
+function writeLabel(count: number, t: ReturnType<typeof useUi>['t']): string {
+  if (count === 1) return t('generate.write.one')
+  return t('generate.write.many', { count })
 }
 
-function writeError(error: unknown): string {
+function writeError(error: unknown, t: ReturnType<typeof useUi>['t']): string {
   if (error instanceof ApiError && error.code === 'missing-context') {
-    return `Este proyecto todavía no tiene ${PROJECT_DIR}`
+    return t('generate.error.missing', { dir: PROJECT_DIR })
   }
   if (error instanceof ApiError && error.code === 'invalid-markers') {
-    return 'Las marcas de premisa en un archivo están rotas. No se escribió nada.'
+    return t('generate.error.markers')
   }
   if (error instanceof ApiError && error.code === 'destination-disabled') {
-    return 'Uno de los destinos está apagado en Ajustes. No se escribió nada.'
+    return t('generate.error.disabled')
   }
   if (error instanceof ApiError && error.code === 'marker-in-content') {
-    return 'Un ítem contiene las marcas de premisa. No se escribió nada.'
+    return t('generate.error.markerInContent')
   }
-  return 'No se pudieron escribir los archivos.'
+  return t('generate.error.write')
 }
 
 function toExportItem(item: BoardItem): ExportItem {

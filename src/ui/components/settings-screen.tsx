@@ -10,37 +10,31 @@ import { useRef, useState, type ReactNode } from 'react'
 import { MissingContextNotice } from '@/components/notices'
 import { defaultRegistry } from '../../core/adapters'
 import { configuredDestinations } from '../../core/export-registry'
-import { configPath } from '../../core/paths'
+import { briefPath, configPath } from '../../core/paths'
 import { showSuccessToast } from '@/components/undo-toast'
-import { ApiError, apiFetch } from '@/lib/api'
+import { apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
+import { destinationDetailUi, resolveLanguage, setActiveLanguage, typeTitle, uiT, type SupportedLanguage } from '@/i18n'
+import { useUi } from '@/lib/language'
 import type { BoardData, Destinations, IdPrefixes, ItemType } from '@/lib/types'
 
-const prefixLabels: { type: ItemType; label: string }[] = [
-  { type: 'BR', label: 'Reglas de negocio' },
-  { type: 'AR', label: 'Arquitectura' },
-  { type: 'DT', label: 'Estructuras de datos' },
-  { type: 'HR', label: 'Reglas de calidad' },
-]
-
-/** Destinations come from the export registry, already in destination order. */
-const destinationOptions = defaultRegistry.destinations.map((destination) => ({ key: destination.id, label: destination.label, detail: destination.detail }))
+const prefixTypes: ItemType[] = ['BR', 'AR', 'DT', 'HR']
 
 const defaultPrefixes: IdPrefixes = { BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' }
 
-const languages = [{ value: 'es', label: 'Español' }]
+const languages: SupportedLanguage[] = ['es', 'en']
 
 export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: () => void }) {
+  const { t, lang } = useUi()
   const [name, setName] = useState(data.project)
   const [product, setProduct] = useState(data.product ?? '')
-  const [language, setLanguage] = useState(data.language === 'es' || !data.language ? 'es' : data.language)
+  const [language, setLanguage] = useState<SupportedLanguage>(resolveLanguage(data.language))
   const [layers, setLayers] = useState(() => data.layers.map((name, index) => ({ id: `${index}-${name}`, name })))
   const [destinations, setDestinations] = useState<Destinations>(() => configuredDestinations({ destinations: data.destinations }, defaultRegistry))
   const [prefixes, setPrefixes] = useState<IdPrefixes>(data.idPrefixes ?? defaultPrefixes)
   const dragIndex = useRef<number | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const languageOptions = languages.some((option) => option.value === language) ? languages : [...languages, { value: language, label: language }]
 
   async function save() {
     setSaving(true)
@@ -51,10 +45,11 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name, product, language, layers: layers.map((layer) => layer.name), destinations, idPrefixes: prefixes }),
       })
+      setActiveLanguage(language)
       onSaved()
-      showSuccessToast('Ajustes guardados')
+      showSuccessToast(uiT(language, 'toast.settingsSaved'))
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'No se pudo guardar la configuración.')
+      setError(t('settings.saveError'))
     } finally {
       setSaving(false)
     }
@@ -74,7 +69,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">Ajustes</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">{t('settings.title')}</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -86,51 +81,51 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
     <div>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">Ajustes</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">{t('settings.title')}</h1>
           <p className="mt-1 text-sm leading-6 text-gray-500">
-            Todo se guarda en {configPath()}, dentro de tu repo. Los cambios se revisan en un PR como cualquier archivo.
+            {t('settings.lead', { path: configPath() })}
           </p>
         </div>
         <Button  disabled={saving} onClick={() => void save()}>
-          Guardar cambios
+          {t('settings.save')}
         </Button>
       </header>
       {error ? <p className="mt-3 text-sm text-warning-text">{error}</p> : null}
 
       <Card asChild className="mt-6 divide-y divide-gray-100"><section>
-        <Row label="Nombre del proyecto" hint="Aparece en el tablero y en los archivos generados.">
-          <Input aria-label="Nombre del proyecto" value={name} onChange={(event) => setName(event.target.value)} />
+        <Row label={t('settings.name')} hint={t('settings.nameHint')}>
+          <Input aria-label={t('settings.name')} value={name} onChange={(event) => setName(event.target.value)} />
         </Row>
 
-        <Row label="Producto" hint="Qué es y para quién. Abre el brief que lee tu agente antes de escribir specs." align="start">
+        <Row label={t('settings.product')} hint={t('settings.productHint')} align="start">
           <Textarea
-            aria-label="Producto"
+            aria-label={t('settings.product')}
             rows={3}
             maxLength={4000}
-            placeholder="Ej.: App de reservas de Box Hyrox. Los socios reservan clases y los coaches gestionan los cupos."
+            placeholder={t('settings.productPlaceholder')}
             value={product}
             onChange={(event) => setProduct(event.target.value)}
           />
         </Row>
 
-        <Row label="Idioma de salida" hint="Idioma en que se escriben los archivos generados.">
-          <Select value={language} onValueChange={setLanguage}>
-            <SelectTrigger aria-label="Idioma de salida" className="w-full">
+        <Row label={t('settings.language')} hint={t('settings.languageHint')}>
+          <Select value={language} onValueChange={(value) => setLanguage(resolveLanguage(value))}>
+            <SelectTrigger aria-label={t('settings.language')} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {languageOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
+              {languages.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {t(option === 'en' ? 'settings.language.en' : 'settings.language.es')}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Row>
 
-        <Row label="Capas de arquitectura" hint="Arrastra para cambiar el orden. La vista de Arquitectura dibuja una franja por capa." align="start">
+        <Row label={t('settings.layers')} hint={t('settings.layersHint')} align="start">
           <div className="flex flex-col gap-2">
-            {layers.length === 0 ? <p className="text-sm text-gray-500">Todavía no hay capas.</p> : null}
+            {layers.length === 0 ? <p className="text-sm text-gray-500">{t('settings.noLayers')}</p> : null}
             {layers.map((layer, index) => (
               <div
                 key={layer.id}
@@ -155,7 +150,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                 <Input
                   className="ml-1 flex-1"
                   value={layer.name}
-                  aria-label={`Capa ${index + 1}`}
+                  aria-label={t('settings.layerN', { n: index + 1 })}
                   onChange={(event) =>
                     setLayers((current) => current.map((item) => (item.id === layer.id ? { ...item, name: event.target.value } : item)))
                   }
@@ -165,7 +160,7 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                   variant="ghost"
                   size="icon"
                   className="text-gray-400 hover:text-gray-900"
-                  aria-label={`Quitar ${layer.name}`}
+                  aria-label={t('settings.removeLayer', { name: layer.name })}
                   onClick={() => setLayers((current) => current.filter((item) => item.id !== layer.id))}
                 >
                   <X />
@@ -176,23 +171,23 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
               type="button"
               variant="outline"
               className="border-dashed text-gray-500"
-              onClick={() => setLayers((current) => [...current, { id: `new-${current.length}-${Date.now()}`, name: 'Nueva capa' }])}
+              onClick={() => setLayers((current) => [...current, { id: `new-${current.length}-${Date.now()}`, name: t('settings.newLayer') }])}
             >
               <Plus />
-              Agregar capa
+              {t('settings.addLayer')}
             </Button>
           </div>
         </Row>
 
-        <Row label="Prefijos de ID" hint="Los IDs nuevos usan este prefijo. Los que ya existen no cambian." align="start">
+        <Row label={t('settings.prefixes')} hint={t('settings.prefixesHint')} align="start">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {prefixLabels.map((prefix) => {
-              const inputId = `prefix-${prefix.type}`
-              const value = prefixes[prefix.type]
+            {prefixTypes.map((type) => {
+              const inputId = `prefix-${type}`
+              const value = prefixes[type]
               return (
-                <div key={prefix.type} className="flex flex-col gap-1.5">
+                <div key={type} className="flex flex-col gap-1.5">
                   <Label htmlFor={inputId} className="font-normal text-gray-700">
-                    {prefix.label}
+                    {typeTitle(lang, type)}
                   </Label>
                   <Input
                     id={inputId}
@@ -202,11 +197,11 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                     className="font-mono font-medium uppercase"
                     onChange={(event) => {
                       const next = event.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4)
-                      setPrefixes((current) => ({ ...current, [prefix.type]: next }))
+                      setPrefixes((current) => ({ ...current, [type]: next }))
                     }}
                   />
                   <p className="text-xs text-gray-400">
-                    Ej.: <span className="font-mono">{value || '—'}-001</span>
+                    {t('settings.prefixExample')} <span className="font-mono">{value || '—'}-001</span>
                   </p>
                 </div>
               )
@@ -214,16 +209,16 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
           </div>
         </Row>
 
-        <Row label="Destinos" hint="Archivos que premisa puede escribir al generar." align="start">
+        <Row label={t('settings.destinations')} hint={t('settings.destinationsHint')} align="start">
           <div className="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200">
-            {destinationOptions.map((option) => (
+            {defaultRegistry.destinations.map((destination) => (
               <Destination
-                key={option.key}
-                id={`destination-${option.key}`}
-                label={option.label}
-                detail={option.detail}
-                checked={destinations[option.key] !== false}
-                onChange={(value) => setDestinations((current) => ({ ...current, [option.key]: value }))}
+                key={destination.id}
+                id={`destination-${destination.id}`}
+                label={destination.label}
+                detail={destinationDetailUi(lang, destination.id, destination.detail, briefPath())}
+                checked={destinations[destination.id] !== false}
+                onChange={(value) => setDestinations((current) => ({ ...current, [destination.id]: value }))}
               />
             ))}
           </div>

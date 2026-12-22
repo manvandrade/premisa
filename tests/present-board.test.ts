@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { presentBoard } from '../src/core/present-board'
@@ -62,6 +63,14 @@ describe('presentBoard', () => {
         command: 'npm run e2e',
       },
     ])
+  })
+
+  it('presents rejected when messages in English when the project language is en', () => {
+    const dir = copyProject()
+    addInvalidWhen(dir)
+    const configPath = path.join(dir, '.premisa', 'config.yml')
+    writeFileSync(configPath, readFileSync(configPath, 'utf8').replace('language: es', 'language: en'))
+    expect(presentBoard(dir).rejected[0]?.message).toBe('deploy is not a valid moment. Use commit, tarea or merge.')
   })
 
   it('keeps a missing context as an issue and not as a rejected item', () => {

@@ -1,11 +1,13 @@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { PROJECT_DIR } from '../../core/paths'
+import { useUi } from '@/lib/language'
 
 export function MissingContextNotice() {
+  const { t } = useUi()
   return (
     <Alert variant="notice" role="status" className="rounded-xl py-6">
-      <AlertTitle>Este proyecto todavía no tiene {PROJECT_DIR}</AlertTitle>
-      <AlertDescription>Créalo desde Agregar contexto para empezar a cargar ítems.</AlertDescription>
+      <AlertTitle>{t('notice.missingTitle', { dir: PROJECT_DIR })}</AlertTitle>
+      <AlertDescription>{t('notice.missingBody')}</AlertDescription>
     </Alert>
   )
 }

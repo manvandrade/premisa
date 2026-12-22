@@ -1,7 +1,5 @@
 Español: [README.es.md](https://github.com/manvandrade/premisa/blob/main/README.es.md)
 
-> Note: the current interface and demo are in Spanish. English support is coming soon.
-
 # Premisa
 
 [![npm version](https://img.shields.io/npm/v/@premisa/cli)](https://www.npmjs.com/package/@premisa/cli)
@@ -29,6 +27,8 @@ cd premisa-demo && npx @premisa/cli
 
 `npx @premisa/cli demo` creates `./premisa-demo`. The second command opens that example. The interface listens on `127.0.0.1:4319`. `--no-open` does not open the browser. `PREMISA_PORT` changes the port.
 
+The interface, CLI and demo default to English. Use `premisa demo --lang es` or `premisa init --lang es` for Spanish. You can also change the language later in Settings.
+
 The installed command is `premisa`.
 
 To have the `premisa` command in any folder:
@@ -49,8 +49,8 @@ premisa
 
 | Command | What it does |
 | --- | --- |
-| `premisa init [dir]` | Creates an empty `.premisa/`. In a terminal it asks which files to generate. `--destinations agents,claude,speckit` chooses without asking. |
-| `premisa demo [dir]` | Creates an example project ready to open. Default: `./premisa-demo`. If the directory exists and has files, it does not touch anything and exits with an error. |
+| `premisa init [dir]` | Creates an empty `.premisa/`. In a terminal it asks which files to generate. `--destinations agents,claude,speckit` chooses without asking. `--lang es` or `--lang en` sets the project language. Default: English. |
+| `premisa demo [dir]` | Creates an example project ready to open. Default: `./premisa-demo`. If the directory exists and has files, it does not touch anything and exits with an error. `--lang es` or `--lang en` chooses the demo language. Default: English. |
 | `premisa check [dir]` | Validates items, references and sources. Exits with an error if it finds problems. |
 | `premisa migrate [dir]` | Updates `.premisa/` to this version's format. `--dry-run` shows the change without writing. |
 | `premisa export <archivo> [dir]` | Writes one generated file: `agents`, `claude`, `constitution` or `brief`. It does not write if `check` fails. |
@@ -58,7 +58,7 @@ premisa
 
 ## What is in `.premisa/`
 
-- `config.yml`: format version, layers, active destinations and, if you want, the product text.
+- `config.yml`: format version, layers, active destinations, language (`es` or `en`) and, if you want, the product text.
 - `items/<ID>.md`: one file per item. The type is in the file. The ID does not change.
 - `sources/`: the source notes. Each item points to a file and a line, for example `sources/notas.md#L8`.
 - `brief.md`: written by the Spec Kit export.

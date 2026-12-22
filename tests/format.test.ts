@@ -5,7 +5,7 @@ const now = new Date('2026-12-10T15:00:00')
 
 describe('sourceLabel', () => {
   it('names the file and the line, and keeps an unparsed source', () => {
-    expect(sourceLabel('sources/notas.md#L14')).toBe('notas.md · línea 14')
+    expect(sourceLabel('sources/notas.md#L14')).toBe('notas.md · line 14')
     expect(sourceLabel('sources/notas.md#L14', true)).toBe('notas.md · l. 14')
     expect(sourceLabel('sin-linea')).toBe('sin-linea')
   })
@@ -13,10 +13,10 @@ describe('sourceLabel', () => {
 
 describe('relativeTime', () => {
   it('describes the distance from now', () => {
-    expect(relativeTime('2026-12-10T14:40:00', now)).toBe('hace menos de 1 h')
-    expect(relativeTime('2026-12-10T12:00:00', now)).toBe('hace 3 h')
-    expect(relativeTime('2026-12-09T14:00:00', now)).toBe('ayer')
-    expect(relativeTime('2026-12-07T18:00:00', now)).toBe('hace 3 días')
+    expect(relativeTime('2026-12-10T14:40:00', now)).toBe('less than 1 h ago')
+    expect(relativeTime('2026-12-10T12:00:00', now)).toBe('3 h ago')
+    expect(relativeTime('2026-12-09T14:00:00', now)).toBe('yesterday')
+    expect(relativeTime('2026-12-07T18:00:00', now)).toBe('3 days ago')
     expect(relativeTime('2026-12-10T16:00:00', now)).toBe('')
     expect(relativeTime('no-es-fecha', now)).toBe('')
   })

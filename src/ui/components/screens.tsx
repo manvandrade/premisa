@@ -43,38 +43,28 @@ import { confirmedOverlaps, sameLineGroups } from '../../core/review-checks'
 import { nextPendingId, reviewKeyAction } from '@/lib/review-keys'
 import { AmberNotice, Segmented, SelectionStrip } from '@/components/controls'
 import { RowMenu } from '@/components/row-menu'
+import { apiFetch } from '@/lib/api'
 import { cardinalityLabel, missingContext } from '@/lib/format'
+import { joinList, typeTitle } from '@/i18n'
+import { useUi } from '@/lib/language'
 import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
 import { diagramPalette } from '@/lib/theme'
 import { defaultRegistry } from '../../core/adapters'
 import { adaptersForItem, configuredDestinations } from '../../core/export-registry'
 import { configPath, itemPath, PROJECT_DIR } from '../../core/paths'
 
-
-const typeTitle: Record<ItemType, string> = {
-  BR: 'Reglas de negocio',
-  AR: 'Arquitectura',
-  DT: 'Estructuras de datos',
-  HR: 'Reglas de calidad',
+function momentTitle(moment: string, t: ReturnType<typeof useUi>['t']): string {
+  if (moment === 'commit') return t('moment.commit')
+  if (moment === 'tarea') return t('moment.tarea')
+  if (moment === 'merge') return t('moment.merge')
+  return moment
 }
 
-const typeSingular: Record<ItemType, string> = {
-  BR: 'Regla de negocio',
-  AR: 'Arquitectura',
-  DT: 'Estructura de datos',
-  HR: 'Regla de calidad',
-}
-
-const momentTitle: Record<string, string> = {
-  commit: 'Commit',
-  tarea: 'Tarea',
-  merge: 'Merge',
-}
-
-const momentHint: Record<string, string> = {
-  commit: 'Antes de cada commit',
-  tarea: 'Antes de dar una tarea por terminada',
-  merge: 'Antes de cada merge',
+function momentHint(moment: string, t: ReturnType<typeof useUi>['t']): string | undefined {
+  if (moment === 'commit') return t('moment.commitHint')
+  if (moment === 'tarea') return t('moment.tareaHint')
+  if (moment === 'merge') return t('moment.mergeHint')
+  return undefined
 }
 
 
@@ -101,7 +91,8 @@ export function ReviewScreen({
   onDiscard: (ids: string[]) => Promise<boolean>
   onEdit: (id: string) => void
 }) {
-  const rows = attention(data)
+  const { t, lang } = useUi()
+  const rows = attention(data, lang)
   const [tab, setTab] = useState<ItemType | 'all'>('all')
   const [query, setQuery] = useState('')
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
@@ -208,7 +199,7 @@ export function ReviewScreen({
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Revisión</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('review.title')}</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -217,8 +208,8 @@ export function ReviewScreen({
   }
 
   const tabs = [
-    { value: 'all' as const, label: 'Todos', count: rows.length },
-    ...reviewTypeOrder.map((type) => ({ value: type, label: reviewTypeLabel[type], count: rows.filter((row) => rowType(row) === type).length })),
+    { value: 'all' as const, label: t('review.all'), count: rows.length },
+    ...reviewTypeOrder.map((type) => ({ value: type, label: reviewTypeLabel(type, lang), count: rows.filter((row) => rowType(row) === type).length })),
   ]
 
   return (
@@ -226,19 +217,20 @@ export function ReviewScreen({
       <div className="flex flex-col @4xl:h-[calc(100dvh-6.375rem)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Revisión</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('review.title')}</h1>
           <p className="mt-1 text-sm text-gray-500">
-            {proposedRows.length} {proposedRows.length === 1 ? 'propuesto' : 'propuestos'}
+            {t(proposedRows.length === 1 ? 'review.proposed.one' : 'review.proposed.many', { count: proposedRows.length })}
             {sources.length === 1 ? (
               <>
-                {' desde '}
+                {t('review.fromOne')}
                 <code className="font-mono text-[13px] text-gray-700">{sources[0]}</code>
               </>
             ) : sources.length > 1 ? (
-              ` desde ${sources.length} fuentes`
+              t('review.fromMany', { count: sources.length })
             ) : null}
-            {` · ${reviewed} ${reviewed === 1 ? 'revisado' : 'revisados'}`}
-            {errors > 0 ? ` · ${errors} con error` : ''}. Solo lo que confirmes se exporta.
+            {` · ${t(reviewed === 1 ? 'review.reviewed.one' : 'review.reviewed.many', { count: reviewed })}`}
+            {errors > 0 ? ` · ${t('review.errors', { count: errors })}` : ''}
+            {t('review.exportHint')}
           </p>
         </div>
         {proposedRows.length > 0 ? (
@@ -246,23 +238,23 @@ export function ReviewScreen({
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" size="touch" disabled={busy}>
-                  Descartar todo
+                  {t('review.discardAll')}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>¿Descartar los {proposedRows.length} ítems propuestos?</AlertDialogTitle>
-                  <AlertDialogDescription>Podrás deshacerlo durante unos segundos.</AlertDialogDescription>
+                  <AlertDialogTitle>{t('review.discardAsk', { count: proposedRows.length })}</AlertDialogTitle>
+                  <AlertDialogDescription>{t('review.discardUndo')}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void bulk(proposedRows.map((row) => row.id), 'discard')}>Descartar todo</AlertDialogAction>
+                  <AlertDialogCancel>{t('review.cancel')}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void bulk(proposedRows.map((row) => row.id), 'discard')}>{t('review.discardAll')}</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
             <Button size="touch" disabled={busy} onClick={() => void bulk(proposedRows.map((row) => row.id), 'confirm')}>
               <Check size={16} />
-              {pendingId === '*' ? 'Guardando…' : `Confirmar ${proposedRows.length}`}
+              {pendingId === '*' ? t('review.saving') : t('review.confirmCount', { count: proposedRows.length })}
             </Button>
           </div>
         ) : null}
@@ -274,22 +266,22 @@ export function ReviewScreen({
       ) : null}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <Segmented label="Filtrar por tipo" value={tab} options={tabs} onChange={setTab} />
+        <Segmented label={t('review.filterType')} value={tab} options={tabs} onChange={setTab} />
         <div className="relative w-full sm:w-80">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400" aria-hidden />
           <Input
             type="search"
-            aria-label="Filtrar por texto o ID"
+            aria-label={t('review.filterText')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filtrar por texto o ID"
+            placeholder={t('review.filterText')}
             className="h-11 bg-white pl-9"
           />
         </div>
       </div>
 
       <div className="mt-4 grid min-h-0 flex-1 gap-4 @4xl:grid-cols-[minmax(16rem,27.5rem)_minmax(22rem,1fr)] @4xl:grid-rows-[minmax(0,1fr)]">
-        <Card asChild className="order-2 flex min-h-0 min-w-0 flex-col overflow-hidden max-h-[70vh] @4xl:order-1 @4xl:max-h-none"><section aria-label="Ítems por revisar">
+        <Card asChild className="order-2 flex min-h-0 min-w-0 flex-col overflow-hidden max-h-[70vh] @4xl:order-1 @4xl:max-h-none"><section aria-label={t('review.list')}>
           <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-gray-100 bg-gray-50 px-4 py-2">
             <Label className="flex-1 cursor-pointer gap-3">
               <Checkbox
@@ -298,17 +290,17 @@ export function ReviewScreen({
                 onCheckedChange={() => setChecked(allChecked ? new Set() : new Set(visibleSelectable.map((row) => row.id)))}
               />
               <span aria-live="polite">
-                {checkedRows.length > 0 ? `${checkedRows.length} ${checkedRows.length === 1 ? 'seleccionado' : 'seleccionados'}` : 'Seleccionar todo'}
+                {checkedRows.length > 0 ? t(checkedRows.length === 1 ? 'review.selected.one' : 'review.selected.many', { count: checkedRows.length }) : t('review.selectAll')}
               </span>
             </Label>
             {checkedRows.length > 0 ? (
               <div className="flex gap-2">
                 <Button variant="outline" size="touch" disabled={busy} onClick={() => void bulk(checkedRows.map((row) => row.id), 'discard')}>
-                  Descartar
+                  {t('review.discard')}
                 </Button>
                 {checkedProposed.length > 0 ? (
                   <Button size="touch" disabled={busy} onClick={() => void bulk(checkedProposed, 'confirm')}>
-                    Confirmar {checkedProposed.length}
+                    {t('review.confirmCount', { count: checkedProposed.length })}
                   </Button>
                 ) : null}
               </div>
@@ -318,14 +310,14 @@ export function ReviewScreen({
           <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
             {ordered.length === 0 ? (
               <div className="p-4">
-                <EmptyNotice>{rows.length === 0 ? 'No hay ítems por revisar.' : 'Ningún ítem coincide con este filtro.'}</EmptyNotice>
+                <EmptyNotice>{rows.length === 0 ? t('review.empty') : t('review.noFilter')}</EmptyNotice>
               </div>
             ) : null}
             {groups.map((group) => {
               const key = group.type ?? 'otros'
               const isCollapsed = collapsed.has(key)
               const groupProposed = group.rows.filter((row) => row.tone === 'propuesto').map((row) => row.id)
-              const groupLabel = group.type ? reviewTypeLabel[group.type] : 'Otros'
+              const groupLabel = group.type ? reviewTypeLabel(group.type, lang) : t('review.other')
               return (
                 <div key={key} role="group" aria-label={groupLabel}>
                   <div className="sticky top-0 z-10 flex min-h-11 items-center justify-between gap-2 border-b border-gray-100 bg-white px-4 text-sm">
@@ -336,7 +328,7 @@ export function ReviewScreen({
                     </Button>
                     {groupProposed.length > 0 ? (
                       <Button variant="link" className="h-11 px-1 text-gray-900 underline" disabled={busy} onClick={() => void bulk(groupProposed, 'confirm')}>
-                        Confirmar {groupProposed.length}
+                        {t('review.confirmCount', { count: groupProposed.length })}
                       </Button>
                     ) : null}
                   </div>
@@ -351,7 +343,7 @@ export function ReviewScreen({
                           }`}
                         >
                           <Checkbox
-                            aria-label={`Seleccionar ${row.id}`}
+                            aria-label={t('review.selectId', { id: row.id })}
                             checked={checked.has(row.id)}
                             disabled={!row.item}
                             onCheckedChange={() => toggle(row.id)}
@@ -377,7 +369,7 @@ export function ReviewScreen({
                             <IdPill id={row.id} />
                             <span className="min-w-0 flex-1 truncate text-gray-900">{row.title}</span>
                             {row.tone === 'error' ? (
-                              <span className="shrink-0 text-xs font-medium text-status-error-text">error :{row.line}</span>
+                              <span className="shrink-0 text-xs font-medium text-status-error-text">{t('review.errorLine', { line: row.line })}</span>
                             ) : (
                               <span className="shrink-0 font-mono text-xs text-gray-400 tabular-nums">:{row.line}</span>
                             )}
@@ -391,7 +383,7 @@ export function ReviewScreen({
             })}
           </div>
           <p className="border-t border-gray-100 px-4 py-3 text-xs text-gray-400 pointer-coarse:hidden">
-            Atajos: J/K moverse · C confirmar y seguir · X descartar · E editar · Espacio seleccionar
+            {t('review.shortcuts')}
           </p>
         </section></Card>
 
@@ -415,7 +407,7 @@ export function ReviewScreen({
           />
         ) : (
           <Card asChild className="order-1 p-6 text-sm text-gray-500 @4xl:order-2"><p>
-            {rows.length === 0 ? 'No hay ítems por revisar. Los propuestos y los archivos con error aparecen acá.' : 'Ningún ítem coincide con este filtro.'}
+            {rows.length === 0 ? t('review.emptyDetail') : t('review.noFilter')}
           </p></Card>
         )}
       </div>
@@ -437,8 +429,6 @@ function revealRowInList(list: HTMLElement, id: string) {
   if (rowRect.top < listRect.top) list.scrollTop -= listRect.top - rowRect.top
   else if (rowRect.bottom > listRect.bottom) list.scrollTop += rowRect.bottom - listRect.bottom
 }
-
-const kindLabel: Record<string, string> = { capa: 'Capa', patron: 'Patrón' }
 
 /**
  * Soft crossfade when `key` changes, without remounting: focus stays on the
@@ -498,6 +488,7 @@ function ReviewDetail({
   onKeepApart: (ids: string[]) => void
   onMerge: (ids: string[]) => void
 }) {
+  const { t, lang } = useUi()
   const item = row.item
   const actions = reviewRowActions(row)
   const busy = pendingId !== null
@@ -507,12 +498,12 @@ function ReviewDetail({
   const detailRef = useCrossfade<HTMLElement>(row.id)
   const referenceLabel =
     refs.length === 0
-      ? 'Las referencias existen'
+      ? t('review.refsOk')
       : missing.length === 0
-        ? `Referencias a ${joinSpanish(refs)} existen`
-        : `Falta ${joinSpanish(missing)}`
+        ? t('review.refsExist', { ids: joinList(lang, refs) })
+        : t('review.refsMissing', { ids: joinList(lang, missing) })
   return (
-    <Card asChild className="@container order-1 min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5 @4xl:order-2"><article ref={detailRef} id="review-detail" aria-label={`Detalle de ${row.id}`}>
+    <Card asChild className="@container order-1 min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5 @4xl:order-2"><article ref={detailRef} id="review-detail" aria-label={t('review.detail', { id: row.id })}>
       <header>
         {/* Same layout for every item: meta and navigation on one row, title below, actions after. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -523,12 +514,12 @@ function ReviewDetail({
           </p>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <span className="mr-1 font-mono text-xs whitespace-nowrap text-gray-500 tabular-nums" aria-live="polite">
-              {position} de {total}
+              {t('review.position', { position, total })}
             </span>
-            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label="Ítem anterior (K)" disabled={!onPrevious} onClick={onPrevious}>
+            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label={t('review.prev')} disabled={!onPrevious} onClick={onPrevious}>
               <ArrowUp size={16} />
             </Button>
-            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label="Ítem siguiente (J)" disabled={!onNext} onClick={onNext}>
+            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label={t('review.next')} disabled={!onNext} onClick={onNext}>
               <ArrowDown size={16} />
             </Button>
           </div>
@@ -538,18 +529,18 @@ function ReviewDetail({
           <div className="mt-4 grid grid-cols-2 gap-2 @md:flex @md:flex-wrap @md:justify-end">
             {actions.discard ? (
               <Button variant="outline" size="touch" disabled={busy} onClick={onDiscard}>
-                Descartar
+                {t('review.discard')}
               </Button>
             ) : null}
             {actions.edit ? (
               <Button variant="outline" size="touch" onClick={onEdit}>
-                Editar
+                {t('review.edit')}
               </Button>
             ) : null}
             {actions.confirm ? (
               <Button size="touch" className="col-span-2 -order-1 justify-center @md:order-none" disabled={busy} onClick={onConfirm}>
                 <Check size={16} />
-                {confirming ? 'Confirmando…' : 'Confirmar y seguir'}
+                {confirming ? t('review.confirming') : t('review.confirmContinue')}
               </Button>
             ) : null}
           </div>
@@ -559,16 +550,16 @@ function ReviewDetail({
       {row.tone === 'error' ? (
         <Alert variant="error" className="mt-4 px-3 py-2">
           <AlertDescription>
-            {row.message} · línea {row.line}
+            {t('attention.line', { message: row.message, line: row.line })}
           </AlertDescription>
         </Alert>
       ) : item ? (
         <>
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-gray-100 px-3 py-2.5 text-sm text-gray-700">
-            <li className="inline-flex items-center gap-1.5"><Check size={14} /> Formato válido</li>
+            <li className="inline-flex items-center gap-1.5"><Check size={14} /> {t('review.formatOk')}</li>
             <li className="inline-flex items-center gap-1.5">
               {duplicateTitle(data, item) ? <X size={14} className="text-status-error" /> : <Check size={14} />}
-              {duplicateTitle(data, item) ? 'Hay un duplicado parecido' : 'Sin duplicados parecidos'}
+              {duplicateTitle(data, item) ? t('review.duplicate') : t('review.noDuplicate')}
             </li>
             <li className="inline-flex items-center gap-1.5">
               {missing.length === 0 ? <Check size={14} /> : <X size={14} className="text-status-error" />}
@@ -580,9 +571,7 @@ function ReviewDetail({
             <div className="mt-4">
               <AmberNotice icon={<CircleAlert size={18} />}>
                 <p className="font-semibold">
-                  {item.type === 'BR'
-                    ? 'Ya hay reglas confirmadas en el mismo alcance — revisa que no haya contradicción antes de confirmar'
-                    : 'Ya hay ítems confirmados en el mismo alcance — revisa que no haya contradicción antes de confirmar'}
+                  {item.type === 'BR' ? t('review.overlapBR') : t('review.overlapOther')}
                 </p>
                 <ul className="mt-3 space-y-3">
                   {overlaps.map((id) => {
@@ -601,11 +590,11 @@ function ReviewDetail({
                         {item.type === 'BR' && confirmed.when && confirmed.then ? (
                           <div className="mt-1.5 grid min-w-0 gap-2 @md:grid-cols-2">
                             <p className="min-w-0 break-words">
-                              <span className="text-gray-500">Si </span>
+                              <span className="text-gray-500">{t('if')} </span>
                               {confirmed.when}
                             </p>
                             <p className="min-w-0 break-words">
-                              <span className="text-gray-500">Entonces </span>
+                              <span className="text-gray-500">{t('then')} </span>
                               {confirmed.then}
                             </p>
                           </div>
@@ -622,14 +611,14 @@ function ReviewDetail({
 
           {item.reviewNote ? (
             <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
-              <p className="font-medium text-gray-900">Volvió a revisión</p>
+              <p className="font-medium text-gray-900">{t('review.sentBack')}</p>
               <p className="mt-0.5 whitespace-pre-line text-gray-600">{item.reviewNote}</p>
             </div>
           ) : null}
 
-          {severityNotice(item) ? (
+          {severityNotice(item, lang) ? (
             <div className="mt-4">
-              <AmberNotice icon={<CircleAlert size={18} />}>{severityNotice(item)}</AmberNotice>
+              <AmberNotice icon={<CircleAlert size={18} />}>{severityNotice(item, lang)}</AmberNotice>
             </div>
           ) : null}
 
@@ -640,44 +629,44 @@ function ReviewDetail({
                 actions={
                   <>
                     <Button variant="outline" size="touch" onClick={() => onKeepApart(siblings)}>
-                      Mantener separadas
+                      {t('review.keepApart')}
                     </Button>
                     <Button
                       variant="outline" size="touch"
                       disabled={busy}
-                      title={`Se queda ${row.id} y se descarta ${joinSpanish(siblings)}`}
+                      title={t('review.mergeTitle', { id: row.id, ids: joinList(lang, siblings) })}
                       onClick={() => onMerge(siblings)}
                     >
-                      Unir
+                      {t('review.merge')}
                     </Button>
                   </>
                 }
               >
-                <span className="font-semibold">{joinSpanish([row.id, ...siblings])} salen de la misma línea.</span> ¿Son una sola regla?
+                <span className="font-semibold">{t('review.sameLine', { ids: joinList(lang, [row.id, ...siblings]) })}</span>{t('review.sameRule')}
               </AmberNotice>
             </div>
           ) : null}
 
           <div className="mt-5 text-sm">
             <SeverityDetail item={item} />
-            <Detail label="Alcance" value={scopeText(item.scope)} />
-            <Detail label="Origen" value={item.origin} />
-            <Detail label="Definición" value={item.definition} />
-            <Detail label="Decisión" value={item.decision} />
-            <Detail label="Por qué" value={item.reason} />
-            <Detail label="Descartada" value={item.rejectedAlternative} />
-            <Detail label="Capa" value={item.layer} />
-            <Detail label="Clase" value={item.kind ? kindLabel[item.kind] : undefined} />
+            <Detail label={t('field.scope')} value={scopeText(item.scope, lang)} />
+            <Detail label={t('field.origin')} value={item.origin} />
+            <Detail label={t('field.definition')} value={item.definition} />
+            <Detail label={t('field.decision')} value={item.decision} />
+            <Detail label={t('field.reason')} value={item.reason} />
+            <Detail label={t('field.rejected')} value={item.rejectedAlternative} />
+            <Detail label={t('field.layer')} value={item.layer} />
+            <Detail label={t('field.kind')} value={item.kind ? t(item.kind === 'patron' ? 'kind.patronTitle' : 'kind.capaTitle') : undefined} />
             {item.stance ? (
               <div className={detailRowClass}>
-                <span className="text-gray-400">Postura</span>
+                <span className="text-gray-400">{t('field.stance')}</span>
                 <StanceTag stance={item.stance} />
               </div>
             ) : null}
-            <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order !== undefined ? ` · ${item.order}` : ''}` : undefined} />
-            <Detail label="Comando" value={item.command} />
+            <Detail label={t('field.flow')} value={item.flow ? `${item.flow}${item.order !== undefined ? ` · ${item.order}` : ''}` : undefined} />
+            <Detail label={t('field.command')} value={item.command} />
             <div className={detailRowClass}>
-              <span className="text-gray-400">Archivo</span>
+              <span className="text-gray-400">{t('field.file')}</span>
               <Button variant="link" size="auto" className="min-w-0 justify-start font-mono text-[13px] font-normal break-all text-gray-700" onClick={() => onOpenItem(item.id)}>
                 {itemPath(item.id)}
               </Button>
@@ -688,18 +677,18 @@ function ReviewDetail({
           {item.when && item.then ? (
             <div className="mt-4 grid min-w-0 gap-3 @md:grid-cols-2">
               <div className="min-w-0 rounded-lg border border-gray-200 p-3">
-                <p className="text-xs text-gray-400">Si</p>
+                <p className="text-xs text-gray-400">{t('if')}</p>
                 <p className="mt-1 font-medium break-words">{item.when}</p>
               </div>
               <div className="min-w-0 rounded-lg border border-gray-200 p-3">
-                <p className="text-xs text-gray-400">Entonces</p>
+                <p className="text-xs text-gray-400">{t('then')}</p>
                 <p className="mt-1 font-medium break-words">{item.then}</p>
               </div>
             </div>
           ) : null}
           {item.relations && item.relations.length > 0 ? (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-gray-400">Relaciones</span>
+              <span className="text-gray-400">{t('review.relations')}</span>
               {item.relations.map((relation) => (
                 <span key={relation.target} className="rounded-lg border border-gray-200 px-2.5 py-1 text-gray-900">
                   {titleOf(data, relation.target)} {cardinalityLabel(relation.cardinality)} {item.title}
@@ -739,6 +728,7 @@ export function TypeScreen({
   onReview: (id: string) => void
   onSendBack: (ids: string[]) => Promise<boolean>
 }) {
+  const { t, lang } = useUi()
   const actions: RowActions = { busy: pendingId !== null, onOpenItem, onEdit, onReview, onSendBack }
   const items = data.items.filter((item) => item.type === type)
   const rejected = (data.rejected ?? []).filter((item) => item.type === type)
@@ -748,7 +738,7 @@ export function TypeScreen({
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{typeTitle[type]}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{typeTitle(lang, type)}</h1>
         <div className="mt-5">
           <MissingContextNotice />
         </div>
@@ -759,17 +749,17 @@ export function TypeScreen({
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{typeTitle[type]}</h1>
-          {total > 0 ? <p className="mt-1 text-sm text-gray-500">{typeIntro(type, total, confirmed, proposed, rejected.length)}</p> : null}
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{typeTitle(lang, type)}</h1>
+          {total > 0 ? <p className="mt-1 text-sm text-gray-500">{typeIntro(type, total, confirmed, proposed, rejected.length, t)}</p> : null}
         </div>
       </div>
       <div className="mt-5 space-y-4">
-        {type === 'BR' && items.length === 0 ? <EmptyPanel>Todavía no hay reglas de negocio.</EmptyPanel> : null}
+        {type === 'BR' && items.length === 0 ? <EmptyPanel>{t('type.empty.BR')}</EmptyPanel> : null}
         {type === 'BR' && items.length > 0 ? <BusinessView items={items} actions={actions} /> : null}
         {type === 'AR' ? <ArchitectureView data={data} items={items} actions={actions} /> : null}
-        {type === 'DT' && items.length === 0 ? <EmptyPanel>Todavía no hay estructuras de datos.</EmptyPanel> : null}
+        {type === 'DT' && items.length === 0 ? <EmptyPanel>{t('type.empty.DT')}</EmptyPanel> : null}
         {type === 'DT' && items.length > 0 ? <EntityView items={items} actions={actions} /> : null}
-        {type === 'HR' && total === 0 ? <EmptyPanel>Todavía no hay reglas de calidad.</EmptyPanel> : null}
+        {type === 'HR' && total === 0 ? <EmptyPanel>{t('type.empty.HR')}</EmptyPanel> : null}
         {type === 'HR' && total > 0 ? <QualityView items={items} rejected={rejected} actions={actions} /> : null}
       </div>
     </div>
@@ -777,6 +767,7 @@ export function TypeScreen({
 }
 
 function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActions }) {
+  const { t } = useUi()
   const { onOpenItem } = actions
   const selection = useRowSelection(items)
   const [filter, setFilter] = useState<'all' | 'confirmado' | 'propuesto'>('all')
@@ -788,36 +779,36 @@ function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActi
     <>
       <Card asChild className="p-4"><section>
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold">Tabla de decisión</h2>
+          <h2 className="font-semibold">{t('br.table')}</h2>
           <Segmented
-            label="Filtrar reglas por estado"
+            label={t('br.filter')}
             value={filter}
             onChange={setFilter}
             options={[
-              { value: 'all', label: 'Todas', count: items.length },
-              { value: 'confirmado', label: 'Confirmadas', count: items.filter((item) => item.status === 'confirmado').length },
-              { value: 'propuesto', label: 'Propuestas', count: items.filter((item) => item.status === 'propuesto').length },
+              { value: 'all', label: t('br.all'), count: items.length },
+              { value: 'confirmado', label: t('br.confirmed'), count: items.filter((item) => item.status === 'confirmado').length },
+              { value: 'propuesto', label: t('br.proposed'), count: items.filter((item) => item.status === 'propuesto').length },
             ]}
           />
         </header>
-        <SendBackStrip selection={selection} items={items} noun={['regla seleccionada', 'reglas seleccionadas']} actions={actions} />
+        <SendBackStrip selection={selection} items={items} noun={['br.selected.one', 'br.selected.many']} actions={actions} />
         <Table className="stack-table w-full text-left text-sm">
           <TableHeader className="text-xs text-gray-400">
             <TableRow className="border-gray-100 hover:bg-transparent">
-              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={rows.map((item) => item.id)} label="Seleccionar todas las reglas" /></TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">ID</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Si</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Entonces</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Flujo</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Estado</TableHead>
-              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">Acciones</span></TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={rows.map((item) => item.id)} label={t('br.selectAll')} /></TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('br.id')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('if')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('then')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('field.flow')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('br.status')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">{t('br.actions')}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={7} className="p-0 whitespace-normal py-3 text-gray-500">
-                  Ninguna regla coincide con este filtro.
+                  {t('br.noFilter')}
                 </TableCell>
               </TableRow>
             ) : null}
@@ -825,10 +816,10 @@ function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActi
               <TableRow key={item.id} className="cursor-pointer border-gray-100" data-state={selection.has(item.id) ? 'selected' : undefined} onClick={() => onOpenItem(item.id)}>
                 <TableCell data-cell="select" className="p-0 whitespace-normal py-1"><RowCheckbox selection={selection} id={item.id} /></TableCell>
                 <TableCell className="p-0 whitespace-normal py-3 pr-3"><IdPill id={item.id} /></TableCell>
-                <TableCell data-label="Si" className="p-0 whitespace-normal py-3 pr-3">{item.when}</TableCell>
-                <TableCell data-label="Entonces" className="p-0 whitespace-normal py-3 pr-3">{item.then}</TableCell>
-                <TableCell data-label="Flujo" className="p-0 whitespace-normal py-3 pr-3 text-xs whitespace-nowrap text-gray-500">{item.flow ? `${item.flow} · paso ${item.order ?? '?'}` : 'Sin flujo'}</TableCell>
-                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
+                <TableCell data-label={t('if')} className="p-0 whitespace-normal py-3 pr-3">{item.when}</TableCell>
+                <TableCell data-label={t('then')} className="p-0 whitespace-normal py-3 pr-3">{item.then}</TableCell>
+                <TableCell data-label={t('field.flow')} className="p-0 whitespace-normal py-3 pr-3 text-xs whitespace-nowrap text-gray-500">{item.flow ? t('br.step', { flow: item.flow, order: item.order ?? '?' }) : t('br.noFlow')}</TableCell>
+                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
                 <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right"><ItemRowMenu item={item} actions={actions} /></TableCell>
               </TableRow>
             ))}
@@ -843,6 +834,7 @@ function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActi
 }
 
 function ArchitectureView({ data, items, actions }: { data: BoardData; items: BoardItem[]; actions: RowActions }) {
+  const { t } = useUi()
   const { onOpenItem } = actions
   const patterns = items.filter((item) => item.kind === 'patron' || item.stance)
   const selection = useRowSelection(patterns)
@@ -850,12 +842,12 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
     <>
       <Card asChild className="p-4"><section>
         <h2 className="font-semibold break-words">
-          Capas{' '}
+          {t('ar.layers')}{' '}
           <span className="font-normal text-gray-400">
-            {data.layers.length === 0 ? 'sin capas en la configuración' : `layers: [${data.layers.join(', ')}]`}
+            {data.layers.length === 0 ? t('ar.noLayersConfig') : t('ar.layersList', { layers: data.layers.join(', ') })}
           </span>
         </h2>
-        {data.layers.length === 0 ? <p className="mt-4 text-sm text-gray-500">Todavía no hay capas. Se declaran en Ajustes.</p> : null}
+        {data.layers.length === 0 ? <p className="mt-4 text-sm text-gray-500">{t('ar.noLayersYet')}</p> : null}
         {data.layers.length > 0 ? (
           <div className="mt-4">
             <LayerStack layers={data.layers} items={items} showUnlayered={false} onOpenItem={onOpenItem} />
@@ -863,21 +855,21 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
         ) : null}
       </section></Card>
       <Card asChild className="p-4"><section>
-        <h2 className="mb-3 font-semibold">Patrones</h2>
-        {patterns.length === 0 ? <p className="text-sm text-gray-500">Todavía no hay patrones.</p> : null}
+        <h2 className="mb-3 font-semibold">{t('ar.patterns')}</h2>
+        {patterns.length === 0 ? <p className="text-sm text-gray-500">{t('ar.noPatterns')}</p> : null}
         {patterns.length > 0 ? (
         <>
-        <SendBackStrip selection={selection} items={patterns} noun={['patrón seleccionado', 'patrones seleccionados']} actions={actions} />
+        <SendBackStrip selection={selection} items={patterns} noun={['ar.selected.one', 'ar.selected.many']} actions={actions} />
         <Table className="stack-table w-full text-left text-sm">
           <TableHeader className="text-xs text-gray-400">
             <TableRow className="border-gray-100 hover:bg-transparent">
-              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={patterns.map((item) => item.id)} label="Seleccionar todos los patrones" /></TableHead>
-              <TableHead className="h-auto px-0 text-inherit w-24 pr-4 pb-2 font-medium">ID</TableHead>
-              <TableHead className="h-auto px-0 text-inherit w-28 pr-4 pb-2 font-medium">Postura</TableHead>
-              <TableHead className="h-auto px-0 text-inherit w-[34%] pr-6 pb-2 font-medium">Patrón</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pr-6 pb-2 font-medium">Por qué</TableHead>
-              <TableHead className="h-auto px-0 text-inherit w-28 pr-2 pb-2 font-medium">Estado</TableHead>
-              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">Acciones</span></TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={patterns.map((item) => item.id)} label={t('ar.selectAll')} /></TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-24 pr-4 pb-2 font-medium">{t('br.id')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-28 pr-4 pb-2 font-medium">{t('field.stance')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-[34%] pr-6 pb-2 font-medium">{t('ar.pattern')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pr-6 pb-2 font-medium">{t('field.reason')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-28 pr-2 pb-2 font-medium">{t('br.status')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">{t('br.actions')}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -885,14 +877,14 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
               <TableRow key={item.id} className="cursor-pointer border-gray-100" data-state={selection.has(item.id) ? 'selected' : undefined} onClick={() => onOpenItem(item.id)}>
                 <TableCell data-cell="select" className="p-0 whitespace-normal py-1 align-middle"><RowCheckbox selection={selection} id={item.id} /></TableCell>
                 <TableCell className="p-0 whitespace-normal py-3.5 pr-4 align-middle whitespace-nowrap"><IdPill id={item.id} /></TableCell>
-                <TableCell data-label="Postura" className="p-0 whitespace-normal py-3.5 pr-4 align-middle whitespace-nowrap">
+                <TableCell data-label={t('field.stance')} className="p-0 whitespace-normal py-3.5 pr-4 align-middle whitespace-nowrap">
                   <StanceTag stance={item.stance === 'evitar' ? 'evitar' : 'usar'} />
                 </TableCell>
-                <TableCell data-label="Patrón" className="p-0 whitespace-normal py-3.5 pr-6 align-middle leading-5 font-medium text-gray-900">{item.title}</TableCell>
-                <TableCell data-label="Por qué" className="p-0 whitespace-normal py-3.5 pr-6 align-middle leading-5 text-gray-500">
+                <TableCell data-label={t('ar.pattern')} className="p-0 whitespace-normal py-3.5 pr-6 align-middle leading-5 font-medium text-gray-900">{item.title}</TableCell>
+                <TableCell data-label={t('field.reason')} className="p-0 whitespace-normal py-3.5 pr-6 align-middle leading-5 text-gray-500">
                   {item.body ? <span className="line-clamp-2" title={plainBody(item.body)}><InlineMarkdown text={item.body} /></span> : '—'}
                 </TableCell>
-                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3.5 pr-2 align-middle whitespace-nowrap"><ItemStatus item={item} /></TableCell>
+                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3.5 pr-2 align-middle whitespace-nowrap"><ItemStatus item={item} /></TableCell>
                 <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right align-middle"><ItemRowMenu item={item} actions={actions} /></TableCell>
               </TableRow>
             ))}
@@ -935,6 +927,7 @@ function plainBody(text: string, keepCode = false): string {
 }
 
 function EntityView({ items, actions }: { items: BoardItem[]; actions: RowActions }) {
+  const { t } = useUi()
   const { onOpenItem } = actions
   const [selectedId, setSelectedId] = useState(
     items.find((item) => item.status === 'confirmado' && item.fields?.some((field) => field.rule))?.id ?? items[0]?.id ?? '',
@@ -944,9 +937,9 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
     <>
       <Card asChild className="p-4"><section>
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-gray-900">Entidades y relaciones</h2>
+          <h2 className="font-semibold text-gray-900">{t('dt.entities')}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-gray-400">Exportar</span>
+            <span className="text-sm text-gray-400">{t('dt.export')}</span>
             <Button variant="outline" size="xs" onClick={() => downloadText('entidades.svg', entitySvg(items), 'image/svg+xml')}>
               SVG
             </Button>
@@ -970,22 +963,22 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
             </p>
             <span className="flex flex-wrap items-center gap-3">
               <Button variant="link" className="h-11 px-1 text-gray-900 underline" onClick={() => onOpenItem(selected.id)}>
-                Abrir ficha
+                {t('dt.open')}
               </Button>
               {selected.status === 'confirmado' ? (
                 <Button variant="outline" size="touch" disabled={actions.busy} onClick={() => void actions.onSendBack([selected.id])}>
                   <SquareCheck size={16} />
-                  Volver a revisión
+                  {t('dt.sendBack')}
                 </Button>
               ) : (
                 <Button variant="outline" size="touch" onClick={() => actions.onReview(selected.id)}>
-                  Revisar
+                  {t('dt.review')}
                 </Button>
               )}
             </span>
           </header>
           <FieldTable item={selected} />
-          <p className="mt-3 text-xs text-gray-400">Fuente: {PROJECT_DIR}/{selected.source.replace('#L', ':')}</p>
+          <p className="mt-3 text-xs text-gray-400">{t('dt.source', { path: `${PROJECT_DIR}/${selected.source.replace('#L', ':')}` })}</p>
         </section></Card>
       ) : null}
     </>
@@ -1001,6 +994,7 @@ const PIPELINE_PREVIEW = 4
  * rows and a button for the rest, so a long column never pushes the next one off screen.
  */
 function PipelineColumn({ moment, items, onOpenItem }: { moment: string; items: BoardItem[]; onOpenItem: (id: string) => void }) {
+  const { t } = useUi()
   const [expanded, setExpanded] = useState(false)
   const [fade, setFade] = useState(false)
   const body = useRef<HTMLDivElement>(null)
@@ -1024,8 +1018,8 @@ function PipelineColumn({ moment, items, onOpenItem }: { moment: string; items: 
   return (
     <PreviewSection
       icon={pipelineIcon[moment] ?? ListChecks}
-      label={momentTitle[moment] ?? moment}
-      hint={momentHint[moment]}
+      label={momentTitle(moment, t)}
+      hint={momentHint(moment, t)}
       count={items.length}
       className="relative @3xl:flex-1 @3xl:basis-0"
       bodyRef={body}
@@ -1046,14 +1040,14 @@ function PipelineColumn({ moment, items, onOpenItem }: { moment: string; items: 
               aria-expanded={expanded}
               onClick={() => setExpanded((value) => !value)}
             >
-              {expanded ? 'Mostrar menos' : `Ver ${hidden === 1 ? 'otra regla' : `las ${items.length} reglas`}`}
+              {expanded ? t('hr.showLess') : hidden === 1 ? t('hr.showOne') : t('hr.showAll', { count: items.length })}
               <ChevronDown size={14} className={expanded ? 'rotate-180' : ''} aria-hidden="true" />
             </Button>
           ) : null}
         </>
       }
     >
-      {items.length === 0 ? <li className="px-3 py-2.5 text-[13px] text-gray-400">Sin reglas en este momento.</li> : null}
+      {items.length === 0 ? <li className="px-3 py-2.5 text-[13px] text-gray-400">{t('hr.noRules')}</li> : null}
       {items.map((item, index) => (
         <PreviewRow
           key={item.id}
@@ -1078,6 +1072,7 @@ const pipelineIcon: Record<string, LucideIcon> = {
 }
 
 function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejected: RejectedItem[]; actions: RowActions }) {
+  const { t } = useUi()
   const { onOpenItem } = actions
   const selection = useRowSelection(items)
   const moments = ['commit', 'tarea', 'merge']
@@ -1085,22 +1080,22 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
     <>
       {rejected.map((item) => (
         <Alert key={item.id} variant="error" className="flex flex-wrap items-center justify-between gap-3 rounded-xl">
-          <span>{item.id} {item.title} no se puede leer: en la línea {item.line}, when: {item.message}</span>
-          <Button variant="outline" onClick={() => onOpenItem(item.id)}>Abrir archivo</Button>
+          <span>{t('hr.unreadable', { id: item.id, title: item.title, line: item.line, message: item.message })}</span>
+          <Button variant="outline" onClick={() => onOpenItem(item.id)}>{t('board.openFile')}</Button>
         </Alert>
       ))}
       <Card asChild className="p-4"><section>
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-gray-900">Pipeline</h2>
+          <h2 className="font-semibold text-gray-900">{t('hr.pipeline')}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-gray-400">Exportar</span>
-            <Button variant="outline" size="xs" onClick={() => downloadText('pipeline.svg', pipelineSvg(items), 'image/svg+xml')}>
+            <span className="text-sm text-gray-400">{t('dt.export')}</span>
+            <Button variant="outline" size="xs" onClick={() => downloadText('pipeline.svg', pipelineSvg(items, t), 'image/svg+xml')}>
               SVG
             </Button>
-            <Button variant="outline" size="xs" onClick={() => void downloadPipelinePng(items)}>
+            <Button variant="outline" size="xs" onClick={() => void downloadPipelinePng(items, t)}>
               PNG
             </Button>
-            <Button variant="outline" size="xs" onClick={() => downloadText('pipeline.mmd', pipelineMermaid(items), 'text/plain')}>
+            <Button variant="outline" size="xs" onClick={() => downloadText('pipeline.mmd', pipelineMermaid(items, t), 'text/plain')}>
               Mermaid
             </Button>
           </div>
@@ -1120,25 +1115,25 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
         </div>
       </section></Card>
       <Card asChild className="p-4"><section>
-        <h2 className="mb-3 font-semibold">Comandos</h2>
-        <SendBackStrip selection={selection} items={items} noun={['regla seleccionada', 'reglas seleccionadas']} actions={actions} />
+        <h2 className="mb-3 font-semibold">{t('hr.commands')}</h2>
+        <SendBackStrip selection={selection} items={items} noun={['br.selected.one', 'br.selected.many']} actions={actions} />
         <Table className="stack-table w-full text-left text-sm">
           <TableHeader className="text-xs text-gray-400">
             <TableRow className="border-gray-100 hover:bg-transparent">
-              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={items.map((item) => item.id)} label="Seleccionar todos los comandos" /></TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">ID</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Regla</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Comando</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Momento</TableHead>
-              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Estado</TableHead>
-              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">Acciones</span></TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-10 pb-2 font-medium"><HeaderCheckbox selection={selection} ids={items.map((item) => item.id)} label={t('hr.selectAll')} /></TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('br.id')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('hr.rule')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('field.command')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('hr.moment')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('br.status')}</TableHead>
+              <TableHead className="h-auto px-0 text-inherit w-12 pb-2"><span className="sr-only">{t('br.actions')}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.length === 0 && rejected.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={7} className="p-0 whitespace-normal py-3 text-gray-500">
-                  Todavía no hay reglas de calidad.
+                  {t('type.empty.HR')}
                 </TableCell>
               </TableRow>
             ) : null}
@@ -1146,10 +1141,10 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
               <TableRow key={item.id} className="cursor-pointer border-gray-100" data-state={selection.has(item.id) ? 'selected' : undefined} onClick={() => onOpenItem(item.id)}>
                 <TableCell data-cell="select" className="p-0 whitespace-normal py-1"><RowCheckbox selection={selection} id={item.id} /></TableCell>
                 <TableCell className="p-0 whitespace-normal py-3"><IdPill id={item.id} /></TableCell>
-                <TableCell data-label="Regla" className="p-0 whitespace-normal py-3">{item.title}</TableCell>
-                <TableCell data-label="Comando" className="p-0 whitespace-normal py-3 font-mono text-xs">{item.command}</TableCell>
-                <TableCell data-label="Momento" className="p-0 whitespace-normal py-3">{item.when ? momentTitle[item.when] : '—'}</TableCell>
-                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
+                <TableCell data-label={t('hr.rule')} className="p-0 whitespace-normal py-3">{item.title}</TableCell>
+                <TableCell data-label={t('field.command')} className="p-0 whitespace-normal py-3 font-mono text-xs">{item.command}</TableCell>
+                <TableCell data-label={t('hr.moment')} className="p-0 whitespace-normal py-3">{item.when ? momentTitle(item.when, t) : '—'}</TableCell>
+                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
                 <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right"><ItemRowMenu item={item} actions={actions} /></TableCell>
               </TableRow>
             ))}
@@ -1157,10 +1152,10 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
               <TableRow key={item.id} className="border-gray-100 hover:bg-transparent">
                 <TableCell data-cell="select" className="p-0 whitespace-normal py-1" />
                 <TableCell className="p-0 whitespace-normal py-3"><IdPill id={item.id} /></TableCell>
-                <TableCell data-label="Regla" className="p-0 whitespace-normal py-3">{item.title}</TableCell>
-                <TableCell data-label="Comando" className="p-0 whitespace-normal py-3 font-mono text-xs">{item.command ?? '—'}</TableCell>
-                <TableCell data-label="Momento" className="p-0 whitespace-normal py-3">—</TableCell>
-                <TableCell data-label="Estado" className="p-0 whitespace-normal py-3"><StatusTag tone="error" /></TableCell>
+                <TableCell data-label={t('hr.rule')} className="p-0 whitespace-normal py-3">{item.title}</TableCell>
+                <TableCell data-label={t('field.command')} className="p-0 whitespace-normal py-3 font-mono text-xs">{item.command ?? '—'}</TableCell>
+                <TableCell data-label={t('hr.moment')} className="p-0 whitespace-normal py-3">—</TableCell>
+                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3"><StatusTag tone="error" /></TableCell>
                 <TableCell className="p-0 whitespace-normal py-1" />
               </TableRow>
             ))}
@@ -1171,24 +1166,24 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
   )
 }
 
-function pipelineRows(items: BoardItem[]) {
+function pipelineRows(items: BoardItem[], t: ReturnType<typeof useUi>['t']) {
   return ['commit', 'tarea', 'merge'].map((moment) => ({
-    title: momentTitle[moment] ?? moment,
-    hint: momentHint[moment] ?? '',
+    title: momentTitle(moment, t),
+    hint: momentHint(moment, t) ?? '',
     rules: items.filter((item) => item.when === moment),
   }))
 }
 
-function pipelineMermaid(items: BoardItem[]): string {
-  const nodes = pipelineRows(items).map((row) => {
+function pipelineMermaid(items: BoardItem[], t: ReturnType<typeof useUi>['t']): string {
+  const nodes = pipelineRows(items, t).map((row) => {
     const body = row.rules.map((rule) => `${rule.id} ${rule.title}\\n${rule.command ?? ''}`).join('\\n')
     return `${row.title}["${row.title}\\n${row.hint}\\n${body}"]`
   })
   return `flowchart LR\n  ${nodes.join(' --> ')}`
 }
 
-function pipelineSvg(items: BoardItem[]): string {
-  const rows = pipelineRows(items)
+function pipelineSvg(items: BoardItem[], t: ReturnType<typeof useUi>['t']): string {
+  const rows = pipelineRows(items, t)
   const c = diagramPalette()
   const width = 300
   const height = 150
@@ -1266,8 +1261,8 @@ function entitySvg(items: BoardItem[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${marker}${lines}${boxes}</svg>`
 }
 
-async function downloadPipelinePng(items: BoardItem[]) {
-  await downloadSvgPng('pipeline.png', pipelineSvg(items))
+async function downloadPipelinePng(items: BoardItem[], t: ReturnType<typeof useUi>['t']) {
+  await downloadSvgPng('pipeline.png', pipelineSvg(items, t))
 }
 
 async function downloadSvgPng(filename: string, svg: string) {
@@ -1338,6 +1333,7 @@ export function ItemScreen({
   onOpenType: (type: ItemType) => void
   onSendBack: (note: string) => Promise<boolean>
 }) {
+  const { t, lang } = useUi()
   const [sendingBack, setSendingBack] = useState(false)
   const [note, setNote] = useState('')
   const fileRef = useRef<HTMLElement>(null)
@@ -1358,20 +1354,20 @@ export function ItemScreen({
   if (!item && rejected) {
     return (
       <div>
-        <BackButton onClick={onBack}>Volver</BackButton>
+        <BackButton onClick={onBack}>{t('item.back')}</BackButton>
         <h1 className="mt-5 text-2xl font-semibold break-words sm:text-[28px]">{rejected.title}</h1>
         <Alert variant="error" className="mt-3 px-3 py-2">
           <AlertDescription>
-            {rejected.id} no se puede leer: en la línea {rejected.line}, {rejected.field}: {rejected.message}
+            {t('item.unreadable', { id: rejected.id, line: rejected.line, field: rejected.field, message: rejected.message })}
           </AlertDescription>
         </Alert>
       </div>
     )
   }
-  if (!item) return <p className="text-sm text-gray-500">Ese ítem no está en el contexto.</p>
+  if (!item) return <p className="text-sm text-gray-500">{t('item.missing')}</p>
   return (
     <div>
-      <BackButton onClick={onBack}>{typeTitle[item.type]}</BackButton>
+      <BackButton onClick={onBack}>{typeTitle(lang, item.type)}</BackButton>
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm text-gray-500">
@@ -1382,11 +1378,11 @@ export function ItemScreen({
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="touch" onClick={onEdit}>
-            Editar
+            {t('review.edit')}
           </Button>
           {item.type === 'BR' || item.type === 'DT' ? (
             <Button variant="outline" size="touch" onClick={() => onOpenType(item.type)}>
-              Ver en el diagrama
+              {t('item.diagram')}
             </Button>
           ) : null}
           {item.status === 'confirmado' ? (
@@ -1397,12 +1393,12 @@ export function ItemScreen({
               onClick={() => setSendingBack((value) => !value)}
             >
               <SquareCheck size={16} />
-              Volver a revisión
+              {t('item.sendBack')}
             </Button>
           ) : (
             <Button variant="outline" size="touch" onClick={() => onReview(item.id)}>
               <SquareCheck size={16} />
-              Revisar
+              {t('item.review')}
             </Button>
           )}
         </div>
@@ -1411,19 +1407,18 @@ export function ItemScreen({
       {sendingBack && item.status === 'confirmado' ? (
         <Card asChild className="mt-5 border-gray-900 p-6"><section id="send-back-panel" aria-labelledby="send-back-title">
           <h2 id="send-back-title" className="font-semibold text-gray-900">
-            Volver {item.id} a revisión
+            {t('item.sendBackTitle', { id: item.id })}
           </h2>
-          <p className="mt-1 text-sm text-gray-500">Pasa a propuesto y aparece en Revisión. Puedes volver a confirmarla cuando quieras.</p>
+          <p className="mt-1 text-sm text-gray-500">{t('item.sendBackBody')}</p>
           {generatedFilesWith(data, item.id).length > 0 ? (
             <div className="mt-4">
               <AmberNotice icon={<CircleAlert size={18} />}>
-                Está en {joinSpanish(generatedFilesWith(data, item.id).map((file) => file))}. Al generar de nuevo, saldrá de{' '}
-                {generatedFilesWith(data, item.id).length === 1 ? 'ese archivo' : 'esos archivos'}.
+                {t(generatedFilesWith(data, item.id).length === 1 ? 'item.inFiles.one' : 'item.inFiles.many', { files: joinList(lang, generatedFilesWith(data, item.id)) })}
               </AmberNotice>
             </div>
           ) : null}
           <Label className="mt-4 font-normal text-gray-900" htmlFor="review-note">
-            Motivo (opcional)
+            {t('item.reason')}
           </Label>
           <Textarea
             id="review-note"
@@ -1431,7 +1426,7 @@ export function ItemScreen({
             value={note}
             maxLength={2000}
             rows={3}
-            placeholder="Ej.: la regla cambió con el nuevo plan de membresías"
+            placeholder={t('item.reasonPlaceholder')}
             className="mt-2 min-h-0 resize-y bg-white"
             onChange={(event) => setNote(event.target.value)}
             onKeyDown={(event) => {
@@ -1440,7 +1435,7 @@ export function ItemScreen({
           />
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="outline" size="touch" onClick={() => setSendingBack(false)}>
-              Cancelar
+              {t('review.cancel')}
             </Button>
             <Button
               size="touch"
@@ -1455,7 +1450,7 @@ export function ItemScreen({
               }}
             >
               <SquareCheck size={16} />
-              Volver a revisión
+              {t('item.sendBack')}
             </Button>
           </div>
         </section></Card>
@@ -1465,38 +1460,38 @@ export function ItemScreen({
         <div className="@container min-w-0 space-y-4">
           {item.when ? (
             <div className="grid min-w-0 gap-3 @md:grid-cols-2">
-              <Card className="min-w-0 p-4"><p className="text-xs text-gray-400">Si</p><p className="mt-1 text-lg font-medium break-words">{item.when}</p></Card>
-              <Card className="min-w-0 p-4"><p className="text-xs text-gray-400">Entonces</p><p className="mt-1 text-lg font-medium break-words">{item.then}</p></Card>
+              <Card className="min-w-0 p-4"><p className="text-xs text-gray-400">{t('if')}</p><p className="mt-1 text-lg font-medium break-words">{item.when}</p></Card>
+              <Card className="min-w-0 p-4"><p className="text-xs text-gray-400">{t('then')}</p><p className="mt-1 text-lg font-medium break-words">{item.then}</p></Card>
             </div>
           ) : null}
           <Card asChild className="@container min-w-0 p-4 text-sm"><section>
-            <h2 className="mb-3 font-semibold">Detalles</h2>
+            <h2 className="mb-3 font-semibold">{t('item.details')}</h2>
             <SeverityDetail item={item} />
-            <Detail label="Alcance" value={scopeText(item.scope)} />
-            <Detail label="Origen" value={item.origin} />
-            <Detail label="Definición" value={item.definition} />
-            <Detail label="Decisión" value={item.decision} />
-            <Detail label="Por qué" value={item.reason} />
-            <Detail label="Descartada" value={item.rejectedAlternative} />
-            <Detail label="Flujo" value={item.flow ? `${item.flow}${item.order ? ` · paso ${item.order}` : ''}` : undefined} />
-            <Detail label="Capa" value={item.layer} />
+            <Detail label={t('field.scope')} value={scopeText(item.scope, lang)} />
+            <Detail label={t('field.origin')} value={item.origin} />
+            <Detail label={t('field.definition')} value={item.definition} />
+            <Detail label={t('field.decision')} value={item.decision} />
+            <Detail label={t('field.reason')} value={item.reason} />
+            <Detail label={t('field.rejected')} value={item.rejectedAlternative} />
+            <Detail label={t('field.flow')} value={item.flow ? (item.order ? t('br.step', { flow: item.flow, order: item.order }) : item.flow) : undefined} />
+            <Detail label={t('field.layer')} value={item.layer} />
             {item.stance ? (
               <div className={detailRowClass}>
-                <span className="text-gray-400">Postura</span>
+                <span className="text-gray-400">{t('field.stance')}</span>
                 <StanceTag stance={item.stance} />
               </div>
             ) : null}
-            <Detail label="Comando" value={item.command} />
-            <Detail label="Aplica a" value={item.appliesTo?.join(', ')} />
-            <Detail label="Fuente" value={item.sourcePreview ? `${PROJECT_DIR}/${item.sourcePreview.file}:${item.sourcePreview.focus}` : item.source} />
-            <Detail label="Archivo" value={itemPath(item.id)} />
-            <Detail label="Motivo de revisión" value={item.status === 'propuesto' ? item.reviewNote : undefined} />
+            <Detail label={t('field.command')} value={item.command} />
+            <Detail label={t('field.appliesTo')} value={item.appliesTo?.join(', ')} />
+            <Detail label={t('field.source')} value={item.sourcePreview ? `${PROJECT_DIR}/${item.sourcePreview.file}:${item.sourcePreview.focus}` : item.source} />
+            <Detail label={t('field.file')} value={itemPath(item.id)} />
+            <Detail label={t('field.reviewNote')} value={item.status === 'propuesto' ? item.reviewNote : undefined} />
             <Detail
-              label="Se exporta a"
+              label={t('field.exportsTo')}
               value={
                 item.status === 'confirmado'
                   ? exportTargets(data, item).join(' · ') || undefined
-                  : 'Nada mientras esté propuesto'
+                  : t('field.nothingProposed')
               }
             />
           </section></Card>
@@ -1505,15 +1500,15 @@ export function ItemScreen({
             {editing ? (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-100 px-3 py-2 text-sm">
                 <span>
-                  Edita <code className="font-mono text-[13px]">{itemPath(item.id)}</code> en tu editor. Premisa lo vuelve a leer al volver a esta pestaña.
+                  {t('item.editHint', { path: itemPath(item.id) })}
                 </span>
                 <Button variant="outline" size="touch" onClick={onEdited}>
-                  Listo
+                  {t('item.done')}
                 </Button>
               </div>
             ) : null}
             <header className="mb-2 flex items-center justify-between">
-              <h2 className="font-semibold">Archivo {item.id}.md</h2>
+              <h2 className="font-semibold">{t('item.fileTitle', { id: item.id })}</h2>
               <Button
                 variant="outline"
                 onClick={() => {
@@ -1524,14 +1519,14 @@ export function ItemScreen({
                 }}
               >
                 <Copy size={14} />
-                {copied ? 'Copiado' : 'Copiar'}
+                {copied ? t('item.copied') : t('item.copy')}
               </Button>
             </header>
             <pre className="max-w-full min-w-0 overflow-x-auto rounded-lg bg-gray-100 px-4 py-3 text-xs leading-5 text-gray-900">{item.document}</pre>
           </section></Card>
         </div>
         <Card asChild className="min-w-0 p-4"><aside>
-          <h2 className="mb-2 text-sm font-semibold">Relacionados</h2>
+          <h2 className="mb-2 text-sm font-semibold">{t('item.related')}</h2>
           <ul className="space-y-2 text-sm">
             {(item.related ?? []).map((related) => (
               <li key={related} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1"><IdPill id={related} /> <span className="min-w-0 break-words">{titleOf(data, related)}</span></li>
@@ -1539,7 +1534,7 @@ export function ItemScreen({
             {(item.relations ?? []).map((relation) => (
               <li key={relation.target} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-1"><IdPill id={relation.target} /> <span className="min-w-0 break-words">{titleOf(data, relation.target)}</span></li>
             ))}
-            {(item.related ?? []).length === 0 && (item.relations ?? []).length === 0 ? <li className="text-gray-400">Sin relacionados.</li> : null}
+            {(item.related ?? []).length === 0 && (item.relations ?? []).length === 0 ? <li className="text-gray-400">{t('item.noRelated')}</li> : null}
           </ul>
         </aside></Card>
       </div>
@@ -1553,16 +1548,17 @@ export { GenerateScreen } from '@/components/generate-screen'
 export { SettingsScreen } from '@/components/settings-screen'
 
 function FieldTable({ item }: { item: BoardItem }) {
+  const { t } = useUi()
   const cell = 'px-0 pr-4 last:pr-0 py-1.5 align-top break-words whitespace-normal'
   return (
     <div className="mt-4 min-w-0">
-      <h3 className="mb-2 text-sm font-semibold">Campos</h3>
+      <h3 className="mb-2 text-sm font-semibold">{t('review.fields')}</h3>
       <Table className="w-full text-left text-sm">
         <TableHeader className="text-xs text-gray-400">
           <TableRow className="border-gray-100 hover:bg-transparent">
-            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>Nombre</TableHead>
-            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>Tipo</TableHead>
-            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>Regla</TableHead>
+            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>{t('review.fieldName')}</TableHead>
+            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>{t('review.fieldType')}</TableHead>
+            <TableHead className={`h-auto text-inherit font-medium ${cell}`}>{t('review.fieldRule')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -1580,7 +1576,12 @@ function FieldTable({ item }: { item: BoardItem }) {
 }
 
 function SourceBlock({ item }: { item: BoardItem }) {
+  const { t } = useUi()
   const preview = item.sourcePreview
+  const [openError, setOpenError] = useState<string | null>(null)
+  useEffect(() => {
+    setOpenError(null)
+  }, [item.id])
   if (!preview) return null
   // Gutter as wide as the longest line number, so 2- and 3-digit files keep the same left edge.
   const gutter = `${String(Math.max(...preview.lines.map((line) => line.number), 0)).length}ch`
@@ -1588,16 +1589,27 @@ function SourceBlock({ item }: { item: BoardItem }) {
     <div className="mt-5 min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-semibold text-gray-900">Fuente</span>
+          <span className="font-semibold text-gray-900">{t('field.source')}</span>
           <span className="min-w-0 break-all text-gray-500">{PROJECT_DIR}/{preview.file}:{preview.focus}</span>
         </p>
-        <Button asChild variant="link" size="auto" className="gap-1 text-gray-900">
-          <a href={`#origen-${item.id}`}>
-            <ExternalLink size={14} />
-            <span className="underline underline-offset-2">Abrir origen</span>
-          </a>
+        <Button
+          variant="link"
+          size="auto"
+          className="gap-1 text-gray-900"
+          onClick={() => {
+            setOpenError(null)
+            void apiFetch('/api/sources/open', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ path: preview.file }),
+            }).catch(() => setOpenError(t('review.openSourceError')))
+          }}
+        >
+          <ExternalLink size={14} />
+          <span className="underline underline-offset-2">{t('review.openSource')}</span>
         </Button>
       </div>
+      {openError ? <p role="alert" className="mt-2 text-sm text-alert-error-text">{openError}</p> : null}
       <pre id={`origen-${item.id}`} className="mt-3 max-w-full min-w-0 overflow-x-auto rounded-lg bg-gray-100 py-2 font-mono text-[13px] leading-6 text-gray-900">
         {preview.lines.map((line) => (
           <div key={line.number} className={`border-l-2 px-4 ${line.number === preview.focus ? 'border-source-focus-border bg-source-focus' : 'border-transparent'}`}>
@@ -1612,13 +1624,14 @@ function SourceBlock({ item }: { item: BoardItem }) {
 
 /** Usar / Evitar of a pattern, in the confirmed and error colours of the palette. */
 function StanceTag({ stance }: { stance: 'usar' | 'evitar' }) {
+  const { t } = useUi()
   return stance === 'evitar' ? (
     <span className="inline-flex items-center gap-1 rounded-md bg-status-error-soft px-1.5 py-0.5 text-xs font-medium text-status-error-text">
-      <X size={12} strokeWidth={2.5} aria-hidden="true" /> Evitar
+      <X size={12} strokeWidth={2.5} aria-hidden="true" /> {t('stance.avoidTitle')}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 rounded-md bg-status-confirmed-soft px-1.5 py-0.5 text-xs font-medium text-status-confirmed-text">
-      <Check size={12} strokeWidth={2.5} aria-hidden="true" /> Usar
+      <Check size={12} strokeWidth={2.5} aria-hidden="true" /> {t('stance.useTitle')}
     </span>
   )
 }
@@ -1627,12 +1640,13 @@ const detailRowClass =
   'grid grid-cols-1 gap-x-4 gap-y-1 border-t border-gray-100 py-2 first:border-t-0 @sm:grid-cols-[minmax(7.5rem,max-content)_minmax(0,1fr)]'
 
 function SeverityDetail({ item }: { item: BoardItem }) {
+  const { t } = useUi()
   return (
     <div className={detailRowClass}>
-      <span className="text-gray-400">Severidad</span>
+      <span className="text-gray-400">{t('field.severity')}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <SeverityTag severity={item.severity} />
-        {item.severityMissing ? <span className="text-xs break-words text-gray-500">Sin indicar en el archivo</span> : null}
+        {item.severityMissing ? <span className="text-xs break-words text-gray-500">{t('field.severityMissing')}</span> : null}
       </span>
     </div>
   )
@@ -1663,15 +1677,15 @@ function EmptyPanel({ children }: { children: string }) {
   )
 }
 
-function typeIntro(type: ItemType, total: number, confirmed: number, proposed: number, errors: number): string {
-  if (type === 'BR') return `${total} reglas · ${confirmed} confirmadas · ${proposed} propuesta. La tabla funciona siempre; el diagrama aparece cuando las reglas tienen flow y order.`
+function typeIntro(type: ItemType, total: number, confirmed: number, proposed: number, errors: number, t: ReturnType<typeof useUi>['t']): string {
+  if (type === 'BR') return t('type.intro.BR', { total, confirmed, proposed })
   if (type === 'AR') {
     return proposed === 0
-      ? `${total} reglas, todas confirmadas. Las capas y su orden se declaran en ${configPath()}.`
-      : `${total} reglas · ${confirmed} confirmadas · ${proposed} propuestas. Las capas y su orden se declaran en ${configPath()}.`
+      ? t('type.intro.AR.all', { total, config: configPath() })
+      : t('type.intro.AR', { total, confirmed, proposed, config: configPath() })
   }
-  if (type === 'DT') return `${total} entidades · ${confirmed} confirmadas · ${proposed} propuesta. Las líneas llevan la cardinalidad de cada relación.`
-  return `${total} reglas · ${confirmed} confirmadas · ${errors} con error. Premisa las documenta; las hace cumplir tu agente o el CI.`
+  if (type === 'DT') return t('type.intro.DT', { total, confirmed, proposed })
+  return t('type.intro.HR', { total, confirmed, errors })
 }
 
 function titleOf(data: BoardData, id: string): string {
@@ -1681,12 +1695,6 @@ function titleOf(data: BoardData, id: string): string {
 function referenceIds(item: BoardItem): string[] {
   const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? [])]
   return [...new Set(refs.filter((ref) => /^[A-Z]{2,4}-\d{3}$/.test(ref)))]
-}
-
-function joinSpanish(values: string[]): string {
-  if (values.length <= 1) return values[0] ?? ''
-  if (values.length === 2) return `${values[0]} y ${values[1]}`
-  return `${values.slice(0, -1).join(', ')} y ${values.at(-1)}`
 }
 
 function duplicateTitle(data: BoardData, item: BoardItem): boolean {
@@ -1737,6 +1745,7 @@ function BackButton({ onClick, children }: { onClick: () => void; children: Reac
 }
 
 function HeaderCheckbox({ selection, ids, label }: { selection: RowSelection; ids: string[]; label: string }) {
+  const { t } = useUi()
   const all = ids.length > 0 && ids.every((id) => selection.has(id))
   const some = ids.some((id) => selection.has(id))
   return (
@@ -1751,16 +1760,17 @@ function HeaderCheckbox({ selection, ids, label }: { selection: RowSelection; id
       </span>
       {/* Only visible when the table is shown as cards and this checkbox stands alone. */}
       <span className="stack-only text-sm font-normal text-gray-900" aria-hidden="true">
-        {all ? 'Quitar selección' : 'Seleccionar todas'}
+        {all ? t('item.clearSelection') : t('item.selectAll')}
       </span>
     </Label>
   )
 }
 
 function RowCheckbox({ selection, id }: { selection: RowSelection; id: string }) {
+  const { t } = useUi()
   return (
     <Label className="size-11 cursor-pointer justify-center" onClick={(event) => event.stopPropagation()}>
-      <Checkbox aria-label={`Seleccionar ${id}`} checked={selection.has(id)} onCheckedChange={() => selection.toggle(id)} />
+      <Checkbox aria-label={t('review.selectId', { id })} checked={selection.has(id)} onCheckedChange={() => selection.toggle(id)} />
     </Label>
   )
 }
@@ -1773,9 +1783,10 @@ function SendBackStrip({
 }: {
   selection: RowSelection
   items: BoardItem[]
-  noun: [string, string]
+  noun: ['br.selected.one', 'br.selected.many'] | ['ar.selected.one', 'ar.selected.many']
   actions: RowActions
 }) {
+  const { t } = useUi()
   if (selection.ids.size === 0) return null
   const confirmed = items.filter((item) => selection.has(item.id) && item.status === 'confirmado').map((item) => item.id)
   return (
@@ -1784,12 +1795,12 @@ function SendBackStrip({
         actions={
           <>
             <Button variant="outline" size="touch" onClick={selection.clear}>
-              Quitar selección
+              {t('item.clearSelection')}
             </Button>
             <Button
               variant="outline" size="touch"
               disabled={actions.busy || confirmed.length === 0}
-              title={confirmed.length === 0 ? 'Solo lo confirmado vuelve a revisión' : undefined}
+              title={confirmed.length === 0 ? t('item.onlyConfirmed') : undefined}
               onClick={() => {
                 void actions.onSendBack(confirmed).then((ok) => {
                   if (ok) selection.clear()
@@ -1797,28 +1808,29 @@ function SendBackStrip({
               }}
             >
               <SquareCheck size={16} />
-              Volver a revisión
+              {t('item.sendBack')}
             </Button>
           </>
         }
       >
-        {selection.ids.size} {selection.ids.size === 1 ? noun[0] : noun[1]}
+        {selection.ids.size} {t(selection.ids.size === 1 ? noun[0] : noun[1])}
       </SelectionStrip>
     </div>
   )
 }
 
 function ItemRowMenu({ item, actions }: { item: BoardItem; actions: RowActions }) {
+  const { t } = useUi()
   return (
     <RowMenu
-      label={`Acciones de ${item.id}`}
+      label={t('item.actions', { id: item.id })}
       entries={[
-        { label: 'Abrir ficha', onSelect: () => actions.onOpenItem(item.id) },
-        { label: 'Editar', onSelect: () => actions.onEdit(item.id) },
+        { label: t('item.open'), onSelect: () => actions.onOpenItem(item.id) },
+        { label: t('review.edit'), onSelect: () => actions.onEdit(item.id) },
         'separator',
         item.status === 'confirmado'
-          ? { label: 'Volver a revisión', icon: <SquareCheck size={16} />, disabled: actions.busy, onSelect: () => void actions.onSendBack([item.id]) }
-          : { label: 'Revisar', icon: <SquareCheck size={16} />, onSelect: () => actions.onReview(item.id) },
+          ? { label: t('item.sendBack'), icon: <SquareCheck size={16} />, disabled: actions.busy, onSelect: () => void actions.onSendBack([item.id]) }
+          : { label: t('item.review'), icon: <SquareCheck size={16} />, onSelect: () => actions.onReview(item.id) },
       ]}
     />
   )

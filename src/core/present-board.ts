@@ -17,6 +17,8 @@ import type { Item } from './item'
 import { loadContext, type LoadedItem } from './load-context'
 import { readReviewer, type Reviewer } from './read-reviewer'
 import { itemSeverity, type Scope, type Severity } from './severity'
+import { DEFAULT_LANGUAGE, resolveLanguage, type SupportedLanguage } from './i18n'
+import { presentIssueMessage } from './present-issue'
 
 export type BoardViewItem = {
   id: string
@@ -106,19 +108,21 @@ export function presentBoard(root: string): BoardView {
   const destinations: Destinations = configuredDestinations(config.ok ? (config.config as Record<string, unknown>) : {}, defaultRegistry)
   const index = buildIndex(loaded.items.map((entry) => entry.item))
   const knownFiles = new Set(loaded.items.map((entry) => entry.file))
+  const language = config.ok ? configuredLanguage(config.config as Record<string, unknown>) : DEFAULT_LANGUAGE
+  const lang = resolveLanguage(language)
 
   return {
-    project: config.ok ? configuredName(config.config as Record<string, unknown>, projectName(root)) : projectName(root),
+    project: config.ok ? configuredName(config.config as Record<string, unknown>, projectName(root, lang)) : projectName(root, lang),
     layers: config.ok ? config.config.layers : [],
-    language: config.ok ? configuredLanguage(config.config as Record<string, unknown>) : 'es',
+    language,
     product: config.ok ? (config.config.product ?? '').trim() : '',
     destinations,
     destinationsChosen: config.ok && destinationsChosen(config.config as Record<string, unknown>),
     suggestedDestinations: suggestedDestinations(root, defaultRegistry),
     idPrefixes: config.ok ? readIdPrefixes(config.config as Record<string, unknown>) : { ...DEFAULT_ID_PREFIXES },
     items,
-    issues: check.issues,
-    rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file))),
+    issues: check.issues.map((issue) => ({ ...issue, message: presentIssueMessage(issue.message, lang) })),
+    rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file)), lang),
     reviewer: readReviewer(root),
     // Only enabled destinations can make the board ask for a new export.
     exports: boardExports(root, loaded.items, items, config.ok ? config.config.product : undefined, destinations),
@@ -211,7 +215,7 @@ function toView(root: string, entry: LoadedItem): BoardViewItem {
   return view
 }
 
-function rejectedItems(issues: Issue[]): RejectedItem[] {
+function rejectedItems(issues: Issue[], lang: SupportedLanguage): RejectedItem[] {
   const byFile = new Map<string, Issue>()
   for (const issue of issues) {
     if (!byFile.has(issue.file)) byFile.set(issue.file, issue)
@@ -229,15 +233,19 @@ function rejectedItems(issues: Issue[]): RejectedItem[] {
       field,
       ...(value !== undefined ? { value } : {}),
       line: issue.line,
-      message: readableIssue(field, issue.message, value),
+      message: readableIssue(field, issue.message, value, lang),
       ...(loose.command !== undefined ? { command: loose.command } : {}),
     }
   })
 }
 
-function readableIssue(field: string, message: string, value?: string): string {
-  if (field === 'when' && value) return `${value} no es un momento válido. Usa commit, tarea o merge.`
-  return message
+function readableIssue(field: string, message: string, value: string | undefined, lang: SupportedLanguage): string {
+  if (field === 'when' && value) {
+    return lang === 'en'
+      ? `${value} is not a valid moment. Use commit, tarea or merge.`
+      : `${value} no es un momento válido. Usa commit, tarea o merge.`
+  }
+  return presentIssueMessage(message, lang)
 }
 
 function readLoose(file: string): { id?: string; type?: string; title?: string; when?: string; command?: string } {
@@ -292,14 +300,14 @@ function configuredName(config: Record<string, unknown>, fallback: string): stri
 }
 
 function configuredLanguage(config: Record<string, unknown>): string {
-  return typeof config.language === 'string' && config.language.trim().length > 0 ? config.language.trim() : 'es'
+  return typeof config.language === 'string' && config.language.trim().length > 0 ? config.language.trim() : DEFAULT_LANGUAGE
 }
 
-function projectName(root: string): string {
+function projectName(root: string, lang: SupportedLanguage): string {
   const words = path
     .basename(root)
     .split(/[-_\s]+/)
     .filter((word) => word.length > 0)
-  if (words.length === 0) return 'Proyecto'
+  if (words.length === 0) return lang === 'en' ? 'Project' : 'Proyecto'
   return words.map((word) => word.charAt(0).toLocaleUpperCase('es') + word.slice(1)).join(' ')
 }
