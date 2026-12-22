@@ -16,6 +16,7 @@ export {
   DEFAULT_LANGUAGE,
   dictionaries,
   destinationDetail,
+  exportLanguage,
   isSupportedLanguage,
   ITEM_STATUSES,
   kindLabel,

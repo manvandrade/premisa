@@ -98,6 +98,8 @@ export type BoardData = {
   project: string
   layers: string[]
   language?: string
+  /** Language of generated export labels. Missing config language stays Spanish. */
+  exportLanguage?: 'es' | 'en'
   /** Producto text from config.yml, used by the brief. */
   product?: string
   destinations?: Destinations

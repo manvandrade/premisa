@@ -1,6 +1,15 @@
 import type { AdapterItem, ExportAdapter, ExportDestination } from '../export-registry'
+import { t } from '../i18n'
 import { briefPath } from '../paths'
-import { itemsForExport, renderSectionsBlock, specKitOn, type ExportContext, type ExportItem, type ExportSection } from '../render-export'
+import {
+  exportContextLanguage,
+  itemsForExport,
+  renderSectionsBlock,
+  specKitOn,
+  type ExportContext,
+  type ExportItem,
+  type ExportSection,
+} from '../render-export'
 import { itemSeverity } from '../severity'
 
 export const specKitDestination: ExportDestination = {
@@ -14,17 +23,19 @@ export const specKitDestination: ExportDestination = {
   },
 }
 
-/** Business, architecture and data; quality goes to AGENTS.md. */
-const sections: ExportSection[] = [
-  { title: 'Negocio', type: 'BR' },
-  { title: 'Arquitectura', type: 'AR' },
-  { title: 'Estructuras', type: 'DT' },
-]
-
 const CONSTITUTION_PATH = '.specify/memory/constitution.md'
 
+function specKitSections(context: ExportContext): ExportSection[] {
+  const language = exportContextLanguage(context)
+  return [
+    { title: t(language, 'export.section.BR'), type: 'BR' },
+    { title: t(language, 'export.section.AR'), type: 'AR' },
+    { title: t(language, 'export.section.DT'), type: 'DT' },
+  ]
+}
+
 function isSpecKitType(item: AdapterItem): boolean {
-  return sections.some((section) => section.type === item.type)
+  return item.type === 'BR' || item.type === 'AR' || item.type === 'DT'
 }
 
 const isMust = (item: AdapterItem) => isSpecKitType(item) && itemSeverity(item) === 'must'
@@ -45,43 +56,51 @@ export const constitutionAdapter: ExportAdapter = {
   help: 'Las reglas obligatorias de negocio, arquitectura y datos.',
   tab: 'constitution.md',
   includes: isMust,
-  renderBlock: (items, includeProposed) => renderSectionsBlock(sections, items.filter(isMust), includeProposed),
+  renderBlock: (items, includeProposed, context) =>
+    renderSectionsBlock(specKitSections(context), items.filter(isMust), includeProposed, { language: exportContextLanguage(context) }),
 }
 
 /** Must items already in the constitution, by id and in section order: referenced, never repeated. */
-function constitutionReference(items: readonly ExportItem[], includeProposed: boolean): string[] {
+function constitutionReference(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext): string[] {
+  const language = exportContextLanguage(context)
+  const sections = specKitSections(context)
   const must = itemsForExport(items.filter(isMust), includeProposed)
   const ids = sections.flatMap((section) => must.filter((item) => item.type === section.type).map((item) => item.id))
   if (ids.length === 0) return []
-  return ['## Constitution', '', `Obligatorios en \`${CONSTITUTION_PATH}\` (no se repiten aquí): ${ids.join(', ')}.`]
+  return [
+    `## ${t(language, 'export.brief.constitution')}`,
+    '',
+    t(language, 'export.brief.constitutionRef', { path: CONSTITUTION_PATH, ids: ids.join(', ') }),
+  ]
 }
 
 function oneLine(text: string): string {
   return text.replace(/\s*\r?\n\s*/g, ' ').trim()
 }
 
-function productSection(product: string | undefined): string[] {
+function productSection(product: string | undefined, context: ExportContext): string[] {
   const text = product?.replace(/\r\n/g, '\n').trim()
   if (!text) return []
-  return ['## Producto', '', ...text.split('\n')]
+  return [`## ${t(exportContextLanguage(context), 'export.brief.product')}`, '', ...text.split('\n')]
 }
 
 /** Every exported DT with a definition, must or should: the term, its id and what it means. */
-function glossarySection(items: readonly ExportItem[]): string[] {
+function glossarySection(items: readonly ExportItem[], context: ExportContext): string[] {
   const entries = items.filter((item) => item.type === 'DT' && item.definition)
   if (entries.length === 0) return []
-  return ['## Glosario', '', ...entries.map((item) => `- ${item.title} (${item.id}): ${oneLine(item.definition!)}`)]
+  return [`## ${t(exportContextLanguage(context), 'export.brief.glossary')}`, '', ...entries.map((item) => `- ${item.title} (${item.id}): ${oneLine(item.definition!)}`)]
 }
 
 /** Every exported AR with a decision, must or should: what was decided, why and what was rejected. */
-function decisionsSection(items: readonly ExportItem[]): string[] {
+function decisionsSection(items: readonly ExportItem[], context: ExportContext): string[] {
+  const language = exportContextLanguage(context)
   const entries = items.filter((item) => item.type === 'AR' && item.decision)
   if (entries.length === 0) return []
-  const lines = ['## Decisiones clave', '']
+  const lines = [`## ${t(language, 'export.brief.decisions')}`, '']
   for (const item of entries) {
     lines.push(`- ${item.id}: ${oneLine(item.decision!)}`)
-    if (item.reason) lines.push(`  - Por qué: ${oneLine(item.reason)}`)
-    if (item.rejectedAlternative) lines.push(`  - Alternativa descartada: ${oneLine(item.rejectedAlternative)}`)
+    if (item.reason) lines.push(`  - ${t(language, 'export.brief.reason')}: ${oneLine(item.reason)}`)
+    if (item.rejectedAlternative) lines.push(`  - ${t(language, 'export.brief.rejected')}: ${oneLine(item.rejectedAlternative)}`)
   }
   return lines
 }
@@ -119,12 +138,13 @@ export const briefAdapter: ExportAdapter = {
       .map((item) => item.id),
   renderBlock: (items, includeProposed, context) => {
     const exported = itemsForExport(items, includeProposed)
-    return renderSectionsBlock(sections, items.filter((item) => briefHolds(item, context)), includeProposed, {
-      head: productSection(context.product),
+    return renderSectionsBlock(specKitSections(context), items.filter((item) => briefHolds(item, context)), includeProposed, {
+      language: exportContextLanguage(context),
+      head: productSection(context.product, context),
       tail: joinSections(
-        glossarySection(exported),
-        decisionsSection(exported),
-        specKitOn(context) ? constitutionReference(items, includeProposed) : [],
+        glossarySection(exported, context),
+        decisionsSection(exported, context),
+        specKitOn(context) ? constitutionReference(items, includeProposed, context) : [],
       ),
     })
   },

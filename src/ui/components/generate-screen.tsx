@@ -113,8 +113,12 @@ export function GenerateScreen({
   const items = useMemo(() => data.items.map(toExportItem), [data.items])
   const product = data.product?.trim() ?? ''
   const exportContext = useMemo(
-    () => ({ ...(product ? { product } : {}), speckit: destinations.speckit !== false }),
-    [product, destinations],
+    () => ({
+      ...(product ? { product } : {}),
+      speckit: destinations.speckit !== false,
+      language: data.exportLanguage ?? 'es',
+    }),
+    [product, destinations, data.exportLanguage],
   )
   const selected = useMemo(() => itemsForExport(items, includeProposed), [items, includeProposed])
   const pending = useMemo(() => {
