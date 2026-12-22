@@ -1,8 +1,16 @@
 import type { ContextConfig } from './config'
+import { buildExtractPromptEn } from './extract-prompt-en'
+import { DEFAULT_LANGUAGE, resolveLanguage, type SupportedLanguage } from './i18n'
 import { readIdPrefixes, type IdPrefixes } from './id-prefixes'
 import { configPath, itemsPath, PROJECT_DIR } from './paths'
 
-export function buildExtractPrompt(sourcePath: string, config: ContextConfig, occupiedIds: readonly string[]): string {
+export function buildExtractPrompt(
+  sourcePath: string,
+  config: ContextConfig,
+  occupiedIds: readonly string[],
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): string {
+  if (resolveLanguage(language) === 'en') return buildExtractPromptEn(sourcePath, config, occupiedIds)
   const ids = [...new Set(occupiedIds)].sort()
   const occupied = ids.length === 0 ? 'No hay ids ocupados.' : ids.map((id) => `- ${id}`).join('\n')
   const prefixes = readIdPrefixes(config as Record<string, unknown>)

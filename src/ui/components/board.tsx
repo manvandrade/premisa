@@ -13,24 +13,12 @@ import { LayerStack } from '@/components/layer-stack'
 import { MissingContextNotice } from '@/components/notices'
 import { attention, matchesQuery as matchesAttention, proposedSources, type AttentionRow } from '@/lib/attention'
 import { previewRelations } from '@/lib/entity-preview-layout'
+import { typeTitle } from '@/i18n'
+import { useUi } from '@/lib/language'
 import type { BoardData, BoardItem, ItemIssue, ItemType } from '@/lib/types'
 import { PROJECT_DIR } from '../../core/paths'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
-
-const typeTitle: Record<ItemType, string> = {
-  BR: 'Reglas de negocio',
-  AR: 'Arquitectura',
-  DT: 'Estructuras de datos',
-  HR: 'Reglas de calidad',
-}
-
-const momentLabel: Record<string, string> = {
-  commit: 'Commit',
-  tarea: 'Tarea',
-  merge: 'Merge',
-}
-
 
 export function Board({
   data,
@@ -57,6 +45,7 @@ export function Board({
   onOpenType: (type: ItemType) => void
   onGenerate: () => void
 } & ReviewActions) {
+  const { t } = useUi()
   const counts = data ? countBoard(data) : null
   const missing = data ? missingContext(data.issues) : false
 
@@ -64,14 +53,14 @@ export function Board({
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight break-words text-gray-900 sm:text-[28px]">{data?.project ?? 'Tablero'}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight break-words text-gray-900 sm:text-[28px]">{data?.project ?? t('nav.board')}</h1>
           {counts && !missing ? (
             <p className="mt-1 text-sm text-gray-500">
               {counts.total === 0
-                ? `Todavía no hay ítems en ${PROJECT_DIR}`
-                : `${counts.confirmed} de ${counts.total} ${counts.total === 1 ? 'ítem confirmado' : 'ítems confirmados'}.`}
+                ? t('board.empty', { dir: PROJECT_DIR })
+                : t(counts.total === 1 ? 'board.confirmed.one' : 'board.confirmed.many', { confirmed: counts.confirmed, total: counts.total })}
               {counts.waiting > 0
-                ? ` ${counts.waiting} ${counts.waiting === 1 ? 'espera' : 'esperan'} revisión antes de generar los archivos.`
+                ? t(counts.waiting === 1 ? 'board.waiting.one' : 'board.waiting.many', { count: counts.waiting })
                 : ''}
             </p>
           ) : null}
@@ -79,10 +68,10 @@ export function Board({
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Button variant="outline" onClick={onAdd}>
             <Plus size={16} />
-            Agregar contexto
+            {t('nav.add')}
           </Button>
           <Button variant="outline" onClick={onGenerate}>
-            Generar archivos
+            {t('nav.generate')}
           </Button>
         </div>
       </div>
@@ -139,8 +128,9 @@ function BoardContent({
   onOpenType: (type: ItemType) => void
   onGenerate: () => void
 } & Required<ReviewActions>) {
+  const { t, lang } = useUi()
   const visible = data.items.filter((item: any) => matchesQuery(item, query))
-  const review = pendingRows(data, query)
+  const review = pendingRows(data, query, lang)
   const [heights, setHeights] = useState<Partial<Record<ItemType, number>>>({})
   const measure = (type: ItemType, height: number) =>
     setHeights((current) => (Math.abs((current[type] ?? -1) - height) < 1 ? current : { ...current, [type]: height }))
@@ -155,30 +145,30 @@ function BoardContent({
           <p className="text-[32px] leading-none font-semibold tracking-tight text-gray-900 tabular-nums">
             {counts.confirmed}/{counts.total}
           </p>
-          <p className="mt-1 text-sm text-gray-500">confirmados</p>
+          <p className="mt-1 text-sm text-gray-500">{t('board.confirmedLegend')}</p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2 @md:flex-row @md:items-center @md:gap-4 @4xl:min-w-[16rem]">
           <ProgressBar counts={counts} />
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-            <Legend swatch="bg-status-confirmed" label={`Confirmado ${counts.confirmed}`} />
-            <Legend swatch="bg-status-proposed" label={`Propuesto ${counts.proposed}`} />
-            <Legend swatch="bg-status-error" label={`Con error ${counts.errors}`} />
+            <Legend swatch="bg-status-confirmed" label={t('board.legend.confirmed', { count: counts.confirmed })} />
+            <Legend swatch="bg-status-proposed" label={t('board.legend.proposed', { count: counts.proposed })} />
+            <Legend swatch="bg-status-error" label={t('board.legend.error', { count: counts.errors })} />
           </div>
         </div>
         <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-sm @sm:flex @sm:flex-wrap @lg:col-span-2 @4xl:col-span-1 @4xl:w-auto @4xl:shrink-0 @4xl:border-t-0 @4xl:pt-0">
-          <Stat label="Con fuente" value={`${counts.traced}/${data.items.length}`} />
-          <Stat label="Tipos" value={String(counts.typeCount)} />
+          <Stat label={t('board.withSource')} value={`${counts.traced}/${data.items.length}`} />
+          <Stat label={t('board.types')} value={String(counts.typeCount)} />
           <div>
-            <dt className="text-xs text-gray-400">Archivos generados</dt>
+            <dt className="text-xs text-gray-400">{t('board.generated')}</dt>
             <dd className="mt-0.5 font-medium text-gray-900">
               {data.exports?.stale ? (
                 <Button variant="link" size="auto" className="text-warning-text underline" onClick={onGenerate}>
-                  Desactualizados
+                  {t('board.stale')}
                 </Button>
               ) : Object.values(data.exports?.byDoc ?? {}).some((doc) => doc.generated) ? (
-                'Al día'
+                t('board.current')
               ) : (
-                'Sin generar'
+                t('board.ungenerated')
               )}
             </dd>
           </div>
@@ -190,10 +180,9 @@ function BoardContent({
 
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-base font-semibold text-gray-900">Contexto por tipo</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('board.byType')}</h2>
           <p className="text-sm text-gray-400">
-            {counts.typeCount} {counts.typeCount === 1 ? 'tipo' : 'tipos'} · {visible.length}{' '}
-            {visible.length === 1 ? 'ítem' : 'ítems'}
+            {t(counts.typeCount === 1 ? 'board.typeCount.one' : 'board.typeCount.many', { count: counts.typeCount })} · {t(visible.length === 1 ? 'board.itemCount.one' : 'board.itemCount.many', { count: visible.length })}
           </p>
         </div>
         <div className="motion-stagger grid gap-3 lg:grid-cols-2">
@@ -219,8 +208,9 @@ function BoardContent({
 
 /** Placeholder with the board's real shape, so nothing jumps when the data arrives. */
 function BoardSkeleton() {
+  const { t } = useUi()
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Cargando contexto">
+    <div className="space-y-4" aria-busy="true" aria-label={t('load.loading')}>
       <Card className="flex flex-wrap items-center gap-6 px-4 py-4 sm:px-5">
         <div className="space-y-2">
           <Skeleton className="h-8 w-20" />
@@ -242,7 +232,7 @@ function BoardSkeleton() {
           </Card>
         ))}
       </div>
-      <p className="sr-only">Cargando contexto…</p>
+      <p className="sr-only">{t('load.loading')}</p>
     </div>
   )
 }
@@ -280,6 +270,7 @@ function TypeCard({
   onMeasure: (height: number) => void
   onOpen: () => void
 }) {
+  const { t, lang } = useUi()
   const confirmed = items.filter((item) => item.status === 'confirmado').length
   const empty = visible.length === 0 && !(type === 'AR' && layers.length > 0)
   return (
@@ -287,24 +278,24 @@ function TypeCard({
       <header className="mb-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <TypeBadge type={type} />
-          <h3 className="truncate text-sm font-semibold text-gray-900">{typeTitle[type]}</h3>
+          <h3 className="truncate text-sm font-semibold text-gray-900">{typeTitle(lang, type)}</h3>
           <span className="text-xs text-gray-400">
             {confirmed}/{items.length + extra}
           </span>
         </div>
         <Button variant="link" size="auto" className="text-gray-900 underline" onClick={onOpen}>
-          Ver vista
+          {t('board.view')}
         </Button>
       </header>
       <FittedPreview
         fitted={fitted && !empty}
         stretch={type === 'HR' || type === 'DT'}
-        moreLabel={moreLabel(type, visible.length)}
+        moreLabel={moreLabel(type, visible.length, t)}
         onOpen={onOpen}
         onMeasure={onMeasure}
       >
         {empty ? (
-          <p className="text-sm text-gray-400">{querying ? 'Ningún ítem coincide con la búsqueda.' : 'Todavía no hay ítems de este tipo.'}</p>
+          <p className="text-sm text-gray-400">{querying ? t('board.noMatch') : t('board.noItemsType')}</p>
         ) : null}
         {type === 'BR' && visible.length > 0 ? <RulePreview items={visible} /> : null}
         {type === 'AR' && !empty ? <LayerPreview items={visible} layers={layers} /> : null}
@@ -326,13 +317,14 @@ function fittedType(type: ItemType, heights: Partial<Record<ItemType, number>>):
   return own > partner + 1
 }
 
-function moreLabel(type: ItemType, count: number): string {
-  if (type === 'AR') return `Ver los ${count} ítems de arquitectura`
-  if (type === 'DT') return `Ver las ${count} estructuras`
-  return `Ver las ${count} reglas`
+function moreLabel(type: ItemType, count: number, t: ReturnType<typeof useUi>['t']): string {
+  if (type === 'AR') return t('board.more.AR', { count })
+  if (type === 'DT') return t('board.more.DT', { count })
+  return t('board.more.rules', { count })
 }
 
 function RulePreview({ items }: { items: BoardItem[] }) {
+  const { t } = useUi()
   return (
     <div className="@container">
       <ul className="divide-y divide-gray-100 @md:hidden">
@@ -340,11 +332,11 @@ function RulePreview({ items }: { items: BoardItem[] }) {
           <li key={item.id} className="py-2.5 text-sm first:pt-0">
             <IdPill id={item.id} />
             <p className="mt-1.5 text-gray-900">
-              <span className="text-xs text-gray-400">Si </span>
+              <span className="text-xs text-gray-400">{t('if')} </span>
               {item.when}
             </p>
             <p className="mt-0.5 text-gray-900">
-              <span className="text-xs text-gray-400">Entonces </span>
+              <span className="text-xs text-gray-400">{t('then')} </span>
               {item.then}
             </p>
           </li>
@@ -353,9 +345,9 @@ function RulePreview({ items }: { items: BoardItem[] }) {
       <Table className="hidden w-full text-left text-sm @md:table">
         <TableHeader className="text-xs text-gray-400">
           <TableRow className="border-gray-100 hover:bg-transparent">
-            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">ID</TableHead>
-            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Si</TableHead>
-            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">Entonces</TableHead>
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('br.id')}</TableHead>
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('if')}</TableHead>
+            <TableHead className="h-auto px-0 text-inherit pb-2 font-medium">{t('then')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -375,11 +367,13 @@ function RulePreview({ items }: { items: BoardItem[] }) {
 }
 
 function LayerPreview({ items, layers }: { items: BoardItem[]; layers: string[] }) {
-  if (layers.length === 0) return <p className="text-sm text-gray-400">Sin capas en la configuración.</p>
+  const { t } = useUi()
+  if (layers.length === 0) return <p className="text-sm text-gray-400">{t('board.noLayers')}</p>
   return <LayerStack layers={layers} items={items} collapsible />
 }
 
 function EntityPreview({ items }: { items: BoardItem[] }) {
+  const { t } = useUi()
   const pending = items.some((item) => item.status === 'propuesto')
   const related = previewRelations(items).length > 0
   return (
@@ -387,8 +381,8 @@ function EntityPreview({ items }: { items: BoardItem[] }) {
       <EntityPreviewDiagram items={items} />
       {pending || related ? (
         <p className="mt-auto flex pt-3 flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
-          {related ? <span>1 y N: cuántos registros de cada entidad entran en la relación.</span> : null}
-          {pending ? <span>Borde punteado: entidad propuesta, falta confirmarla.</span> : null}
+          {related ? <span>{t('board.cardinality')}</span> : null}
+          {pending ? <span>{t('board.proposedEntity')}</span> : null}
         </p>
       ) : null}
     </div>
@@ -396,6 +390,7 @@ function EntityPreview({ items }: { items: BoardItem[] }) {
 }
 
 function QualityPreview({ items }: { items: BoardItem[] }) {
+  const { t } = useUi()
   const moments = ['commit', 'tarea', 'merge'].filter((moment) => items.some((item) => item.when === moment))
   return (
     <div className="@container flex flex-1 flex-col">
@@ -404,7 +399,7 @@ function QualityPreview({ items }: { items: BoardItem[] }) {
           <PreviewSection
             key={moment}
             icon={momentIcon[moment] ?? ListChecks}
-            label={momentLabel[moment] ?? moment}
+            label={t(moment === 'tarea' ? 'moment.tarea' : moment === 'merge' ? 'moment.merge' : 'moment.commit')}
             count={items.filter((item) => item.when === moment).length}
             className="last:flex-1 @2xl:flex-1 @2xl:basis-0"
           >
@@ -471,8 +466,8 @@ type ReviewActions = {
 const PENDING_LIMIT = 5
 
 /** Same rows as the Review screen: errors first, since they block generating the files. */
-function pendingRows(data: BoardData, query: string): AttentionRow[] {
-  return attention(data)
+function pendingRows(data: BoardData, query: string, lang: ReturnType<typeof useUi>['lang']): AttentionRow[] {
+  return attention(data, lang)
     .filter((row) => matchesAttention(row, query))
     .sort((left, right) => (left.tone === right.tone ? left.id.localeCompare(right.id) : left.tone === 'error' ? -1 : 1))
 }
@@ -486,6 +481,7 @@ function PendingReview({
   onDiscard,
   onOpenItem,
 }: { rows: AttentionRow[]; data: BoardData; onReview: (id?: string) => void } & Required<ReviewActions>) {
+  const { t, lang } = useUi()
   const sources = proposedSources(rows)
   const errors = rows.filter((row) => row.tone === 'error').length
   const latest = rows
@@ -498,12 +494,12 @@ function PendingReview({
   const facts = [
     sources.length > 0 ? (
       <span key="source">
-        De <code className="font-mono">{sources[0]}</code>
-        {sources.length > 1 ? ` y ${sources.length - 1} ${sources.length === 2 ? 'fuente más' : 'fuentes más'}` : ''}
+        {t('board.fromSource')}<code className="font-mono">{sources[0]}</code>
+        {sources.length > 1 ? t(sources.length === 2 ? 'board.moreSources.one' : 'board.moreSources.many', { count: sources.length - 1 }) : ''}
       </span>
     ) : null,
-    latest ? <span key="time">{relativeTime(latest)}</span> : null,
-    errors > 0 ? <span key="errors">{errors} con error</span> : null,
+    latest ? <span key="time">{relativeTime(latest, new Date(), lang)}</span> : null,
+    errors > 0 ? <span key="errors">{t('board.withError', { count: errors })}</span> : null,
   ].filter(Boolean)
 
   return (
@@ -512,7 +508,7 @@ function PendingReview({
         <Clock size={20} className="shrink-0 self-center text-status-proposed-text" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-gray-900">Pendientes de revisión</h2>
+            <h2 className="text-base font-semibold text-gray-900">{t('board.pending')}</h2>
             <span className="grid min-w-6 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-normal text-status-proposed-text tabular-nums">
               {rows.length}
             </span>
@@ -529,7 +525,7 @@ function PendingReview({
           ) : null}
         </div>
         <Button size="lg" className="w-full sm:w-auto" onClick={() => onReview(rows[0]?.id)}>
-          Empezar revisión
+          {t('board.startReview')}
           <ArrowRight aria-hidden="true" />
         </Button>
       </header>
@@ -538,7 +534,7 @@ function PendingReview({
           <PendingRow
             key={row.id}
             row={row}
-            detail={row.tone === 'error' ? errorDetail(row, data) : null}
+            detail={row.tone === 'error' ? errorDetail(row, data, t) : null}
             busy={pendingId === row.id || pendingId === '*'}
             onReview={() => onReview(row.id)}
             onConfirm={() => onConfirm(row.id)}
@@ -554,7 +550,7 @@ function PendingReview({
           className="w-full gap-1 rounded-none border-t border-gray-100 px-5 py-3 text-gray-900 hover:bg-gray-50 active:scale-100"
           onClick={() => onReview(shown.at(-1)?.id)}
         >
-          Ver {hidden === 1 ? 'el pendiente restante' : `los ${hidden} pendientes restantes`}
+          {t(hidden === 1 ? 'board.remaining.one' : 'board.remaining.many', { count: hidden })}
           <ArrowRight size={14} aria-hidden="true" />
         </Button>
       ) : null}
@@ -579,6 +575,7 @@ function PendingRow({
   onDiscard: () => void
   onOpenFile: () => void
 }) {
+  const { t } = useUi()
   const error = row.tone === 'error'
   const line = row.item ? /#L(\d+)/.exec(row.item.source)?.[1] : null
   const confirmable = !error && Boolean(row.item)
@@ -600,24 +597,24 @@ function PendingRow({
             <IdPill id={row.id} />
             <span className="text-[14px] font-semibold text-gray-900">{row.title}</span>
             <span className="text-sm text-gray-400">{row.kind}</span>
-            <span className="sr-only">{error ? '· con error' : '· por revisar'}</span>
+            <span className="sr-only">{error ? t('board.srError') : t('board.srReview')}</span>
           </span>
           {detail ? <span className="mt-1 block text-sm text-alert-error-text">{detail}</span> : null}
         </span>
       </Button>
       {error ? (
         <Button variant="outline" className="ml-auto" onClick={onOpenFile}>
-          Abrir archivo
+          {t('board.openFile')}
         </Button>
       ) : (
         <div className="ml-auto flex items-center gap-3">
           {line ? <span className="font-mono text-sm text-gray-400">:{line}</span> : null}
           {confirmable ? (
             <div className="hidden items-center gap-2 group-focus-within:flex group-hover:flex pointer-coarse:flex">
-              <IconButton label={`Confirmar ${row.id}`} disabled={busy} onClick={onConfirm}>
+              <IconButton label={t('board.confirmId', { id: row.id })} disabled={busy} onClick={onConfirm}>
                 <Check size={16} />
               </IconButton>
-              <IconButton label={`Descartar ${row.id}`} disabled={busy} onClick={onDiscard}>
+              <IconButton label={t('board.discardId', { id: row.id })} disabled={busy} onClick={onDiscard}>
                 <X size={16} />
               </IconButton>
             </div>
@@ -625,7 +622,7 @@ function PendingRow({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Revisar ${row.id}`}
+            aria-label={t('board.reviewId', { id: row.id })}
             className={`text-gray-500 hover:bg-transparent hover:text-gray-900 ${confirmable ? 'group-focus-within:hidden group-hover:hidden pointer-coarse:hidden' : ''}`}
             onClick={onReview}
             tabIndex={-1}
@@ -647,16 +644,16 @@ function IconButton({ label, disabled, onClick, children }: { label: string; dis
 }
 
 /** What is wrong, without the file name: the header already says where the items come from. */
-function errorDetail(row: AttentionRow, data: BoardData): ReactNode {
+function errorDetail(row: AttentionRow, data: BoardData, t: ReturnType<typeof useUi>['t']): ReactNode {
   const rejected = data.rejected?.find((item) => item.id === row.id)
   if (rejected?.field === 'when' && rejected.value) {
     return (
       <>
-        Momento inválido: <code className="font-mono">{rejected.value}</code> · usa commit, tarea o merge · línea {rejected.line}
+        {t('board.invalidMoment')}<code className="font-mono">{rejected.value}</code>{t('board.useMoments', { line: rejected.line })}
       </>
     )
   }
-  if (rejected) return `${rejected.message} · línea ${rejected.line}`
+  if (rejected) return t('board.messageLine', { message: rejected.message, line: rejected.line })
   return row.meta
 }
 

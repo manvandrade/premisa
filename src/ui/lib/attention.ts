@@ -1,12 +1,7 @@
-import { DEFAULT_SEVERITY, severityLabel } from '../../core/severity'
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from '../../core/i18n'
+import { DEFAULT_SEVERITY } from '../../core/severity'
+import { severityLabelFor, typeShort, typeSingular, uiT } from '@/i18n'
 import type { BoardData, BoardItem, ItemType, RejectedItem, Scope } from './types'
-
-const typeSingular: Record<ItemType, string> = {
-  BR: 'Regla de negocio',
-  AR: 'Arquitectura',
-  DT: 'Estructura de datos',
-  HR: 'Regla de calidad',
-}
 
 export type AttentionRow = {
   id: string
@@ -19,7 +14,7 @@ export type AttentionRow = {
   item?: BoardItem
 }
 
-export function attention(data: BoardData): AttentionRow[] {
+export function attention(data: BoardData, lang: SupportedLanguage = DEFAULT_LANGUAGE): AttentionRow[] {
   const rows: AttentionRow[] = []
   const issues = data.issues ?? []
 
@@ -31,8 +26,8 @@ export function attention(data: BoardData): AttentionRow[] {
         id: item.id,
         title: item.title,
         tone: 'error',
-        kind: typeSingular[item.type],
-        meta: itemIssues.map((issue) => `${issue.message} · línea ${issue.line}`).join(' · '),
+        kind: typeSingular(lang, item.type),
+        meta: itemIssues.map((issue) => uiT(lang, 'attention.line', { message: issue.message, line: issue.line })).join(' · '),
         line: primary.line,
         message: primary.message,
         item,
@@ -42,8 +37,8 @@ export function attention(data: BoardData): AttentionRow[] {
         id: item.id,
         title: item.title,
         tone: 'propuesto',
-        kind: typeSingular[item.type],
-        meta: `${typeSingular[item.type]} · ${sourceFile(item)}`,
+        kind: typeSingular(lang, item.type),
+        meta: `${typeSingular(lang, item.type)} · ${sourceFile(item)}`,
         line: item.sourcePreview?.focus ?? 1,
         message: '',
         item,
@@ -56,8 +51,8 @@ export function attention(data: BoardData): AttentionRow[] {
       id: rejected.id,
       title: rejected.title,
       tone: 'error',
-      kind: rejected.type ? typeSingular[rejected.type] : 'Archivo',
-      meta: errorMeta(rejected),
+      kind: rejected.type ? typeSingular(lang, rejected.type) : uiT(lang, 'file.generic'),
+      meta: errorMeta(rejected, lang),
       line: rejected.line,
       message: rejected.message,
     })
@@ -79,29 +74,28 @@ function sourceFile(item: BoardItem): string {
   return item.source.replace(/^sources\//, '').replace('#L', ':')
 }
 
-function errorMeta(rejected: RejectedItem): string {
-  if (rejected.field === 'when' && rejected.value) return `${rejected.field}: ${rejected.value} no es válido · línea ${rejected.line}`
-  return `${rejected.field}: ${rejected.message} · línea ${rejected.line}`
+function errorMeta(rejected: RejectedItem, lang: SupportedLanguage): string {
+  if (rejected.field === 'when' && rejected.value) {
+    return uiT(lang, 'attention.invalidWhen', { field: rejected.field, value: rejected.value, line: rejected.line })
+  }
+  return uiT(lang, 'attention.fieldLine', { field: rejected.field, message: rejected.message, line: rejected.line })
 }
 
 /** Review notice for an item whose file does not declare severity. */
-export function severityNotice(item: BoardItem): string | null {
+export function severityNotice(item: BoardItem, lang: SupportedLanguage = DEFAULT_LANGUAGE): string | null {
   if (!item.severityMissing) return null
-  return `Sin severity: se trata como ${severityLabel[DEFAULT_SEVERITY]}. Añade severity: must o should en el archivo.`
+  return uiT(lang, 'severity.notice', { label: severityLabelFor(DEFAULT_SEVERITY, lang) })
 }
 
-export function scopeText(scope: Scope | undefined): string | undefined {
+export function scopeText(scope: Scope | undefined, lang: SupportedLanguage = DEFAULT_LANGUAGE): string | undefined {
   if (scope === undefined) return undefined
-  return scope === 'global' ? 'Global' : scope.join(', ')
+  return scope === 'global' ? uiT(lang, 'scope.global') : scope.join(', ')
 }
 
 export const reviewTypeOrder: ItemType[] = ['AR', 'HR', 'BR', 'DT']
 
-export const reviewTypeLabel: Record<ItemType, string> = {
-  AR: 'Arquitectura',
-  HR: 'Calidad',
-  BR: 'Negocio',
-  DT: 'Datos',
+export function reviewTypeLabel(type: ItemType, lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
+  return typeShort(lang, type)
 }
 
 export function rowType(row: AttentionRow): ItemType | null {

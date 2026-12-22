@@ -61,8 +61,10 @@ describe('i18n dictionaries', () => {
     expect(stanceLabel('en', 'usar')).toBe('use')
     expect(stanceLabel('en', 'evitar')).toBe('avoid')
 
-    expect(severityLabelFor('must')).toBe('Obligatoria')
-    expect(severityLabelFor('should')).toBe('Recomendada')
+    expect(severityLabelFor('must')).toBe('Required')
+    expect(severityLabelFor('should')).toBe('Recommended')
+    expect(severityLabelFor('must', 'es')).toBe('Obligatoria')
+    expect(severityLabelFor('should', 'es')).toBe('Recomendada')
     expect(severityLabelFor('must', 'en')).toBe('Required')
     expect(severityLabelFor('should', 'en')).toBe('Recommended')
 
@@ -84,11 +86,11 @@ describe('i18n dictionaries', () => {
     expect(t('en', 'cli.format.behind', { version: 0, supported: 1 })).toContain('premisa migrate')
   })
 
-  it('falls back to es unless the value is exactly en', () => {
-    expect(resolveLanguage(undefined)).toBe('es')
-    expect(resolveLanguage('')).toBe('es')
-    expect(resolveLanguage('fr')).toBe('es')
-    expect(resolveLanguage('EN')).toBe('es')
+  it('falls back to en unless the value is exactly es', () => {
+    expect(resolveLanguage(undefined)).toBe('en')
+    expect(resolveLanguage('')).toBe('en')
+    expect(resolveLanguage('fr')).toBe('en')
+    expect(resolveLanguage('EN')).toBe('en')
     expect(resolveLanguage('en')).toBe('en')
     expect(resolveLanguage('es')).toBe('es')
   })

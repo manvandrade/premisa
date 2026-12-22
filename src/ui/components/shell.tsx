@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountMenu } from '@/components/account-menu'
 import { Sidebar, type ProjectSnapshot, type ScreenName, type TypeProgress } from '@/components/sidebar'
+import { useUi } from '@/lib/language'
 import type { ItemType, Reviewer } from '@/lib/types'
 
 export function Shell({
@@ -37,6 +38,7 @@ export function Shell({
   onOpenType: (type: ItemType) => void
   children: ReactNode
 }) {
+  const { t } = useUi()
   const searchRef = useRef<HTMLInputElement>(null)
   const [navOpen, setNavOpen] = useState(false)
 
@@ -86,13 +88,13 @@ export function Shell({
       <div className="hidden w-72 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar}</div>
       <Sheet open={navOpen} onOpenChange={setNavOpen}>
         <SheetContent side="left" showCloseButton={false} aria-describedby={undefined} className="w-[min(288px,85vw)] gap-0 border-r-0 p-0 lg:hidden">
-          <SheetTitle className="sr-only">Navegación</SheetTitle>
+          <SheetTitle className="sr-only">{t('nav.label')}</SheetTitle>
           {sidebar}
         </SheetContent>
       </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-white px-4 py-3 md:px-6">
-          <Button variant="ghost" size="icon" className="-ml-1.5 lg:hidden" aria-label="Abrir navegación" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
+          <Button variant="ghost" size="icon" className="-ml-1.5 lg:hidden" aria-label={t('nav.open')} aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
             <Menu className="size-5" />
           </Button>
           <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm sm:flex-none">
@@ -110,8 +112,8 @@ export function Shell({
               <Input
                 ref={searchRef}
                 value={query}
-                aria-label="Buscar reglas, IDs"
-                placeholder="Buscar reglas, IDs..."
+                aria-label={t('nav.search')}
+                placeholder={t('nav.searchPlaceholder')}
                 className="w-full bg-white pr-3 pl-9 sm:w-64 sm:pr-12"
                 onChange={(event) => onQuery(event.target.value)}
               />

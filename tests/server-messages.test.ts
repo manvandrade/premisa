@@ -96,10 +96,10 @@ describe('startup messages', () => {
     const server = servePremisa(dir, false, dir)
     try {
       await vi.waitFor(() => {
-        expect(errors).toContain(portInUseMessage(port))
+        expect(errors).toContain(portInUseMessage(port, 'es'))
       })
-      expect(portInUseMessage(port)).toContain(String(port))
-      expect(portInUseMessage(port)).toContain('PREMISA_PORT')
+      expect(portInUseMessage(port, 'es')).toContain(String(port))
+      expect(portInUseMessage(port, 'es')).toContain('PREMISA_PORT')
       expect(exit).toHaveBeenCalledWith(1)
     } finally {
       exit.mockRestore()

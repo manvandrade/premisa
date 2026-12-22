@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { ENTITY_WIDTH, layoutEntities, type Point } from '@/lib/entity-layout'
 import type { BoardItem } from '@/lib/types'
 import { IdPill } from '@/components/item-badges'
+import { useUi } from '@/lib/language'
 import '@xyflow/react/dist/style.css'
 
 const edgeStyle = { stroke: 'var(--diagram-edge)', strokeWidth: 1.25 }
@@ -83,6 +84,7 @@ export function EntityDiagram({
 }
 
 function EntityNode({ data }: NodeProps) {
+  const { t } = useUi()
   const { item, height, selected, onSelect } = data as EntityData
   const proposed = item.status === 'propuesto'
   const fill = proposed ? 'border-dashed bg-status-proposed-soft' : 'bg-white'
@@ -104,7 +106,7 @@ function EntityNode({ data }: NodeProps) {
       <span className="flex items-center gap-2">
         <IdPill id={item.id} />
         <span className="truncate font-semibold text-gray-900">{item.title}</span>
-        {proposed ? <span className="ml-auto rounded bg-status-proposed-soft px-1.5 py-0.5 text-xs font-medium text-status-proposed-text">Propuesto</span> : null}
+        {proposed ? <span className="ml-auto rounded bg-status-proposed-soft px-1.5 py-0.5 text-xs font-medium text-status-proposed-text">{t('diagram.proposed')}</span> : null}
       </span>
       <ul className="mt-3 space-y-1.5 text-sm">
         {(item.fields ?? []).map((field) => (

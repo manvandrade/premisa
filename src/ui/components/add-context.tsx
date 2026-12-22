@@ -9,24 +9,13 @@ import { Check, Copy, X } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { nextFreeId, type ItemType } from '../../core/next-id'
 import { itemsPath, PROJECT_DIR, sourcesPath } from '../../core/paths'
-import { parseScopeInput, severityLabel, SEVERITIES } from '../../core/severity'
+import { parseScopeInput, SEVERITIES } from '../../core/severity'
 import { ApiError, apiFetch } from '@/lib/api'
+import { kindLabel, severityLabelFor, typeTitle, uiDictionaries, whenLabel } from '@/i18n'
+import { useUi } from '@/lib/language'
 import type { BoardItem, IdPrefixes } from '@/lib/types'
 
 const types: ItemType[] = ['BR', 'AR', 'DT', 'HR']
-const sampleNotes = `## Nombre del módulo
-Qué hace y quién lo usa.
-Qué datos guarda cada registro y qué estados puede tener.
-
-Si ocurre una condición, entonces pasa un resultado.
-Si se rompe una regla, qué responde el sistema.`
-
-const outcomes: { type: ItemType; title: string; detail: string }[] = [
-  { type: 'BR', title: 'Reglas de negocio', detail: 'Si pasa algo, entonces qué hacer' },
-  { type: 'AR', title: 'Arquitectura', detail: 'Capas y patrones a usar o evitar' },
-  { type: 'DT', title: 'Estructuras de datos', detail: 'Entidades, campos y relaciones' },
-  { type: 'HR', title: 'Reglas de calidad', detail: 'Comandos que deben pasar y cuándo' },
-]
 const hrWhenOptions = ['commit', 'tarea', 'merge'] as const
 const kindOptions = ['capa', 'patron'] as const
 
@@ -46,10 +35,11 @@ export function AddContext({
   onCreated: () => void
   onReview: () => void
 }) {
+  const { t, lang } = useUi()
   const ids = items.map((item) => item.id)
   const [mode, setMode] = useState<'agent' | 'manual'>('agent')
-  const [content, setContent] = useState(sampleNotes)
-  const [name, setName] = useState('notas-ejemplo')
+  const [content, setContent] = useState(() => t('add.sampleNotes'))
+  const [name, setName] = useState(() => t('add.defaultName'))
   const [savedPath, setSavedPath] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [agentNotice, setAgentNotice] = useState<string | null>(null)
@@ -83,22 +73,27 @@ export function AddContext({
     return () => window.clearTimeout(timer)
   }, [copied])
 
+  useEffect(() => {
+    setName((current) => (current === uiDictionaries.es['add.defaultName'] || current === uiDictionaries.en['add.defaultName'] ? t('add.defaultName') : current))
+    setContent((current) => (current === uiDictionaries.es['add.sampleNotes'] || current === uiDictionaries.en['add.sampleNotes'] ? t('add.sampleNotes') : current))
+  }, [lang, t])
+
   async function saveSource() {
     setSaving(true)
     setNotice(null)
     setAgentNotice(null)
-    const saved = await postSource(name, content)
+    const saved = await postSource(name, content, t)
     if (!saved.ok) {
       setNotice(saved.message)
       setSaving(false)
       return
     }
     setSavedPath(saved.path)
-    setNotice(`Fuente guardada como ${saved.name}.`)
+    setNotice(t('add.saved', { name: saved.name }))
     try {
       setPromptText(await fetchPrompt(saved.path))
     } catch {
-      setNotice(`Fuente guardada como ${saved.name}. No se pudo armar el prompt.`)
+      setNotice(t('add.savedNoPrompt', { name: saved.name }))
     } finally {
       setSaving(false)
     }
@@ -111,7 +106,7 @@ export function AddContext({
       await apiFetch('/api/context', { method: 'POST' })
       setReady(true)
     } catch (error) {
-      setCreateError(error instanceof ApiError ? error.message : 'No se pudo crear la carpeta.')
+      setCreateError(t('add.createFolderError'))
     } finally {
       setCreating(false)
     }
@@ -125,22 +120,22 @@ export function AddContext({
 
   async function copyPrompt() {
     if (!savedPath) {
-      setAgentNotice('Guarda las notas antes de copiar las instrucciones.')
+      setAgentNotice(t('add.saveFirst'))
       return
     }
     setAgentNotice(null)
     try {
       const text = promptText ?? (await fetchPrompt(savedPath))
       if (!text) {
-        setAgentNotice('No se pudo armar el prompt.')
+        setAgentNotice(t('add.promptError'))
         return
       }
       setPromptText(text)
       const wrote = await writeClipboard(text)
       if (wrote) setCopied(true)
-      else setAgentNotice('No se pudo usar el portapapeles.')
+      else setAgentNotice(t('add.clipboard'))
     } catch {
-      setAgentNotice('No se pudo armar el prompt.')
+      setAgentNotice(t('add.promptError'))
     }
   }
 
@@ -148,17 +143,17 @@ export function AddContext({
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-xl">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">Agregar contexto</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px] text-gray-900">{t('add.title')}</h1>
           <p className="mt-2 text-sm leading-5 text-gray-500">
-            Pega notas en texto o Markdown. Tu agente las convierte en ítems propuestos y tú decides cuáles confirmar.
+            {t('add.lead')}
           </p>
         </div>
         <Segmented
-          label="Cómo agregar contexto"
+          label={t('add.how')}
           value={mode}
           options={[
-            { value: 'agent', label: 'Con tu agente' },
-            { value: 'manual', label: 'A mano' },
+            { value: 'agent', label: t('add.withAgent') },
+            { value: 'manual', label: t('add.manual') },
           ]}
           onChange={setMode}
         />
@@ -167,9 +162,9 @@ export function AddContext({
         <div className="flex min-w-0 flex-col gap-4">
           {ready === null ? null : ready === false ? (
             <Card asChild className="p-5"><section>
-              <p className="text-sm text-gray-900">Este proyecto todavía no tiene {PROJECT_DIR}</p>
+              <p className="text-sm text-gray-900">{t('project.missing', { dir: PROJECT_DIR })}</p>
               <Button className="mt-4" disabled={creating} onClick={() => void createFolder()}>
-                Crear carpeta
+                {t('add.createFolder')}
               </Button>
               {createError ? (
                 <p role="status" className="mt-3 text-sm text-gray-700">
@@ -199,7 +194,7 @@ export function AddContext({
             />
           ) : (
             <Card asChild className="p-5"><section>
-              <h2 className="text-base font-semibold text-gray-900">Nuevo ítem</h2>
+              <h2 className="text-base font-semibold text-gray-900">{t('add.newItem')}</h2>
               <ManualItem ids={ids} onCreated={onCreated} />
             </section></Card>
           )}
@@ -235,19 +230,20 @@ function AgentFlow({
   onCopyPrompt: () => void
   onReview: () => void
 }) {
+  const { t } = useUi()
   return (
     <>
       <Card asChild className="p-5"><section>
-        <StepTitle number="1" title="Pega tus notas" />
+        <StepTitle number="1" title={t('add.step1')} />
         <NoteEditor name={name} content={content} saving={saving} notice={notice} onName={onName} onContent={onContent} onSave={onSave} />
       </section></Card>
 
       <Card asChild className="p-5"><section>
-        <StepTitle number="2" title="Pásalas a tu agente" />
-        <p className="mt-4 text-sm text-gray-700">Con las notas ya guardadas, copia las instrucciones y pégalas en el chat del agente.</p>
+        <StepTitle number="2" title={t('add.step2')} />
+        <p className="mt-4 text-sm text-gray-700">{t('add.step2Body')}</p>
         <Button variant="outline" className="mt-3" onClick={onCopyPrompt}>
           {copied ? <Check size={14} /> : <Copy size={14} />}
-          {copied ? 'Copiado' : 'Copiar prompt'}
+          {copied ? t('item.copied') : t('add.copyPrompt')}
         </Button>
         {agentNotice ? (
           <p role="status" className="mt-3 text-sm text-gray-700">
@@ -257,16 +253,16 @@ function AgentFlow({
       </section></Card>
 
       <Card asChild className="p-5"><section>
-        <StepTitle number="3" title="Revisa lo que proponga" />
+        <StepTitle number="3" title={t('add.step3')} />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-start gap-2 text-sm text-gray-700">
             <span className="mt-1.5 size-2 shrink-0 rounded-full bg-status-proposed" />
             <span>
-              Esperando archivos nuevos en {itemsPath()}/. Aparecerán en Revisión como propuestos.
+              {t('add.waiting', { path: itemsPath() })}
             </span>
           </p>
           <Button variant="outline" onClick={onReview}>
-            Ir a Revisión
+            {t('add.goReview')}
           </Button>
         </div>
       </section></Card>
@@ -284,24 +280,25 @@ function StepTitle({ number, title }: { number: string; title: string }) {
 }
 
 function Outcomes() {
+  const { t, lang } = useUi()
   return (
     <Card asChild className="p-5"><aside>
-      <h2 className="text-base font-semibold text-gray-900">Qué puede salir de tus notas</h2>
+      <h2 className="text-base font-semibold text-gray-900">{t('add.outcomes')}</h2>
       <ul className="mt-3 divide-y divide-gray-100">
-        {outcomes.map((outcome) => (
-          <li key={outcome.type} className="flex items-start gap-3 py-3">
+        {types.map((type) => (
+          <li key={type} className="flex items-start gap-3 py-3">
             <span className="mt-0.5 grid h-5 min-w-7 place-items-center rounded-md bg-gray-100 px-1 text-[10px] font-semibold text-gray-600">
-              {outcome.type}
+              {type}
             </span>
             <span>
-              <span className="block text-sm font-semibold text-gray-900">{outcome.title}</span>
-              <span className="block text-sm text-gray-400">{outcome.detail}</span>
+              <span className="block text-sm font-semibold text-gray-900">{typeTitle(lang, type)}</span>
+              <span className="block text-sm text-gray-400">{t(type === 'BR' ? 'add.outcome.BR' : type === 'AR' ? 'add.outcome.AR' : type === 'DT' ? 'add.outcome.DT' : 'add.outcome.HR')}</span>
             </span>
           </li>
         ))}
       </ul>
       <p className="mt-2 text-xs leading-5 text-gray-400">
-        Premisa no usa IA por su cuenta: valida, cuenta y dibuja. Nada sale de tu computador.
+        {t('add.noAi')}
       </p>
     </aside></Card>
   )
@@ -310,6 +307,7 @@ function Outcomes() {
 const defaultPrefixes: IdPrefixes = { BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' }
 
 function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }) {
+  const { t, lang } = useUi()
   const [sources, setSources] = useState<string[] | null>(null)
   const [layers, setLayers] = useState<string[]>([])
   const [prefixes, setPrefixes] = useState<IdPrefixes>(defaultPrefixes)
@@ -354,7 +352,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
         setSource((current) => current || sourcesBody.sources[0] || '')
         setLoadError(null)
       } catch {
-        if (!cancel) setLoadError('No se pudieron leer las fuentes.')
+        if (!cancel) setLoadError(t('add.sourcesError'))
       }
     }
     void load()
@@ -367,11 +365,11 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
     if (idEdited) return
     const next = nextFreeId(ids, type, prefixes[type])
     setId(next.ok ? next.id : '')
-    if (!next.ok) setError('No quedan ids libres para este tipo.')
+    if (!next.ok) setError(t('add.noIds'))
   }, [ids, type, idEdited, prefixes])
 
   async function createItem() {
-    const payload = itemPayload(prefixes, {
+    const payload = itemPayload(prefixes, t, {
       type,
       id: id.trim(),
       title: title.trim(),
@@ -413,7 +411,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
       setCreated(body.id ?? id.trim())
       onCreated()
     } catch (error) {
-      setError(error instanceof ApiError ? itemError(error.code) : 'No se pudo crear el ítem.')
+      setError(error instanceof ApiError ? itemError(error.code, t) : t('add.createError'))
     } finally {
       setSaving(false)
     }
@@ -422,7 +420,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
   async function saveNote() {
     setNoteSaving(true)
     setNoteNotice(null)
-    const saved = await postSource(noteName, noteContent)
+    const saved = await postSource(noteName, noteContent, t)
     if (!saved.ok) {
       setNoteNotice(saved.message)
       setNoteSaving(false)
@@ -457,11 +455,11 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
 
   return (
     <div className="mt-4 flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">Queda por revisar. Los campos opcionales se completan en el archivo.</p>
+      <p className="text-sm text-muted-foreground">{t('add.pendingHint')}</p>
       {loadError ? <p className="text-sm text-warning">{loadError}</p> : null}
       <SelectField
-        label="Tipo"
-        hint="BR reglas, AR arquitectura, DT datos, HR calidad."
+        label={t('add.type')}
+        hint={t('add.typeHint')}
         value={type}
         options={types.map((option) => ({ value: option, label: option }))}
         onChange={(value) => {
@@ -472,18 +470,18 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
         }}
       />
       <Field
-        label="Id"
-        hint="Se propone solo. Cámbialo únicamente si quieres otro número."
+        label={t('add.id')}
+        hint={t('add.idHint')}
         value={id}
         onChange={(value) => {
           setId(value)
           setIdEdited(true)
         }}
       />
-      <Field label="Título" value={title} onChange={setTitle} />
+      <Field label={t('add.itemTitle')} value={title} onChange={setTitle} />
       <SelectField
-        label="Fuente"
-        hint="La nota ya guardada de donde sale esta idea."
+        label={t('add.source')}
+        hint={t('add.sourceHint')}
         value={source}
         options={sources.map((option) => ({ value: option, label: option }))}
         onChange={setSource}
@@ -500,45 +498,45 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
         />
       ) : (
         <Button variant="outline" onClick={() => setAddingNote(true)}>
-          Nueva nota
+          {t('add.newNote')}
         </Button>
       )}
-      <Field label="Línea" hint="El renglón de esa nota donde está escrita la idea." value={line} inputMode="numeric" onChange={setLine} />
+      <Field label={t('add.line')} hint={t('add.lineHint')} value={line} inputMode="numeric" onChange={setLine} />
       {type === 'BR' ? (
         <>
-          <Field label="When" hint="La situación. Por ejemplo: falta un dato obligatorio." value={when} onChange={setWhen} />
-          <Field label="Then" hint="Qué hay que hacer en esa situación." value={thenValue} onChange={setThenValue} />
+          <Field label={t('add.when')} hint={t('add.whenHint')} value={when} onChange={setWhen} />
+          <Field label={t('add.then')} hint={t('add.thenHint')} value={thenValue} onChange={setThenValue} />
         </>
       ) : null}
       {type === 'AR' ? (
         <>
           <SelectField
-            label="Capa"
-            hint="En qué capa vive. Si no aplica, indica un kind."
+            label={t('add.layer')}
+            hint={t('add.layerHint')}
             value={layer}
-            options={[{ value: '', label: 'Sin capa' }, ...layers.map((option) => ({ value: option, label: option }))]}
+            options={[{ value: '', label: t('add.noLayer') }, ...layers.map((option) => ({ value: option, label: option }))]}
             onChange={setLayer}
           />
           <SelectField
-            label="Kind"
-            hint="capa o patron. Hace falta una capa o un kind."
+            label={t('add.kind')}
+            hint={t('add.kindHint')}
             value={kind}
-            options={[{ value: '', label: 'Sin kind' }, ...kindOptions.map((option) => ({ value: option, label: option }))]}
+            options={[{ value: '', label: t('add.noKind') }, ...kindOptions.map((option) => ({ value: option, label: `${kindLabel(lang, option)} (${option})` }))]}
             onChange={setKind}
           />
         </>
       ) : null}
-      {type === 'DT' ? <p className="text-xs text-gray-400">Cada fila es un dato: su nombre y qué guarda.</p> : null}
+      {type === 'DT' ? <p className="text-xs text-gray-400">{t('add.fieldsHint')}</p> : null}
       {type === 'DT'
         ? fields.map((field, index) => (
             <div key={index} className={`grid min-w-0 gap-2 ${fields.length > 1 ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-2'}`}>
               <Field
-                label="Campo"
+                label={t('add.field')}
                 value={field.name}
                 onChange={(value) => setFields(replaceField(fields, index, { ...field, name: value }))}
               />
               <Field
-                label="Tipo del campo"
+                label={t('add.fieldType')}
                 value={field.type}
                 onChange={(value) => setFields(replaceField(fields, index, { ...field, type: value }))}
               />
@@ -547,7 +545,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
                   variant="ghost"
                   size="icon"
                   className="self-end text-gray-400 hover:text-gray-900"
-                  aria-label={field.name.trim() ? `Quitar ${field.name}` : `Quitar campo ${index + 1}`}
+                  aria-label={field.name.trim() ? t('add.removeField', { name: field.name }) : t('add.removeFieldN', { n: index + 1 })}
                   onClick={() => setFields(fields.filter((_, fieldIndex) => fieldIndex !== index))}
                 >
                   <X size={14} />
@@ -558,36 +556,36 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
         : null}
       {type === 'DT' ? (
         <Button variant="outline" onClick={() => setFields([...fields, { name: '', type: '' }])}>
-          Agregar campo
+          {t('add.addField')}
         </Button>
       ) : null}
       {type === 'HR' ? (
         <>
-          <Field label="Command" hint="El comando que tiene que pasar. Por ejemplo: npm test." value={command} onChange={setCommand} />
+          <Field label={t('add.command')} hint={t('add.commandHint')} value={command} onChange={setCommand} />
           <SelectField
-            label="When"
-            hint="Cuándo se corre: al commit, en la tarea o al merge."
+            label={t('add.hrWhen')}
+            hint={t('add.hrWhenHint')}
             value={hrWhen}
-            options={hrWhenOptions.map((option) => ({ value: option, label: option }))}
+            options={hrWhenOptions.map((option) => ({ value: option, label: `${whenLabel(lang, option)} (${option})` }))}
             onChange={(value) => setHrWhen(value as (typeof hrWhenOptions)[number])}
           />
         </>
       ) : null}
       <SelectField
-        label="Severidad"
-        hint="Obligatoria si siempre se cumple; Recomendada si es una buena práctica."
+        label={t('add.severity')}
+        hint={t('add.severityHint')}
         value={severity}
         options={[
-          { value: '', label: `Sin indicar (se lee ${severityLabel.should})` },
-          ...SEVERITIES.map((option) => ({ value: option, label: `${severityLabel[option]} (${option})` })),
+          { value: '', label: t('add.severityUnset', { label: severityLabelFor('should', lang) }) },
+          ...SEVERITIES.map((option) => ({ value: option, label: `${severityLabelFor(option, lang)} (${option})` })),
         ]}
         onChange={setSeverity}
       />
-      <Field label="Alcance" hint="Opcional. global, o rutas separadas por comas: src/pagos/**." value={scope} onChange={setScope} />
-      <Field label="Origen" hint="Opcional. Quién la definió y por qué." value={origin} onChange={setOrigin} />
+      <Field label={t('add.scope')} hint={t('add.scopeHint')} value={scope} onChange={setScope} />
+      <Field label={t('add.origin')} hint={t('add.originHint')} value={origin} onChange={setOrigin} />
       {created ? (
         <p role="status" className="text-sm">
-          Ítem {created} creado. Queda por revisar en el tablero.
+          {t('add.created', { id: created })}
         </p>
       ) : null}
       {error ? (
@@ -596,7 +594,7 @@ function ManualItem({ ids, onCreated }: { ids: string[]; onCreated: () => void }
         </p>
       ) : null}
       <Button  disabled={saving} onClick={() => void createItem()}>
-        Crear ítem
+        {t('add.create')}
       </Button>
     </div>
   )
@@ -619,12 +617,13 @@ function NoteEditor({
   onContent: (value: string) => void
   onSave: () => void
 }) {
+  const { t } = useUi()
   const nameId = useId()
   const notesId = useId()
   return (
     <div className="mt-4">
       <Label htmlFor={nameId} className="font-normal text-gray-700">
-        Nombre de la fuente
+        {t('add.sourceName')}
       </Label>
       {/* Input with fixed prefix and suffix: the border and focus ring move to the wrapper. */}
       <div className="mt-1.5 flex items-center rounded-md border border-input bg-white px-3 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
@@ -639,11 +638,11 @@ function NoteEditor({
         <span className="shrink-0 text-sm text-gray-400">.md</span>
       </div>
       <Label htmlFor={notesId} className="mt-4 font-normal text-gray-700">
-        Notas
+        {t('add.notes')}
       </Label>
       <Textarea id={notesId} className="mt-1.5 min-h-52 bg-white leading-6" value={content} onChange={(event) => onContent(event.target.value)} />
       <Button className="mt-4" disabled={saving} onClick={onSave}>
-        Guardar notas
+        {t('add.saveNotes')}
       </Button>
       {notice ? (
         <p role="status" className="mt-3 text-sm text-gray-700">
@@ -724,7 +723,7 @@ function replaceField(fields: FieldRow[], index: number, next: FieldRow): FieldR
   return fields.map((field, fieldIndex) => (fieldIndex === index ? next : field))
 }
 
-function itemPayload(prefixes: IdPrefixes, input: {
+function itemPayload(prefixes: IdPrefixes, t: ReturnType<typeof useUi>['t'], input: {
   type: ItemType
   id: string
   title: string
@@ -742,10 +741,10 @@ function itemPayload(prefixes: IdPrefixes, input: {
   origin: string
 }): Record<string, unknown> | string {
   const code = prefixes[input.type]
-  if (!new RegExp(`^(?:${input.type}|${code})-\\d{3}$`).test(input.id)) return `El id tiene que ser como ${code}-004.`
-  if (input.title.length === 0) return 'Indica el título.'
-  if (input.source.length === 0) return 'Elige una fuente guardada.'
-  if (!/^[1-9]\d*$/.test(input.line)) return 'La línea tiene que ser un número mayor que cero.'
+  if (!new RegExp(`^(?:${input.type}|${code})-\\d{3}$`).test(input.id)) return t('add.idFormat', { example: `${code}-004` })
+  if (input.title.length === 0) return t('add.needTitle')
+  if (input.source.length === 0) return t('add.needSource')
+  if (!/^[1-9]\d*$/.test(input.line)) return t('add.needLine')
 
   const item: Record<string, unknown> = {
     id: input.id,
@@ -760,12 +759,12 @@ function itemPayload(prefixes: IdPrefixes, input: {
   if (input.origin.length > 0) item.origin = input.origin
 
   if (input.type === 'BR') {
-    if (input.when.length === 0 || input.thenValue.length === 0) return 'When y then son obligatorios.'
+    if (input.when.length === 0 || input.thenValue.length === 0) return t('add.needWhenThen')
     if (input.when.length > 0) item.when = input.when
     if (input.thenValue.length > 0) item.then = input.thenValue
   }
   if (input.type === 'AR') {
-    if (input.layer.length === 0 && input.kind.length === 0) return 'Indica una capa o un kind.'
+    if (input.layer.length === 0 && input.kind.length === 0) return t('add.needLayerKind')
     if (input.layer.length > 0) item.layer = input.layer
     if (input.kind.length > 0) item.kind = input.kind
   }
@@ -774,30 +773,30 @@ function itemPayload(prefixes: IdPrefixes, input: {
       .map((field) => ({ name: field.name.trim(), type: field.type.trim() }))
       .filter((field) => field.name.length > 0 || field.type.length > 0)
     if (fields.length === 0 || fields.some((field) => field.name.length === 0 || field.type.length === 0)) {
-      return 'Cada campo necesita nombre y tipo.'
+      return t('add.needFields')
     }
     item.fields = fields
   }
   if (input.type === 'HR') {
-    if (input.command.length === 0) return 'El comando es obligatorio.'
+    if (input.command.length === 0) return t('add.needCommand')
     item.command = input.command
     item.when = input.hrWhen
   }
   return item
 }
 
-function itemError(code: string | undefined): string {
-  if (code === 'already-exists') return 'Ese id ya existe.'
-  if (code === 'missing-source') return 'La fuente no existe.'
-  if (code === 'source-line') return 'La línea no está en la fuente.'
-  if (code === 'invalid') return 'El ítem no es válido.'
-  return 'No se pudo crear el ítem.'
+function itemError(code: string | undefined, t: ReturnType<typeof useUi>['t']): string {
+  if (code === 'already-exists') return t('add.exists')
+  if (code === 'missing-source') return t('add.missingSource')
+  if (code === 'source-line') return t('add.badLine')
+  if (code === 'invalid') return t('add.invalid')
+  return t('add.createError')
 }
 
-async function postSource(name: string, content: string): Promise<{ ok: true; name: string; path: string } | { ok: false; message: string }> {
+async function postSource(name: string, content: string, t: ReturnType<typeof useUi>['t']): Promise<{ ok: true; name: string; path: string } | { ok: false; message: string }> {
   const trimmed = name.trim()
-  if (trimmed.length === 0) return { ok: false, message: 'Indica el nombre de la fuente.' }
-  if (content.trim().length === 0) return { ok: false, message: 'Pega las notas antes de guardar.' }
+  if (trimmed.length === 0) return { ok: false, message: t('add.needSourceName') }
+  if (content.trim().length === 0) return { ok: false, message: t('add.needNotes') }
   try {
     const saved = await apiFetch<{ name: string; path: string }>('/api/sources', {
       method: 'POST',
@@ -807,10 +806,13 @@ async function postSource(name: string, content: string): Promise<{ ok: true; na
     return { ok: true, name: saved.name, path: saved.path }
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
-      return { ok: false, message: `Ya existe una fuente llamada ${sourceSlug(error, trimmed)}. Usa otro nombre.` }
+      return { ok: false, message: t('add.sourceExists', { name: sourceSlug(error, trimmed) }) }
     }
-    if (error instanceof ApiError && (error.status === 400 || error.status === 413)) return { ok: false, message: error.message }
-    return { ok: false, message: 'No se pudo guardar la fuente.' }
+    if (error instanceof ApiError && error.code === 'too-large') return { ok: false, message: t('add.sourceTooLarge') }
+    if (error instanceof ApiError && error.code === 'invalid-name') return { ok: false, message: t('add.invalidSourceName') }
+    if (error instanceof ApiError && error.code === 'invalid-content') return { ok: false, message: t('add.invalidSourceContent') }
+    if (error instanceof ApiError && (error.status === 400 || error.status === 413)) return { ok: false, message: t('add.saveSourceError') }
+    return { ok: false, message: t('add.saveSourceError') }
   }
 }
 

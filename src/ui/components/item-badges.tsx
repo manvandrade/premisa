@@ -1,6 +1,8 @@
 import { Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { itemSeverity, severityLabel } from '../../core/severity'
+import { itemSeverity } from '../../core/severity'
+import { severityLabelFor } from '@/i18n'
+import { useUi } from '@/lib/language'
 import type { ItemType, Severity } from '@/lib/types'
 
 export function IdPill({ id, className }: { id: string; className?: string }) {
@@ -11,20 +13,22 @@ export function TypeBadge({ type }: { type: ItemType }) {
   return <Badge variant="type">{type}</Badge>
 }
 
-/** Obligatoria / Recomendada. An item without severity reads as Recomendada. */
+/** Required / Recommended. An item without severity reads as Recommended. */
 export function SeverityTag({ severity }: { severity?: Severity }) {
+  const { lang } = useUi()
   const value = itemSeverity({ severity })
-  return <Badge variant={value}>{severityLabel[value]}</Badge>
+  return <Badge variant={value}>{severityLabelFor(value, lang)}</Badge>
 }
 
 export function StatusTag({ tone }: { tone: 'propuesto' | 'error' | 'confirmado' }) {
+  const { t } = useUi()
   if (tone === 'confirmado') {
     return (
       <Badge variant="confirmed">
         <Check strokeWidth={2.5} aria-hidden="true" />
-        Confirmado
+        {t('status.confirmed')}
       </Badge>
     )
   }
-  return <Badge variant={tone === 'error' ? 'error' : 'proposed'}>{tone === 'error' ? 'Con error' : 'Propuesto'}</Badge>
+  return <Badge variant={tone === 'error' ? 'error' : 'proposed'}>{tone === 'error' ? t('status.error') : t('status.proposed')}</Badge>
 }

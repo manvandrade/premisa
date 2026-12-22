@@ -32,7 +32,7 @@ describe('premisa init', () => {
     const config = configSchema.parse(parse(readFileSync(configFile(dir), 'utf8')))
     expect(config.layers).toEqual([])
     expect(config.format_version).toBe(1)
-    expect(config.language).toBeUndefined()
+    expect(config.language).toBe('en')
     expect(readFileSync(gitignoreFile(dir), 'utf8')).toBe('.backups/\n')
 
     const checked = premisa('check', dir)
@@ -87,7 +87,7 @@ describe('premisa init', () => {
     const dir = emptyDir()
     const result = premisa('init', dir, ['--lang', 'fr'])
     expect(result.status).toBe(1)
-    expect(result.stdout).toContain('Idioma no soportado: fr')
+    expect(result.stdout).toContain('Unsupported language: fr')
     expect(existsSync(configFile(dir))).toBe(false)
   })
 

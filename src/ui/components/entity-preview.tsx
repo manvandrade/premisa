@@ -13,6 +13,7 @@ import {
 } from '@/lib/entity-preview-layout'
 import type { BoardItem } from '@/lib/types'
 import { TruncatedText } from '@/components/truncated-text'
+import { useUi } from '@/lib/language'
 import '@xyflow/react/dist/style.css'
 
 type EntityData = { item: BoardItem; ports: PreviewPort[] }
@@ -30,13 +31,14 @@ const confirmedTone = 'border-gray-200 bg-white'
 
 /** Compact entity map for the board card: names, status and cardinalities, fitted to the card width. */
 export function EntityPreviewDiagram({ items }: { items: BoardItem[] }) {
+  const { t } = useUi()
   const relations = useMemo(() => previewRelations(items), [items])
   const titles = new Map(items.map((item) => [item.id, item.title]))
   const summary = (
     <ul className="sr-only">
       {relations.map((relation) => (
         <li key={relation.id}>
-          {titles.get(relation.source)} {relation.sourceLabel} a {relation.targetLabel} {titles.get(relation.target)}
+          {titles.get(relation.source)} {relation.sourceLabel} {t('entity.relTo')} {relation.targetLabel} {titles.get(relation.target)}
         </li>
       ))}
     </ul>
@@ -138,12 +140,13 @@ function useWidth(ref: RefObject<HTMLDivElement | null>): number {
 }
 
 function EntityLabel({ item }: { item: BoardItem }) {
+  const { t } = useUi()
   const fields = item.fields?.length ?? 0
   return (
     <span className="flex min-w-0 flex-col">
       <TruncatedText text={item.title} className="truncate text-sm font-semibold text-gray-900" />
       <span className="truncate text-xs text-gray-400">
-        {item.id} · {fields} {fields === 1 ? 'campo' : 'campos'}
+        {item.id} · {t(fields === 1 ? 'entity.field.one' : 'entity.field.many', { count: fields })}
       </span>
     </span>
   )

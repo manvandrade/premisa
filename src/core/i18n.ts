@@ -2,11 +2,11 @@ export const SUPPORTED_LANGUAGES = ['es', 'en'] as const
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
 
-export const DEFAULT_LANGUAGE: SupportedLanguage = 'es'
+export const DEFAULT_LANGUAGE: SupportedLanguage = 'en'
 
-/** `'en'` only when the value is exactly `en`; anything else falls back to Spanish. */
+/** `'es'` only when the value is exactly `es`; anything else falls back to English. */
 export function resolveLanguage(value: unknown): SupportedLanguage {
-  return value === 'en' ? 'en' : DEFAULT_LANGUAGE
+  return value === 'es' ? 'es' : DEFAULT_LANGUAGE
 }
 
 export function isSupportedLanguage(value: unknown): value is SupportedLanguage {

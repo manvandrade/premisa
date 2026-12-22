@@ -14,7 +14,7 @@ export type InitContextResult = { ok: true; warnings: string[] } | { ok: false; 
 export type InitContextOptions = {
   /** Destinations the user chose; written to config.yml. Omitted: Generar asks later. */
   destinations?: Record<string, boolean>
-  /** Written to config.yml when set. Omitted: older init output, language falls back to `es`. */
+  /** Written to config.yml when set. Omitted: language falls back to English. */
   language?: SupportedLanguage
   /** CLI messages. Omitted: the API keeps the current English strings. */
   messages?: SupportedLanguage

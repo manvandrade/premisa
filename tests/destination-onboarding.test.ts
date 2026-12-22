@@ -140,7 +140,7 @@ describe('premisa init', () => {
     const result = spawnSync(tsx, [cli, 'init', dir], { encoding: 'utf8' })
     expect(result.status).toBe(0)
     expect(readConfig(dir).destinations).toEqual({ agents: true, claude: false, speckit: true })
-    expect(result.stdout).toContain('Destinos: AGENTS.md, Spec Kit')
+    expect(result.stdout).toContain('Destinations: AGENTS.md, Spec Kit')
   })
 
   it('takes --destinations as given', () => {

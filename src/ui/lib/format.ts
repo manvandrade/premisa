@@ -1,28 +1,30 @@
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from '../../core/i18n'
+import { uiT } from '@/i18n'
 import type { BoardItem } from '@/lib/types'
 
 const hour = 60 * 60 * 1000
 const day = 24 * hour
 
-export function sourceLabel(source: string, compact = false): string {
+export function sourceLabel(source: string, compact = false, lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
   const match = /^(?:sources\/)?(.+?)#L([1-9]\d*)$/.exec(source)
   if (!match) return source
   const file = match[1] ?? source
   const line = match[2] ?? ''
-  return compact ? `${file} · l. ${line}` : `${file} · línea ${line}`
+  return compact ? `${file} · ${uiT(lang, 'line.compact', { line })}` : `${file} · ${uiT(lang, 'line.full', { line })}`
 }
 
-export function relativeTime(iso: string, now = new Date()): string {
+export function relativeTime(iso: string, now = new Date(), lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
   const then = new Date(iso)
   const delta = now.getTime() - then.getTime()
   if (!Number.isFinite(delta) || delta < 0) return ''
-  if (delta < hour) return 'hace menos de 1 h'
-  if (delta < day) return `hace ${Math.max(1, Math.floor(delta / hour))} h`
+  if (delta < hour) return uiT(lang, 'time.underHour')
+  if (delta < day) return uiT(lang, 'time.hours', { count: Math.max(1, Math.floor(delta / hour)) })
 
   const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   const startThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime()
   const days = Math.round((startToday - startThen) / day)
-  if (days <= 1) return 'ayer'
-  return `hace ${days} días`
+  if (days <= 1) return uiT(lang, 'time.yesterday')
+  return uiT(lang, 'time.days', { count: days })
 }
 
 export function changedThisWeek(items: { modifiedAt: string }[], now = Date.now()): number {

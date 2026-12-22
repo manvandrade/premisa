@@ -6,7 +6,7 @@ const config = { layers: ['Frontend', 'API', 'MongoDB'] }
 const occupied = ['DT-003', 'BR-003', 'AR-005']
 
 describe('buildExtractPrompt', () => {
-  const prompt = buildExtractPrompt('sources/notas-coaches.md', config, occupied)
+  const prompt = buildExtractPrompt('sources/notas-coaches.md', config, occupied, 'es')
 
   it('lists occupied ids, layers and the propuesto rule', () => {
     expect(prompt).toContain('status es siempre propuesto')
@@ -335,14 +335,30 @@ describe('buildExtractPrompt', () => {
   })
 
   it('lets the agent declare layers in config.yml when there are none', () => {
-    const empty = buildExtractPrompt('sources/notas.md', { layers: [] }, [])
+    const empty = buildExtractPrompt('sources/notas.md', { layers: [] }, [], 'es')
     expect(empty).toContain('config.yml todavía no tiene capas')
     expect(empty).toContain('escríbelas en la clave layers de `.premisa/config.yml`')
     expect(empty).toContain('salvo la clave layers de `.premisa/config.yml`')
   })
 
+  it('writes the prompt in English by default', () => {
+    const english = buildExtractPrompt('sources/notas-coaches.md', config, occupied)
+    expect(english).toContain('Read `.premisa/sources/notas-coaches.md`')
+    expect(english).toContain('status is always propuesto')
+    expect(english).not.toContain('Lee `')
+  })
+
+  it('writes the prompt in English when language is en', () => {
+    const english = buildExtractPrompt('sources/notas-coaches.md', config, occupied, 'en')
+    expect(english).toContain('Read `.premisa/sources/notas-coaches.md`')
+    expect(english).toContain('status is always propuesto')
+    expect(english).toContain('One item per idea.')
+    expect(english).not.toContain('Lee `')
+    expect(english).not.toContain('Un ítem por idea.')
+  })
+
   it('uses custom id prefixes from config', () => {
-    const custom = buildExtractPrompt('sources/notas.md', { layers: [], idPrefixes: { BR: 'RN', AR: 'ARQ', DT: 'DAT', HR: 'CAL' } }, [])
+    const custom = buildExtractPrompt('sources/notas.md', { layers: [], idPrefixes: { BR: 'RN', AR: 'ARQ', DT: 'DAT', HR: 'CAL' } }, [], 'es')
     expect(custom).toContain('- BR: RN-NNN')
     expect(custom).toContain('- DT: DAT-NNN')
   })

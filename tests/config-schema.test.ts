@@ -28,7 +28,7 @@ describe('config schema', () => {
     expect(invalid.ok).toBe(false)
   })
 
-  it('loads a config.yml without language and falls back to es', () => {
+  it('loads a config.yml without language and falls back to en', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'premisa-config-lang-'))
     mkdirSync(projectDir(root))
     writeFileSync(configFile(root), 'format_version: 1\nlayers: []\n')
@@ -36,7 +36,7 @@ describe('config schema', () => {
     expect(loaded.ok).toBe(true)
     if (!loaded.ok) return
     expect(loaded.config.language).toBeUndefined()
-    expect(resolveLanguage(loaded.config.language)).toBe('es')
+    expect(resolveLanguage(loaded.config.language)).toBe('en')
   })
 
   it('accepts language es and en, and ignores an unsupported value', () => {

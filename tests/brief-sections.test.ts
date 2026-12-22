@@ -203,7 +203,7 @@ describe('glossary and decisions in item files and views', () => {
   })
 
   it('tells the extraction agent how to fill decisions and definitions', () => {
-    const prompt = buildExtractPrompt('sources/notas.md', { layers: [] }, [])
+    const prompt = buildExtractPrompt('sources/notas.md', { layers: [] }, [], 'es')
     expect(prompt).toContain('AR: id, type, title, status, source. Al menos uno de layer o kind (kind es capa o patron). Opcionales: stance (usar o evitar), decision, reason, rejected_alternative, related.')
     expect(prompt).toContain('Opcionales: definition, relations')
     expect(prompt).toContain('decision es lo que se decidió')

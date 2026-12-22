@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { containProjectPath } from '../core/project-path'
+import { containProjectPath, resolveContainedPath } from '../core/project-path'
 import { createSessionToken, tokensMatch } from './token'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono, type Context } from 'hono'
@@ -9,6 +9,7 @@ import { inspectSourceRef, runCheck } from '../core/check'
 import { loadConfig } from '../core/config'
 import { readIdPrefixes, type IdPrefixes } from '../core/id-prefixes'
 import { buildExtractPrompt } from '../core/extract-prompt'
+import { resolveLanguage } from '../core/i18n'
 import { initContext } from '../core/init-context'
 import { loadContext } from '../core/load-context'
 import { presentBoard } from '../core/present-board'
@@ -20,6 +21,7 @@ import { readExportFiles, writeExports } from '../core/write-exports'
 import { readFormatStatus, type FormatStatus } from '../core/migrations'
 import { itemFile as premisaItemFile } from '../core/paths'
 import { confirmItem, discardItem, setItemStatus, setItemsStatus, writeFileAtomic, writeItem, type SetStatusCode } from '../core/write-item'
+import { openLocalFile } from './open-file'
 
 const ITEM_ID = /^[A-Z]{2,4}-\d{3}$/
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
@@ -28,11 +30,12 @@ export const RESTORE_WINDOW_MS = 60_000
 
 const SOURCE_PATH = /^sources\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 
-export function createApp(root: string, options: { format?: FormatStatus; uiDir?: string; token?: string } = {}): Hono {
+export function createApp(root: string, options: { format?: FormatStatus; uiDir?: string; token?: string; openFile?: (file: string) => void } = {}): Hono {
   const app = new Hono()
   const discarded = new Map<string, { content: Buffer; at: number }>()
   const format = options.format ?? readFormatStatus(root)
   const token = options.token ?? createSessionToken()
+  const openFile = options.openFile ?? openLocalFile
 
   // Host and Origin first, then the session token. Static files do not need the token.
   app.use(async (c, next) => {
@@ -146,6 +149,25 @@ export function createApp(root: string, options: { format?: FormatStatus; uiDir?
     return c.json({ code: result.code, message: result.message, ...(result.path ? { path: result.path } : {}) }, status)
   })
 
+  app.post('/api/sources/open', async (c) => {
+    const body = await readJson(c)
+    if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
+    const sourcePath = field(body.value, 'path')
+    if (typeof sourcePath !== 'string' || !SOURCE_PATH.test(sourcePath)) {
+      return c.json({ code: 'invalid-name', message: 'Invalid source path' }, 400)
+    }
+
+    const fileName = sourcePath.slice('sources/'.length)
+    if (!listSources(root).includes(fileName)) {
+      return c.json({ code: 'missing-source', message: 'Source file does not exist' }, 404)
+    }
+
+    const contained = resolveContainedPath(root, `.premisa/${sourcePath}`)
+    if (!contained.ok) return c.json({ code: 'invalid-name', message: 'Invalid source path' }, 400)
+    openFile(contained.file)
+    return c.json({ opened: true })
+  })
+
   app.post('/api/prompt', async (c) => {
     const body = await readJson(c)
     if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
@@ -163,7 +185,7 @@ export function createApp(root: string, options: { format?: FormatStatus; uiDir?
     if (!config.ok) return c.json({ code: 'invalid', message: config.message }, 400)
 
     const ids = [...new Set(loadContext(root).items.map((entry) => entry.item.id))].sort()
-    return c.json({ prompt: buildExtractPrompt(sourcePath, config.config, ids) })
+    return c.json({ prompt: buildExtractPrompt(sourcePath, config.config, ids, resolveLanguage(config.config.language)) })
   })
 
   app.post('/api/items', async (c) => {
