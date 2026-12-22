@@ -9,6 +9,7 @@ import { formatIssue, runCheck } from '../core/check'
 import { behindFormatHint, ensureCurrentFormat, getProjectFormat, migrateProject, newerFormatMessage } from '../core/migrations'
 import { defaultRegistry } from '../core/adapters'
 import { loadConfig } from '../core/config'
+import { DEFAULT_LANGUAGE, destinationDetail, isSupportedLanguage, resolveLanguage, t, type SupportedLanguage } from '../core/i18n'
 import { configuredDestinations, findAdapter, type Destinations } from '../core/export-registry'
 import { suggestedDestinations } from '../core/suggest-destinations'
 import { loadContext } from '../core/load-context'
@@ -16,7 +17,7 @@ import { exportItemCount, itemToExport, itemsForExport, keepsUserFile } from '..
 import { exportFilePath, writeExports } from '../core/write-exports'
 import { createDemo } from '../core/create-demo'
 import { initContext } from '../core/init-context'
-import { PROJECT_DIR } from '../core/paths'
+import { briefPath, PROJECT_DIR } from '../core/paths'
 
 const program = new Command()
 
@@ -37,9 +38,10 @@ program
   .argument('[dir]', 'project directory', process.cwd())
   .description('Validate context items, references and sources')
   .action((dir: string) => {
+    const lang = projectLanguage(dir)
     const format = getProjectFormat(dir)
     if (format.ok && format.state === 'newer') {
-      console.log(newerFormatMessage(format.version))
+      console.log(newerFormatMessage(format.version, lang))
       process.exitCode = 1
       return
     }
@@ -48,7 +50,7 @@ program
       process.exitCode = 1
       return
     }
-    if (format.ok && format.state === 'behind') console.log(behindFormatHint(format.version))
+    if (format.ok && format.state === 'behind') console.log(behindFormatHint(format.version, lang))
     const result = runCheck(dir)
     for (const issue of result.issues) {
       console.log(formatIssue(issue))
@@ -60,13 +62,17 @@ program
   .command('init')
   .argument('[dir]', 'project directory', process.cwd())
   .option('--destinations <ids>', `files premisa may write, comma separated: ${defaultRegistry.destinations.map((destination) => destination.id).join(', ')}`)
+  .option('--lang <es|en>', 'language written to config.yml')
   .description(`Create ${PROJECT_DIR} directories and a valid config.yml, and choose the destinations`)
-  .action(async (dir: string, options: { destinations?: string }) => {
+  .action(async (dir: string, options: { destinations?: string; lang?: string }) => {
+    const language = parseLangOption(options.lang)
+    if (language === null) return
+    const messageLang = language ?? DEFAULT_LANGUAGE
     let destinations: Destinations
     if (options.destinations !== undefined) {
       const parsed = parseDestinationList(options.destinations)
       if (!parsed.ok) {
-        console.log(`unknown-destination ${parsed.unknown}`)
+        console.log(t(messageLang, 'cli.init.unknownDestination', { id: parsed.unknown }))
         process.exitCode = 1
         return
       }
@@ -74,9 +80,9 @@ program
     } else {
       const suggested = suggestedDestinations(dir)
       // Without a terminal (CI, scripts) the suggestion is taken as is; it can be changed in Ajustes.
-      destinations = process.stdin.isTTY && process.stdout.isTTY ? await askDestinations(suggested) : suggested
+      destinations = process.stdin.isTTY && process.stdout.isTTY ? await askDestinations(suggested, messageLang) : suggested
     }
-    const result = initContext(dir, { destinations })
+    const result = initContext(dir, { destinations, messages: messageLang, ...(language ? { language } : {}) })
     if (!result.ok) {
       console.log(result.message)
       process.exitCode = 1
@@ -84,22 +90,27 @@ program
     }
     for (const warning of result.warnings) console.log(warning)
     const chosen = defaultRegistry.destinations.filter((destination) => destinations[destination.id]).map((destination) => destination.label)
-    console.log(`Destinos: ${chosen.length > 0 ? chosen.join(', ') : 'ninguno'}. Puedes cambiarlos en Ajustes.`)
+    const list = chosen.length > 0 ? chosen.join(', ') : t(messageLang, 'cli.init.destinations.none')
+    console.log(t(messageLang, 'cli.init.destinations', { list }))
   })
 
 program
   .command('demo')
   .argument('[dir]', 'directory for the example project', './premisa-demo')
+  .option('--lang <es|en>', 'demo language', DEFAULT_LANGUAGE)
   .description('Create an example project ready to open')
-  .action((dir: string) => {
-    const result = createDemo(dir, demoTemplateDir())
+  .action((dir: string, options: { lang: string }) => {
+    const language = parseLangOption(options.lang)
+    if (language === null) return
+    const lang = language ?? DEFAULT_LANGUAGE
+    const result = createDemo(dir, demoTemplateDir(lang), lang)
     if (!result.ok) {
       console.log(result.message)
       process.exitCode = 1
       return
     }
     console.log(`cd ${shellArg(dir)} && npx @premisa/cli`)
-    console.log('(o "premisa", si lo instalaste con npm i -g @premisa/cli)')
+    console.log(t(lang, 'cli.demo.next'))
   })
 
 program
@@ -114,14 +125,15 @@ program
       process.exitCode = 1
       return
     }
+    const lang = projectLanguage(dir)
     if (result.from === result.to) {
-      console.log(`El proyecto ya está en el formato ${result.to}.`)
+      console.log(t(lang, 'cli.migrate.current', { version: result.to }))
       return
     }
     if (result.dryRun) {
-      console.log(`Se actualizaría del formato ${result.from} al ${result.to}. No se escribió nada.`)
+      console.log(t(lang, 'cli.migrate.dryRun', { from: result.from, to: result.to }))
     } else {
-      console.log(`Proyecto actualizado del formato ${result.from} al ${result.to}. Respaldo en ${result.backup}`)
+      console.log(t(lang, 'cli.migrate.done', { from: result.from, to: result.to, backup: result.backup ?? '' }))
     }
     for (const step of result.applied) console.log(`- ${step.from} → ${step.to}: ${step.description}`)
   })
@@ -161,29 +173,45 @@ program
     }
     const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
     const loadedConfig = loadConfig(root)
+    const lang = loadedConfig.ok ? resolveLanguage(loadedConfig.config.language) : DEFAULT_LANGUAGE
     const destinations = configuredDestinations(loadedConfig.ok ? (loadedConfig.config as Record<string, unknown>) : {}, defaultRegistry)
     const context = { speckit: destinations.speckit !== false }
     if (!result.written.includes(adapter.id)) {
       const file = exportFilePath(root, adapter)
       const kept = existsSync(file) && keepsUserFile(adapter, readFileSync(file, 'utf8'))
-      console.log(kept ? `${adapter.path} ya existe y no se modifica` : `${adapter.path} sin cambios`)
+      console.log(kept ? t(lang, 'cli.export.kept', { path: adapter.path }) : t(lang, 'cli.export.unchanged', { path: adapter.path }))
     } else if (adapter.holdsItems === false) {
       console.log(exportFilePath(root, adapter))
     } else {
-      console.log(`${exportFilePath(root, adapter)}: ${exportItemCount(adapter, items, context)} ítems`)
+      console.log(t(lang, 'cli.export.written', { path: exportFilePath(root, adapter), count: exportItemCount(adapter, items, context) }))
     }
     // agents also writes the brief when BR/AR/DT items need it, so the pointer is not left dangling.
     for (const id of result.written) {
       if (id === adapter.id) continue
       const extra = findAdapter(defaultRegistry, id)
       if (!extra) continue
-      console.log(`${exportFilePath(root, extra)}: ${exportItemCount(extra, items, context)} ítems`)
+      console.log(t(lang, 'cli.export.written', { path: exportFilePath(root, extra), count: exportItemCount(extra, items, context) }))
     }
   })
 
 /** Packaged example. dist/cli/index.js -> ../../templates/demo, same depth from src/cli. Absolute so it is not resolved from cwd. */
-function demoTemplateDir(): string {
-  return fileURLToPath(new URL('../../templates/demo', import.meta.url))
+function demoTemplateDir(language: SupportedLanguage): string {
+  const folder = language === 'en' ? 'demo-en' : 'demo'
+  return fileURLToPath(new URL(`../../templates/${folder}`, import.meta.url))
+}
+
+/** `undefined` when the flag is omitted. `null` after printing the error and setting exit 1. */
+function parseLangOption(raw: string | undefined): SupportedLanguage | undefined | null {
+  if (raw === undefined) return undefined
+  if (isSupportedLanguage(raw)) return raw
+  console.log(t(DEFAULT_LANGUAGE, 'cli.lang.invalid', { lang: raw }))
+  process.exitCode = 1
+  return null
+}
+
+function projectLanguage(dir: string): SupportedLanguage {
+  const loaded = loadConfig(path.resolve(dir))
+  return loaded.ok ? resolveLanguage(loaded.config.language) : DEFAULT_LANGUAGE
 }
 
 /** Leave a path unquoted when it is safe to paste after cd. */
@@ -211,18 +239,19 @@ function parseYesNo(raw: string, suggestion: boolean): boolean | null {
 }
 
 /** One yes/no question per destination, in destination order; Enter keeps the suggestion. */
-async function askDestinations(suggested: Destinations): Promise<Destinations> {
+async function askDestinations(suggested: Destinations, language: SupportedLanguage): Promise<Destinations> {
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   try {
-    console.log('¿Qué archivos va a generar premisa? (Enter acepta la sugerencia)')
+    console.log(t(language, 'cli.init.ask'))
     const chosen: Destinations = {}
     for (const destination of defaultRegistry.destinations) {
       const suggestion = suggested[destination.id] === true
-      const note = destination.recommended ? ' (recomendado)' : ''
-      const question = `  ${destination.label}${note}: ${destination.detail} ${suggestion ? '[Y/n]' : '[y/N]'} `
+      const note = destination.recommended ? t(language, 'cli.init.recommended') : ''
+      const detail = destinationDetail(language, destination.id, destination.detail, briefPath())
+      const question = `  ${destination.label}${note}: ${detail} ${suggestion ? '[Y/n]' : '[y/N]'} `
       let answer = parseYesNo(await rl.question(question), suggestion)
       // Anything other than y, n or Enter asks again instead of guessing.
-      while (answer === null) answer = parseYesNo(await rl.question('  Responde y o n: '), suggestion)
+      while (answer === null) answer = parseYesNo(await rl.question(t(language, 'cli.init.yesNoRetry')), suggestion)
       chosen[destination.id] = answer
     }
     return chosen

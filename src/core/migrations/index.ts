@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { isMap, parse, parseDocument } from 'yaml'
+import { DEFAULT_LANGUAGE, resolveLanguage, t, type SupportedLanguage } from '../i18n'
 import { backupsDir, backupsPath, configFile, gitignoreFile, gitignorePath, PROJECT_DIR, projectDir } from '../paths'
 import { assertInsideProject } from '../project-path'
 import { writeFileAtomic } from '../write-item'
@@ -22,7 +23,7 @@ export type Migration = {
   from: number
   to: number
   description: string
-  migrate: (root: string) => void
+  migrate: (root: string, lang?: SupportedLanguage) => void
 }
 
 export type FormatState = 'behind' | 'current' | 'newer'
@@ -49,17 +50,30 @@ export const formatMigrations: readonly Migration[] = [
   {
     from: 0,
     to: 1,
-    description: `Agrega format_version: 1 y crea ${gitignorePath()} si no existe`,
+    description: t(DEFAULT_LANGUAGE, 'cli.migrate.step0to1', { gitignore: gitignorePath() }),
     migrate: migrate0to1,
   },
 ]
 
-export function newerFormatMessage(version: number): string {
-  return `Este proyecto usa el formato ${version} y tu Premisa soporta hasta ${CURRENT_FORMAT_VERSION}. Actualiza Premisa.`
+export function newerFormatMessage(version: number, lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
+  return t(lang, 'cli.format.newer', { version, supported: CURRENT_FORMAT_VERSION })
 }
 
-export function behindFormatHint(version: number): string {
-  return `Este proyecto usa el formato ${version}. Esta Premisa usa el ${CURRENT_FORMAT_VERSION}. Corre premisa migrate para actualizarlo.`
+export function behindFormatHint(version: number, lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
+  return t(lang, 'cli.format.behind', { version, supported: CURRENT_FORMAT_VERSION })
+}
+
+function languageOf(data: unknown): SupportedLanguage {
+  if (!isRecord(data)) return DEFAULT_LANGUAGE
+  return resolveLanguage(data.language)
+}
+
+function languageOfRoot(root: string): SupportedLanguage {
+  try {
+    return languageOf(parse(readFileSync(configFile(root), 'utf8')))
+  } catch {
+    return DEFAULT_LANGUAGE
+  }
 }
 
 /** Missing `format_version` is format 0. A config that is not a map has no version key, so it is 0 too. */
@@ -80,7 +94,7 @@ export function getProjectFormat(root: string): ProjectFormat {
     return { ok: false, code: 'invalid', message }
   }
 
-  const version = readFormatVersion(data)
+  const version = readFormatVersion(data, languageOf(data))
   if (!version.ok) return version
 
   const state: FormatState =
@@ -108,12 +122,13 @@ export function readFormatStatus(root: string): FormatStatus {
  * A missing project folder is left alone so init can create it. A newer project is refused.
  */
 export function ensureCurrentFormat(root: string): { ok: true; status: FormatStatus; line?: string } | { ok: false; message: string } {
+  const lang = languageOfRoot(root)
   const format = getProjectFormat(root)
   if (!format.ok) {
     if (format.code === 'invalid-version') return { ok: false, message: format.message }
     return { ok: true, status: readFormatStatus(root) }
   }
-  if (format.state === 'newer') return { ok: false, message: newerFormatMessage(format.version) }
+  if (format.state === 'newer') return { ok: false, message: newerFormatMessage(format.version, lang) }
   if (format.state === 'current') return { ok: true, status: readFormatStatus(root) }
 
   const result = migrateProject(root)
@@ -121,7 +136,7 @@ export function ensureCurrentFormat(root: string): { ok: true; status: FormatSta
   const backup = result.backup ?? null
   return {
     ok: true,
-    line: `Proyecto actualizado del formato ${result.from} al ${result.to}. Respaldo en ${backup}`,
+    line: t(lang, 'cli.migrate.done', { from: result.from, to: result.to, backup: backup ?? '' }),
     status: {
       version: result.to,
       supported: CURRENT_FORMAT_VERSION,
@@ -133,44 +148,54 @@ export function ensureCurrentFormat(root: string): { ok: true; status: FormatSta
 }
 
 export function migrateProject(root: string, options: { dryRun?: boolean } = {}): MigrateResult {
+  const lang = languageOfRoot(root)
   const format = getProjectFormat(root)
   if (!format.ok) return { ok: false, code: 'invalid', message: format.message }
   if (format.state === 'current') {
     return { ok: true, from: format.version, to: format.version, applied: [], dryRun: options.dryRun === true }
   }
   if (format.state === 'newer') {
-    return { ok: false, code: 'newer', message: newerFormatMessage(format.version), from: format.version }
+    return { ok: false, code: 'newer', message: newerFormatMessage(format.version, lang), from: format.version }
   }
 
-  const pending = planMigrations(format.version)
+  const pending = planMigrations(format.version, lang)
   if (!pending.ok) return { ok: false, code: 'invalid', message: pending.message, from: format.version }
 
   const dryRun = options.dryRun === true
   if (dryRun) {
-    return { ok: true, from: format.version, to: CURRENT_FORMAT_VERSION, applied: describe(pending.steps), dryRun }
+    return { ok: true, from: format.version, to: CURRENT_FORMAT_VERSION, applied: describe(pending.steps, lang), dryRun }
   }
 
   let backup: string
   try {
     backup = backupContext(root, format.version)
   } catch (error) {
-    const cause = error instanceof Error ? error.message : 'falló'
-    return { ok: false, code: 'migration-failed', message: `No se pudo crear el respaldo. ${cause} No se escribió nada.`, from: format.version }
+    const cause = error instanceof Error ? error.message : t(lang, 'cli.migrate.failed')
+    return { ok: false, code: 'migration-failed', message: t(lang, 'cli.migrate.backupFailed', { cause }), from: format.version }
   }
   const applied: AppliedMigration[] = []
   for (const step of pending.steps) {
+    const description = migrationDescription(step, lang)
     try {
-      step.migrate(root)
-      applied.push({ from: step.from, to: step.to, description: step.description })
+      step.migrate(root, lang)
+      applied.push({ from: step.from, to: step.to, description })
     } catch (error) {
-      const cause = error instanceof Error ? error.message : 'falló'
+      const cause = error instanceof Error ? error.message : t(lang, 'cli.migrate.failed')
       return {
         ok: false,
         code: 'migration-failed',
         from: format.version,
-        failed: { from: step.from, to: step.to, description: step.description },
+        failed: { from: step.from, to: step.to, description },
         backup,
-        message: `No se pudo aplicar la migración ${step.from} → ${step.to} (${step.description}). ${cause} El respaldo quedó en ${backup}. Para restaurar, reemplaza ${PROJECT_DIR}/ con esa copia y conserva ${backupsPath()}.`,
+        message: t(lang, 'cli.migrate.applyFailed', {
+          from: step.from,
+          to: step.to,
+          description,
+          cause,
+          backup,
+          project: PROJECT_DIR,
+          backups: backupsPath(),
+        }),
       }
     }
   }
@@ -178,10 +203,10 @@ export function migrateProject(root: string, options: { dryRun?: boolean } = {})
   return { ok: true, from: format.version, to: CURRENT_FORMAT_VERSION, applied, backup, dryRun }
 }
 
-function migrate0to1(root: string): void {
+function migrate0to1(root: string, lang: SupportedLanguage = DEFAULT_LANGUAGE): void {
   const file = configFile(root)
   const doc = parseDocument(readFileSync(file, 'utf8'))
-  if (!isMap(doc.contents)) throw new Error('config.yml no es un mapa')
+  if (!isMap(doc.contents)) throw new Error(t(lang, 'cli.migrate.notMap'))
 
   let next: string | undefined
   if (doc.get('format_version') !== 1) {
@@ -193,13 +218,13 @@ function migrate0to1(root: string): void {
   if (next !== undefined) writeFileAtomic(assertInsideProject(root, file), next)
 }
 
-function planMigrations(version: number): { ok: true; steps: Migration[] } | { ok: false; message: string } {
+function planMigrations(version: number, lang: SupportedLanguage): { ok: true; steps: Migration[] } | { ok: false; message: string } {
   const steps: Migration[] = []
   let current = version
   while (current < CURRENT_FORMAT_VERSION) {
     const step = formatMigrations.find((migration) => migration.from === current)
     if (!step || step.to !== current + 1) {
-      return { ok: false, message: `No hay una migración desde el formato ${current}.` }
+      return { ok: false, message: t(lang, 'cli.migrate.noPath', { version: current }) }
     }
     steps.push(step)
     current = step.to
@@ -207,8 +232,13 @@ function planMigrations(version: number): { ok: true; steps: Migration[] } | { o
   return { ok: true, steps }
 }
 
-function describe(steps: readonly Migration[]): AppliedMigration[] {
-  return steps.map((step) => ({ from: step.from, to: step.to, description: step.description }))
+function migrationDescription(step: Migration, lang: SupportedLanguage): string {
+  if (step.from === 0 && step.to === 1) return t(lang, 'cli.migrate.step0to1', { gitignore: gitignorePath() })
+  return step.description
+}
+
+function describe(steps: readonly Migration[], lang: SupportedLanguage): AppliedMigration[] {
+  return steps.map((step) => ({ from: step.from, to: step.to, description: migrationDescription(step, lang) }))
 }
 
 /**
@@ -251,14 +281,14 @@ function formatStamp(date: Date): string {
   return `${date.getFullYear()}-${part(date.getMonth() + 1)}-${part(date.getDate())}T${part(date.getHours())}-${part(date.getMinutes())}-${part(date.getSeconds())}`
 }
 
-function readFormatVersion(data: unknown): { ok: true; version: number } | Extract<ProjectFormat, { ok: false }> {
+function readFormatVersion(data: unknown, lang: SupportedLanguage): { ok: true; version: number } | Extract<ProjectFormat, { ok: false }> {
   if (!isRecord(data) || !Object.prototype.hasOwnProperty.call(data, 'format_version')) {
     return { ok: true, version: 0 }
   }
   const value = data.format_version
   if (value === undefined || value === null) return { ok: true, version: 0 }
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-    return { ok: false, code: 'invalid-version', message: 'format_version tiene que ser un entero mayor o igual que 0.' }
+    return { ok: false, code: 'invalid-version', message: t(lang, 'cli.format.invalidVersion') }
   }
   return { ok: true, version: value }
 }

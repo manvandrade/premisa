@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { loadConfig, loadContext } from '../src/core/index'
+import { confirmedOverlaps, loadConfig, loadContext } from '../src/core/index'
 import { CONTEXT_GITIGNORE, CURRENT_FORMAT_VERSION } from '../src/core/migrations'
 import { configFile, gitignoreFile } from '../src/core/paths'
 
@@ -73,6 +73,30 @@ describe('premisa demo', () => {
     expect(created.status, created.stdout + created.stderr).toBe(0)
     expect(created.stdout.trim()).toBe('cd ./premisa-demo && npx @premisa/cli\n(o "premisa", si lo instalaste con npm i -g @premisa/cli)')
     expect(existsSync(configFile(path.join(cwd, 'premisa-demo')))).toBe(true)
+    const config = loadConfig(path.join(cwd, 'premisa-demo'))
+    expect(config.ok).toBe(true)
+    if (!config.ok) return
+    expect(config.config.language).toBe('es')
+  })
+
+  it('copies the English demo when --lang en', () => {
+    const cwd = emptyDir()
+    const dir = path.join(cwd, 'returns-en')
+    const created = premisa(['demo', dir, '--lang', 'en'], cwd)
+
+    expect(created.status, created.stdout + created.stderr).toBe(0)
+    expect(created.stdout.trim()).toBe(`cd ${dir} && npx @premisa/cli\n(or "premisa", if you installed it with npm i -g @premisa/cli)`)
+
+    const config = loadConfig(dir)
+    expect(config.ok).toBe(true)
+    if (!config.ok) return
+    expect(config.config.language).toBe('en')
+
+    const loaded = loadContext(dir)
+    expect(loaded.errors).toEqual([])
+    expect(loaded.items).toHaveLength(11)
+    expect(existsSync(path.join(dir, '.premisa', 'items', 'BR-004.md'))).toBe(true)
+    expect(existsSync(path.join(dir, '.premisa', 'sources', 'extended-window-proposal.md'))).toBe(true)
   })
 
   it('exits 1 when the directory is not empty and writes nothing', () => {
@@ -117,6 +141,11 @@ describe('npm pack', () => {
     expect(listing).toContain('templates/demo/.premisa/items/BR-004.md')
     expect(listing).toContain('templates/demo/.premisa/sources/notas-devoluciones.md')
     expect(listing).toContain('templates/demo/.premisa/sources/propuesta-plazo-extendido.md')
+    expect(listing).toContain('templates/demo-en/.premisa/config.yml')
+    expect(listing).toContain('templates/demo-en/.premisa/items/BR-001.md')
+    expect(listing).toContain('templates/demo-en/.premisa/items/BR-004.md')
+    expect(listing).toContain('templates/demo-en/.premisa/sources/notes-returns.md')
+    expect(listing).toContain('templates/demo-en/.premisa/sources/extended-window-proposal.md')
   })
 
   it('packs, extracts and creates a demo that check accepts', () => {

@@ -10,6 +10,31 @@ export {
   type SourceRefResult,
 } from './check'
 export { configSchema, loadConfig, type ContextConfig, type LoadConfigResult } from './config'
+export {
+  ARCHITECTURE_KINDS,
+  ARCHITECTURE_STANCES,
+  DEFAULT_LANGUAGE,
+  dictionaries,
+  destinationDetail,
+  isSupportedLanguage,
+  ITEM_STATUSES,
+  kindLabel,
+  QUALITY_WHENS,
+  resolveLanguage,
+  stanceLabel,
+  statusLabel,
+  SUPPORTED_LANGUAGES,
+  t,
+  severityLabelFor,
+  whenLabel,
+  type ArchitectureKind,
+  type ArchitectureStance,
+  type ItemStatus,
+  type MessageKey,
+  type MessageVars,
+  type QualityWhen,
+  type SupportedLanguage,
+} from './i18n'
 export { buildExtractPrompt } from './extract-prompt'
 export { defaultRegistry } from './adapters'
 export {
@@ -27,7 +52,7 @@ export {
 export { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
 export { readExportFiles, writeExports, type ExportFiles, type WriteExportsResult } from './write-exports'
 export { createDemo, type CreateDemoResult } from './create-demo'
-export { initContext, type InitContextResult } from './init-context'
+export { initContext, type InitContextOptions, type InitContextResult } from './init-context'
 export {
   behindFormatHint,
   CURRENT_FORMAT_VERSION,

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
-import { configSchema, loadConfig } from '../src/core/index'
+import { configSchema, loadConfig, resolveLanguage } from '../src/core/index'
 import { projectDir, configFile } from '../src/core/paths'
 
 describe('config schema', () => {
@@ -26,5 +26,22 @@ describe('config schema', () => {
     writeFileSync(configFile(root), 'layers: [\n')
     const invalid = loadConfig(root)
     expect(invalid.ok).toBe(false)
+  })
+
+  it('loads a config.yml without language and falls back to es', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'premisa-config-lang-'))
+    mkdirSync(projectDir(root))
+    writeFileSync(configFile(root), 'format_version: 1\nlayers: []\n')
+    const loaded = loadConfig(root)
+    expect(loaded.ok).toBe(true)
+    if (!loaded.ok) return
+    expect(loaded.config.language).toBeUndefined()
+    expect(resolveLanguage(loaded.config.language)).toBe('es')
+  })
+
+  it('accepts language es and en, and ignores an unsupported value', () => {
+    expect(configSchema.parse({ layers: [], language: 'es' }).language).toBe('es')
+    expect(configSchema.parse({ layers: [], language: 'en' }).language).toBe('en')
+    expect(configSchema.parse({ layers: [], language: 'fr' }).language).toBeUndefined()
   })
 })

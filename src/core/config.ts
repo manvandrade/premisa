@@ -9,6 +9,11 @@ export const configSchema = z.looseObject({
   product: z.string('Product must be text').optional(),
   /** Missing means format 0. See src/core/migrations. */
   format_version: z.number().int().min(0).optional(),
+  /**
+   * Presentation language. `es` or `en`. Missing on older projects.
+   * An unsupported value is dropped so load still succeeds; callers use `resolveLanguage`.
+   */
+  language: z.enum(['es', 'en']).optional().catch(undefined),
 })
 
 export type ContextConfig = z.infer<typeof configSchema>

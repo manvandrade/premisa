@@ -82,6 +82,24 @@ describe('confirmedOverlaps', () => {
     expect(overlaps['BR-004']).not.toContain('BR-004')
   })
 
+  it('loads the English returns-api demo and returns BR-001 first for BR-004', () => {
+    const demoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates', 'demo-en')
+    const loaded = loadContext(demoRoot)
+    expect(loaded.errors).toEqual([])
+    expect(loaded.items).toHaveLength(11)
+    const items = loaded.items.map((entry) => ({
+      id: entry.item.id,
+      type: entry.item.type,
+      status: entry.item.status,
+      related: entry.item.related,
+      appliesTo: entry.item.type === 'BR' ? entry.item.applies_to : undefined,
+      flow: entry.item.type === 'BR' ? entry.item.flow : undefined,
+    }))
+    const overlaps = confirmedOverlaps(items)
+    expect(overlaps['BR-004']?.[0]).toBe('BR-001')
+    expect(overlaps['BR-004']).toEqual(['BR-001', 'BR-002'])
+  })
+
   it('returns an empty list when a proposed item has no confirmed overlap', () => {
     const overlaps = confirmedOverlaps([
       overlapItem('HR-002', { related: ['HR-009'] }),

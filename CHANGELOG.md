@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- CLI `--lang` for `init` and `demo`, shared ES/EN labels in core, and an English returns-api demo.
+
 ## [0.1.6] - 2026-12-21
 
 ### Added

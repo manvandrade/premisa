@@ -1,0 +1,219 @@
+export const SUPPORTED_LANGUAGES = ['es', 'en'] as const
+
+export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number]
+
+export const DEFAULT_LANGUAGE: SupportedLanguage = 'es'
+
+/** `'en'` only when the value is exactly `en`; anything else falls back to Spanish. */
+export function resolveLanguage(value: unknown): SupportedLanguage {
+  return value === 'en' ? 'en' : DEFAULT_LANGUAGE
+}
+
+export function isSupportedLanguage(value: unknown): value is SupportedLanguage {
+  return value === 'es' || value === 'en'
+}
+
+const es = {
+  'itemType.BR': 'Reglas de negocio',
+  'itemType.AR': 'Arquitectura',
+  'itemType.DT': 'Estructuras de datos',
+  'itemType.HR': 'Reglas de calidad',
+  'status.propuesto': 'por revisar',
+  'status.confirmado': 'confirmado',
+  'kind.capa': 'capa',
+  'kind.patron': 'patrón',
+  'stance.usar': 'usar',
+  'stance.evitar': 'evitar',
+  'severity.must': 'Obligatoria',
+  'severity.should': 'Recomendada',
+  'when.commit': 'commit',
+  'when.tarea': 'tarea',
+  'when.merge': 'merge',
+  'cli.lang.invalid': 'Idioma no soportado: {lang}. Usa es o en.',
+  'cli.init.destinations': 'Destinos: {list}. Puedes cambiarlos en Ajustes.',
+  'cli.init.destinations.none': 'ninguno',
+  'cli.init.ask': '¿Qué archivos va a generar premisa? (Enter acepta la sugerencia)',
+  'cli.init.recommended': ' (recomendado)',
+  'cli.init.yesNoRetry': '  Responde y o n: ',
+  'cli.init.destination.agents.detail': 'Instrucciones para agentes en la raíz del repo y {brief}',
+  'cli.init.destination.claude.detail': 'Hace que Claude Code lea AGENTS.md',
+  'cli.init.destination.speckit.detail': '.specify/memory/constitution.md',
+  'cli.init.unknownDestination': 'unknown-destination {id}',
+  'cli.init.dirMissing': 'Directory not found: {path}',
+  'cli.init.exists': '{project} already exists at {path}',
+  'cli.init.createFailed': 'Could not create {project}',
+  'cli.init.foundSpecify': 'Found .specify/; nothing was imported',
+  'cli.init.foundAgents': 'Found AGENTS.md; nothing was imported',
+  'cli.demo.next': '(o "premisa", si lo instalaste con npm i -g @premisa/cli)',
+  'cli.demo.missingTemplate': 'No se encontró la plantilla del ejemplo: {path}',
+  'cli.demo.notDirectory': 'No se creó el ejemplo: {path} no es un directorio. No se escribió nada.',
+  'cli.demo.notEmpty': 'No se creó el ejemplo: {path} ya existe y no está vacío. No se escribió nada.',
+  'cli.demo.createFailed': 'No se pudo crear el ejemplo',
+  'cli.migrate.current': 'El proyecto ya está en el formato {version}.',
+  'cli.migrate.dryRun': 'Se actualizaría del formato {from} al {to}. No se escribió nada.',
+  'cli.migrate.done': 'Proyecto actualizado del formato {from} al {to}. Respaldo en {backup}',
+  'cli.export.kept': '{path} ya existe y no se modifica',
+  'cli.export.unchanged': '{path} sin cambios',
+  'cli.export.written': '{path}: {count} ítems',
+  'cli.serve.missingContext': 'No hay .premisa/ en este proyecto. Corre premisa init para crearlo, o premisa demo para un ejemplo.',
+  'cli.serve.portInUse': 'El puerto {port} ya está en uso. Cámbialo con PREMISA_PORT (por ejemplo, PREMISA_PORT=4320).',
+  'cli.format.newer': 'Este proyecto usa el formato {version} y tu Premisa soporta hasta {supported}. Actualiza Premisa.',
+  'cli.format.behind': 'Este proyecto usa el formato {version}. Esta Premisa usa el {supported}. Corre premisa migrate para actualizarlo.',
+  'cli.format.invalidVersion': 'format_version tiene que ser un entero mayor o igual que 0.',
+  'cli.migrate.step0to1': 'Agrega format_version: 1 y crea {gitignore} si no existe',
+  'cli.migrate.backupFailed': 'No se pudo crear el respaldo. {cause} No se escribió nada.',
+  'cli.migrate.applyFailed': 'No se pudo aplicar la migración {from} → {to} ({description}). {cause} El respaldo quedó en {backup}. Para restaurar, reemplaza {project}/ con esa copia y conserva {backups}.',
+  'cli.migrate.failed': 'falló',
+  'cli.migrate.notMap': 'config.yml no es un mapa',
+  'cli.migrate.noPath': 'No hay una migración desde el formato {version}.',
+} as const
+
+export type MessageKey = keyof typeof es
+
+const en = {
+  'itemType.BR': 'Business rules',
+  'itemType.AR': 'Architecture',
+  'itemType.DT': 'Data structures',
+  'itemType.HR': 'Quality rules',
+  'status.propuesto': 'to review',
+  'status.confirmado': 'confirmed',
+  'kind.capa': 'layer',
+  'kind.patron': 'pattern',
+  'stance.usar': 'use',
+  'stance.evitar': 'avoid',
+  'severity.must': 'Required',
+  'severity.should': 'Recommended',
+  'when.commit': 'commit',
+  'when.tarea': 'task',
+  'when.merge': 'merge',
+  'cli.lang.invalid': 'Unsupported language: {lang}. Use es or en.',
+  'cli.init.destinations': 'Destinations: {list}. You can change them in Settings.',
+  'cli.init.destinations.none': 'none',
+  'cli.init.ask': 'Which files should premisa generate? (Enter accepts the suggestion)',
+  'cli.init.recommended': ' (recommended)',
+  'cli.init.yesNoRetry': '  Answer y or n: ',
+  'cli.init.destination.agents.detail': 'Agent instructions at the repo root and {brief}',
+  'cli.init.destination.claude.detail': 'Makes Claude Code read AGENTS.md',
+  'cli.init.destination.speckit.detail': '.specify/memory/constitution.md',
+  'cli.init.unknownDestination': 'unknown-destination {id}',
+  'cli.init.dirMissing': 'Directory not found: {path}',
+  'cli.init.exists': '{project} already exists at {path}',
+  'cli.init.createFailed': 'Could not create {project}',
+  'cli.init.foundSpecify': 'Found .specify/; nothing was imported',
+  'cli.init.foundAgents': 'Found AGENTS.md; nothing was imported',
+  'cli.demo.next': '(or "premisa", if you installed it with npm i -g @premisa/cli)',
+  'cli.demo.missingTemplate': 'Example template not found: {path}',
+  'cli.demo.notDirectory': 'The example was not created: {path} is not a directory. Nothing was written.',
+  'cli.demo.notEmpty': 'The example was not created: {path} already exists and is not empty. Nothing was written.',
+  'cli.demo.createFailed': 'Could not create the example',
+  'cli.migrate.current': 'The project is already at format {version}.',
+  'cli.migrate.dryRun': 'Would update from format {from} to {to}. Nothing was written.',
+  'cli.migrate.done': 'Project updated from format {from} to {to}. Backup in {backup}',
+  'cli.export.kept': '{path} already exists and is left unchanged',
+  'cli.export.unchanged': '{path} unchanged',
+  'cli.export.written': '{path}: {count} items',
+  'cli.serve.missingContext': 'There is no .premisa/ in this project. Run premisa init to create it, or premisa demo for an example.',
+  'cli.serve.portInUse': 'Port {port} is already in use. Change it with PREMISA_PORT (for example, PREMISA_PORT=4320).',
+  'cli.format.newer': 'This project uses format {version} and your Premisa supports up to {supported}. Update Premisa.',
+  'cli.format.behind': 'This project uses format {version}. This Premisa uses {supported}. Run premisa migrate to update it.',
+  'cli.format.invalidVersion': 'format_version must be an integer greater than or equal to 0.',
+  'cli.migrate.step0to1': 'Adds format_version: 1 and creates {gitignore} if it does not exist',
+  'cli.migrate.backupFailed': 'Could not create the backup. {cause} Nothing was written.',
+  'cli.migrate.applyFailed': 'Could not apply migration {from} → {to} ({description}). {cause} The backup is in {backup}. To restore, replace {project}/ with that copy and keep {backups}.',
+  'cli.migrate.failed': 'failed',
+  'cli.migrate.notMap': 'config.yml is not a map',
+  'cli.migrate.noPath': 'There is no migration from format {version}.',
+} as const satisfies Record<MessageKey, string>
+
+export const dictionaries: Record<SupportedLanguage, Record<MessageKey, string>> = { es, en }
+
+export type MessageVars = Record<string, string | number>
+
+const DESTINATION_DETAIL_KEYS = {
+  agents: 'cli.init.destination.agents.detail',
+  claude: 'cli.init.destination.claude.detail',
+  speckit: 'cli.init.destination.speckit.detail',
+} as const satisfies Record<string, MessageKey>
+
+/** CLI line under a destination name. Unknown ids keep the registry text. */
+export function destinationDetail(lang: SupportedLanguage, id: string, fallback: string, brief: string): string {
+  const key = DESTINATION_DETAIL_KEYS[id as keyof typeof DESTINATION_DETAIL_KEYS]
+  if (!key) return fallback
+  return t(lang, key, key === 'cli.init.destination.agents.detail' ? { brief } : undefined)
+}
+
+export const ITEM_STATUSES = ['propuesto', 'confirmado'] as const
+export type ItemStatus = (typeof ITEM_STATUSES)[number]
+
+export const ARCHITECTURE_KINDS = ['capa', 'patron'] as const
+export type ArchitectureKind = (typeof ARCHITECTURE_KINDS)[number]
+
+export const ARCHITECTURE_STANCES = ['usar', 'evitar'] as const
+export type ArchitectureStance = (typeof ARCHITECTURE_STANCES)[number]
+
+export const QUALITY_WHENS = ['commit', 'tarea', 'merge'] as const
+export type QualityWhen = (typeof QUALITY_WHENS)[number]
+
+export const SEVERITY_VALUES = ['must', 'should'] as const
+export type SeverityValue = (typeof SEVERITY_VALUES)[number]
+
+const STATUS_KEYS = {
+  propuesto: 'status.propuesto',
+  confirmado: 'status.confirmado',
+} as const satisfies Record<ItemStatus, MessageKey>
+
+const KIND_KEYS = {
+  capa: 'kind.capa',
+  patron: 'kind.patron',
+} as const satisfies Record<ArchitectureKind, MessageKey>
+
+const STANCE_KEYS = {
+  usar: 'stance.usar',
+  evitar: 'stance.evitar',
+} as const satisfies Record<ArchitectureStance, MessageKey>
+
+const SEVERITY_KEYS = {
+  must: 'severity.must',
+  should: 'severity.should',
+} as const satisfies Record<SeverityValue, MessageKey>
+
+const WHEN_KEYS = {
+  commit: 'when.commit',
+  tarea: 'when.tarea',
+  merge: 'when.merge',
+} as const satisfies Record<QualityWhen, MessageKey>
+
+/** Presentation label for the internal `status` value. Files keep `propuesto` / `confirmado`. */
+export function statusLabel(lang: SupportedLanguage, status: ItemStatus): string {
+  return t(lang, STATUS_KEYS[status])
+}
+
+/** Presentation label for AR `kind`. Files keep `capa` / `patron`. */
+export function kindLabel(lang: SupportedLanguage, kind: ArchitectureKind): string {
+  return t(lang, KIND_KEYS[kind])
+}
+
+/** Presentation label for AR `stance`. Files keep `usar` / `evitar`. */
+export function stanceLabel(lang: SupportedLanguage, stance: ArchitectureStance): string {
+  return t(lang, STANCE_KEYS[stance])
+}
+
+/** Presentation label for `severity`. Files keep `must` / `should`. Defaults to Spanish. */
+export function severityLabelFor(severity: SeverityValue, lang: SupportedLanguage = DEFAULT_LANGUAGE): string {
+  return t(lang, SEVERITY_KEYS[severity])
+}
+
+/** Presentation label for HR `when`. Files keep `commit` / `tarea` / `merge`. */
+export function whenLabel(lang: SupportedLanguage, when: QualityWhen): string {
+  return t(lang, WHEN_KEYS[when])
+}
+
+/** Looks up `key` in `lang` and replaces `{name}` placeholders. Missing vars stay as `{name}`. */
+export function t(lang: SupportedLanguage, key: MessageKey, vars?: MessageVars): string {
+  const template = dictionaries[lang][key]
+  if (!vars) return template
+  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (placeholder, name: string) => {
+    const value = vars[name]
+    return value === undefined ? placeholder : String(value)
+  })
+}
