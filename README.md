@@ -21,13 +21,13 @@ Developers and teams, including those at large or regulated companies, who work 
 Node.js 22 or newer is required.
 
 ```bash
-npx @premisa/cli demo
-cd premisa-demo && npx @premisa/cli
+npx @premisa/cli demo returns-api --lang en
+cd returns-api && npx @premisa/cli
 ```
 
-`npx @premisa/cli demo` creates `./premisa-demo`. The second command opens that example. The interface listens on `127.0.0.1:4319`. `--no-open` does not open the browser. `PREMISA_PORT` changes the port.
+`npx @premisa/cli demo returns-api --lang en` creates the English example in `./returns-api`. The second command opens it. The interface listens on `127.0.0.1:4319`. `--no-open` does not open the browser. `PREMISA_PORT` changes the port.
 
-The interface, CLI and demo default to English. Use `premisa demo --lang es` or `premisa init --lang es` for Spanish. You can also change the language later in Settings.
+Spanish is also supported: `npx @premisa/cli demo --lang es`, and the language selector in Settings.
 
 The installed command is `premisa`.
 
@@ -43,7 +43,7 @@ premisa
 1. **Add context.** You paste notes or create an item by hand. From the interface, Premisa builds a prompt so your agent writes items in `.premisa/items/`.
 2. **Review.** What is new stays propuesto. The interface shows the item, its source and the format errors.
 3. **Confirm.** Only a person sets an item to confirmado.
-4. **Generate files.** Premisa exports the confirmed items to the destinations enabled in Ajustes.
+4. **Generate files.** Premisa exports the confirmed items to the destinations enabled in Settings.
 
 ## Commands
 
@@ -53,7 +53,7 @@ premisa
 | `premisa demo [dir]` | Creates an example project ready to open. Default: `./premisa-demo`. If the directory exists and has files, it does not touch anything and exits with an error. `--lang es` or `--lang en` chooses the demo language. Default: English. |
 | `premisa check [dir]` | Validates items, references and sources. Exits with an error if it finds problems. |
 | `premisa migrate [dir]` | Updates `.premisa/` to this version's format. `--dry-run` shows the change without writing. |
-| `premisa export <archivo> [dir]` | Writes one generated file: `agents`, `claude`, `constitution` or `brief`. It does not write if `check` fails. |
+| `premisa export <file> [dir]` | Writes one generated file: `agents`, `claude`, `constitution` or `brief`. It does not write if `check` fails. |
 | `premisa [dir] --no-open` | Opens the interface. `--no-open` does not open the browser. |
 
 ## What is in `.premisa/`
@@ -65,15 +65,15 @@ premisa
 - `premisa.lock`: hashes of the generated files.
 - `.gitignore`: keeps `.backups/` out of git.
 
-There are four types: business rules (BR), architecture (AR), data structures (DT) and quality rules (HR). In the file, status is `propuesto` or `confirmado`. In the interface, propuesto is shown as «por revisar». `severity` is `must` (Obligatoria) or `should` (Recomendada).
+There are four types: business rules (BR), architecture (AR), data structures (DT) and quality rules (HR). In the file, status is `propuesto` or `confirmado`. In the English interface, propuesto is shown as “Proposed”. `severity` is `must` (Required) or `should` (Recommended).
 
 ## What it exports
 
-By default it exports confirmed items, and only to the destinations enabled in Ajustes. In the interface, Generar can include items that are still propuesto. Premisa writes inside marked blocks (`<!-- premisa:start -->` … `<!-- premisa:end -->`). Text outside those markers is kept. The interface shows the differences before writing.
+By default it exports confirmed items, and only to the destinations enabled in Settings. In the interface, Generate can include items that are still propuesto. Premisa writes inside marked blocks (`<!-- premisa:start -->` … `<!-- premisa:end -->`). Text outside those markers is kept. The interface shows the differences before writing.
 
 - **AGENTS.md.** All quality rules, required or recommended, and the line that points to `.premisa/brief.md`.
 - **CLAUDE.md** (optional). The line `@AGENTS.md`, so that Claude Code reads the same file. If `CLAUDE.md` already exists, Premisa does not modify it.
-- **Spec Kit.** `.specify/memory/constitution.md` holds the required items for business, architecture and data structures. `.premisa/brief.md` holds the recommended ones, plus Producto, Glosario and Decisiones clave. What is already in the constitution is cited by ID.
+- **Spec Kit.** `.specify/memory/constitution.md` holds the required items for business, architecture and data structures. `.premisa/brief.md` holds the recommended ones, plus Product, Glossary and Key decisions. What is already in the constitution is cited by ID.
 
 The order when generating is AGENTS.md first and Spec Kit last.
 
@@ -94,11 +94,3 @@ Node.js 22 or newer.
 ## License
 
 [MIT](LICENSE).
-
-## English
-
-Premisa is a local tool for loading, reviewing and exporting the context AI coding agents use. Everything lives in `.premisa/`; a person confirms each item, and Premisa writes only that into the files agents read. Git keeps the history.
-
-It is for developers and teams, including regulated ones, who need a human to approve that context. The v1 exports Spec Kit, `AGENTS.md` and an optional `CLAUDE.md`. It does not run AI, execute quality rules, import office or ticket systems, or add other destinations.
-
-Requires Node.js 22 or newer. MIT license. The installed command is `premisa`. Try it with `npx @premisa/cli demo`, then `cd premisa-demo && npx @premisa/cli`, or install it with `npm i -g @premisa/cli` and then run `premisa`.
