@@ -7,6 +7,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-23
+
+### Changed
+
+- The English README was cleaned up, with English demo commands, UI labels and screenshot.
+
 ## [0.2.1] - 2026-12-22
 
 ### Added
