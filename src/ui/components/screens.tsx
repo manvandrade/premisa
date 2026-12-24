@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { IdPill, SeverityTag, StatusTag } from '@/components/item-badges'
+import { IdPill, SeverityTag, StatusTag, SupersededBadge } from '@/components/item-badges'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, CircleAlert, Copy, ExternalLink, GitCommitHorizontal, GitMerge, ListChecks, Search, SquareCheck, X, type LucideIcon } from 'lucide-react'
 import { DecisionDiagram } from '@/components/decision-diagram'
 import { PreviewRow, PreviewSection } from '@/components/fitted-preview'
@@ -45,6 +45,7 @@ import { AmberNotice, Segmented, SelectionStrip } from '@/components/controls'
 import { RowMenu } from '@/components/row-menu'
 import { apiFetch } from '@/lib/api'
 import { cardinalityLabel, missingContext } from '@/lib/format'
+import { presentItemDocument } from '@/lib/present-document'
 import { joinList, typeTitle } from '@/i18n'
 import { useUi } from '@/lib/language'
 import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
@@ -87,7 +88,7 @@ export function ReviewScreen({
   reviewed: number
   onSelect: (id: string) => void
   onOpenItem: (id: string) => void
-  onConfirm: (ids: string[]) => Promise<boolean>
+  onConfirm: (ids: string[], supersedes?: string[]) => Promise<boolean>
   onDiscard: (ids: string[]) => Promise<boolean>
   onEdit: (id: string) => void
 }) {
@@ -122,11 +123,16 @@ export function ReviewScreen({
     return ordered[index + 1]?.id ?? ordered[index - 1]?.id ?? null
   }
 
-  async function act(row: AttentionRow, action: 'confirm' | 'discard') {
+  async function act(row: AttentionRow, action: 'confirm' | 'discard', supersedes?: string[]) {
     if (!row.item || busy) return
     if (action === 'confirm' && row.tone !== 'propuesto') return
     const next = afterAct(row, action === 'confirm')
-    const ok = action === 'confirm' ? await onConfirm([row.id]) : await onDiscard([row.id])
+    const ok =
+      action === 'confirm'
+        ? supersedes && supersedes.length > 0
+          ? await onConfirm([row.id], supersedes)
+          : await onConfirm([row.id])
+        : await onDiscard([row.id])
     if (ok && next) onSelect(next)
   }
 
@@ -400,7 +406,7 @@ export function ReviewScreen({
             onNext={ordered[index + 1] ? () => onSelect(ordered[index + 1]!.id) : undefined}
             onEdit={() => onEdit(selected.id)}
             onOpenItem={onOpenItem}
-            onConfirm={() => void act(selected, 'confirm')}
+            onConfirm={(supersedes) => void act(selected, 'confirm', supersedes)}
             onDiscard={() => void act(selected, 'discard')}
             onKeepApart={(ids) => setKept((current) => new Set([...current, ...ids.map((id) => pairKey(selected.id, id))]))}
             onMerge={(ids) => void bulk(ids, 'discard')}
@@ -483,7 +489,7 @@ function ReviewDetail({
   onNext?: () => void
   onEdit: () => void
   onOpenItem: (id: string) => void
-  onConfirm: () => void
+  onConfirm: (supersedes?: string[]) => void
   onDiscard: () => void
   onKeepApart: (ids: string[]) => void
   onMerge: (ids: string[]) => void
@@ -496,6 +502,11 @@ function ReviewDetail({
   const refs = item ? referenceIds(item) : []
   const missing = item ? missingRefs(data, item) : []
   const detailRef = useCrossfade<HTMLElement>(row.id)
+  const [supersedeIds, setSupersedeIds] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    setSupersedeIds(new Set())
+  }, [row.id])
+  const marked = overlaps.filter((id) => supersedeIds.has(id))
   const referenceLabel =
     refs.length === 0
       ? t('review.refsOk')
@@ -538,9 +549,14 @@ function ReviewDetail({
               </Button>
             ) : null}
             {actions.confirm ? (
-              <Button size="touch" className="col-span-2 -order-1 justify-center @md:order-none" disabled={busy} onClick={onConfirm}>
+              <Button
+                size="touch"
+                className="col-span-2 -order-1 justify-center @md:order-none"
+                disabled={busy}
+                onClick={() => onConfirm(marked.length > 0 ? marked : undefined)}
+              >
                 <Check size={16} />
-                {confirming ? t('review.confirming') : t('review.confirmContinue')}
+                {confirming ? t('review.confirming') : marked.length > 0 ? t('review.confirmSupersede') : t('review.confirmContinue')}
               </Button>
             ) : null}
           </div>
@@ -579,14 +595,30 @@ function ReviewDetail({
                     if (!confirmed) return null
                     return (
                       <li key={id} className="min-w-0">
-                        <Button
-                          variant="link"
-                          size="auto"
-                          className="h-auto min-w-0 justify-start px-0 font-mono text-[13px] font-medium text-gray-900"
-                          onClick={() => onOpenItem(id)}
-                        >
-                          {id}
-                        </Button>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Checkbox
+                            id={`supersede-${row.id}-${id}`}
+                            checked={supersedeIds.has(id)}
+                            disabled={busy}
+                            aria-label={t('review.supersedeId', { id })}
+                            onCheckedChange={(value) => {
+                              setSupersedeIds((current) => {
+                                const next = new Set(current)
+                                if (value === true) next.add(id)
+                                else next.delete(id)
+                                return next
+                              })
+                            }}
+                          />
+                          <Button
+                            variant="link"
+                            size="auto"
+                            className="h-auto min-w-0 justify-start px-0 font-mono text-[13px] font-medium text-gray-900"
+                            onClick={() => onOpenItem(id)}
+                          >
+                            {id}
+                          </Button>
+                        </div>
                         {item.type === 'BR' && confirmed.when && confirmed.then ? (
                           <div className="mt-1.5 grid min-w-0 gap-2 @md:grid-cols-2">
                             <p className="min-w-0 break-words">
@@ -819,7 +851,7 @@ function BusinessView({ items, actions }: { items: BoardItem[]; actions: RowActi
                 <TableCell data-label={t('if')} className="p-0 whitespace-normal py-3 pr-3">{item.when}</TableCell>
                 <TableCell data-label={t('then')} className="p-0 whitespace-normal py-3 pr-3">{item.then}</TableCell>
                 <TableCell data-label={t('field.flow')} className="p-0 whitespace-normal py-3 pr-3 text-xs whitespace-nowrap text-gray-500">{item.flow ? t('br.step', { flow: item.flow, order: item.order ?? '?' }) : t('br.noFlow')}</TableCell>
-                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
+                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3"><ItemStatus item={item} onOpenItem={onOpenItem} /></TableCell>
                 <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right"><ItemRowMenu item={item} actions={actions} /></TableCell>
               </TableRow>
             ))}
@@ -884,7 +916,7 @@ function ArchitectureView({ data, items, actions }: { data: BoardData; items: Bo
                 <TableCell data-label={t('field.reason')} className="p-0 whitespace-normal py-3.5 pr-6 align-middle leading-5 text-gray-500">
                   {item.body ? <span className="line-clamp-2" title={plainBody(item.body)}><InlineMarkdown text={item.body} /></span> : '—'}
                 </TableCell>
-                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3.5 pr-2 align-middle whitespace-nowrap"><ItemStatus item={item} /></TableCell>
+                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3.5 pr-2 align-middle whitespace-nowrap"><ItemStatus item={item} onOpenItem={onOpenItem} /></TableCell>
                 <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right align-middle"><ItemRowMenu item={item} actions={actions} /></TableCell>
               </TableRow>
             ))}
@@ -959,7 +991,7 @@ function EntityView({ items, actions }: { items: BoardItem[]; actions: RowAction
             <p className="flex min-w-0 items-center gap-2">
               <IdPill id={selected.id} />
               <span className="font-semibold">{selected.title}</span>
-              <ItemStatus item={selected} />
+              <ItemStatus item={selected} onOpenItem={onOpenItem} />
             </p>
             <span className="flex flex-wrap items-center gap-3">
               <Button variant="link" className="h-11 px-1 text-gray-900 underline" onClick={() => onOpenItem(selected.id)}>
@@ -1144,7 +1176,7 @@ function QualityView({ items, rejected, actions }: { items: BoardItem[]; rejecte
                 <TableCell data-label={t('hr.rule')} className="p-0 whitespace-normal py-3">{item.title}</TableCell>
                 <TableCell data-label={t('field.command')} className="p-0 whitespace-normal py-3 font-mono text-xs">{item.command}</TableCell>
                 <TableCell data-label={t('hr.moment')} className="p-0 whitespace-normal py-3">{item.when ? momentTitle(item.when, t) : '—'}</TableCell>
-                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3"><ItemStatus item={item} /></TableCell>
+                <TableCell data-label={t('br.status')} className="p-0 whitespace-normal py-3"><ItemStatus item={item} onOpenItem={onOpenItem} /></TableCell>
                 <TableCell data-cell="menu" className="p-0 whitespace-normal py-1 text-right"><ItemRowMenu item={item} actions={actions} /></TableCell>
               </TableRow>
             ))}
@@ -1320,6 +1352,7 @@ export function ItemScreen({
   onEdited,
   onReview,
   onOpenType,
+  onOpenItem,
   onSendBack,
 }: {
   data: BoardData
@@ -1331,6 +1364,7 @@ export function ItemScreen({
   onEdited: () => void
   onReview: (id: string) => void
   onOpenType: (type: ItemType) => void
+  onOpenItem: (id: string) => void
   onSendBack: (note: string) => Promise<boolean>
 }) {
   const { t, lang } = useUi()
@@ -1370,9 +1404,9 @@ export function ItemScreen({
       <BackButton onClick={onBack}>{typeTitle(lang, item.type)}</BackButton>
       <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm text-gray-500">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
             <IdPill id={item.id} />
-            <ItemStatus item={item} />
+            <ItemStatus item={item} onOpenItem={onOpenItem} />
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight break-words sm:text-[28px]">{item.title}</h1>
         </div>
@@ -1489,9 +1523,11 @@ export function ItemScreen({
             <Detail
               label={t('field.exportsTo')}
               value={
-                item.status === 'confirmado'
-                  ? exportTargets(data, item).join(' · ') || undefined
-                  : t('field.nothingProposed')
+                item.supersededBy
+                  ? t('field.nothingSuperseded')
+                  : item.status === 'confirmado'
+                    ? exportTargets(data, item).join(' · ') || undefined
+                    : t('field.nothingProposed')
               }
             />
           </section></Card>
@@ -1522,7 +1558,7 @@ export function ItemScreen({
                 {copied ? t('item.copied') : t('item.copy')}
               </Button>
             </header>
-            <pre className="max-w-full min-w-0 overflow-x-auto rounded-lg bg-gray-100 px-4 py-3 text-xs leading-5 text-gray-900">{item.document}</pre>
+            <pre className="max-w-full min-w-0 overflow-x-auto rounded-lg bg-gray-100 px-4 py-3 text-xs leading-5 text-gray-900">{presentItemDocument(item.document, lang, item.type)}</pre>
           </section></Card>
         </div>
         <Card asChild className="min-w-0 p-4"><aside>
@@ -1664,9 +1700,14 @@ function Detail({ label, value }: { label: string; value?: string }) {
 
 
 
-function ItemStatus({ item }: { item: BoardItem }) {
+function ItemStatus({ item, onOpenItem }: { item: BoardItem; onOpenItem?: (id: string) => void }) {
   if (item.status === 'propuesto') return <StatusTag tone="propuesto" />
-  return <StatusTag tone="confirmado" />
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <StatusTag tone="confirmado" />
+      {item.supersededBy && onOpenItem ? <SupersededBadge id={item.supersededBy} onOpen={onOpenItem} /> : null}
+    </span>
+  )
 }
 
 function EmptyPanel({ children }: { children: string }) {

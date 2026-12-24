@@ -7,6 +7,8 @@ type OverlapCandidate = {
   related?: readonly string[]
   appliesTo?: readonly string[]
   flow?: string
+  supersededBy?: string
+  superseded_by?: string
 }
 
 type OverlapRank = 0 | 1 | 2
@@ -33,10 +35,16 @@ export function sameLineGroups(items: readonly ReviewCandidate[]): Record<string
   return groups
 }
 
+function superseded(item: OverlapCandidate): boolean {
+  const value = item.supersededBy ?? item.superseded_by
+  return typeof value === 'string' && value.length > 0
+}
+
 /**
  * Confirmed items of the same type that overlap a proposal. Deterministic:
  * `related` in either direction, then shared `appliesTo` (BR), then the same `flow` (BR).
  * Returns, for each proposed id that has overlaps, the confirmed ids in that order.
+ * Items with `superseded_by` stay out: they no longer generate overlap warnings.
  */
 export function confirmedOverlaps(items: readonly OverlapCandidate[]): Record<string, string[]> {
   const byId = new Map(items.map((item) => [item.id, item]))
@@ -49,14 +57,14 @@ export function confirmedOverlaps(items: readonly OverlapCandidate[]): Record<st
     const consider = (id: string, rank: OverlapRank) => {
       if (id === proposed.id) return
       const other = byId.get(id)
-      if (!other || other.status !== 'confirmado' || other.type !== proposed.type) return
+      if (!other || other.status !== 'confirmado' || other.type !== proposed.type || superseded(other)) return
       const current = ranks.get(id)
       if (current === undefined || rank < current) ranks.set(id, rank)
     }
 
     for (const id of proposed.related ?? []) consider(id, 0)
     for (const other of items) {
-      if (other.status === 'confirmado' && other.type === proposed.type && (other.related ?? []).includes(proposed.id)) {
+      if (other.status === 'confirmado' && other.type === proposed.type && !superseded(other) && (other.related ?? []).includes(proposed.id)) {
         consider(other.id, 0)
       }
     }
@@ -64,7 +72,7 @@ export function confirmedOverlaps(items: readonly OverlapCandidate[]): Record<st
     if (proposed.type === 'BR') {
       const applies = new Set(proposed.appliesTo ?? [])
       for (const other of items) {
-        if (other.status !== 'confirmado' || other.type !== 'BR') continue
+        if (other.status !== 'confirmado' || other.type !== 'BR' || superseded(other)) continue
         if ((other.appliesTo ?? []).some((value) => applies.has(value))) consider(other.id, 1)
         if (proposed.flow !== undefined && other.flow === proposed.flow) consider(other.id, 2)
       }

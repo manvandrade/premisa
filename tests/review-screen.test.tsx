@@ -199,3 +199,54 @@ describe('ReviewScreen same-line notice', () => {
     expect(screen.queryByText('AR-005 and AR-006 come from the same line.')).toBeNull()
   })
 })
+
+describe('ReviewScreen supersede', () => {
+  it('offers Confirm and supersede when an overlapping confirmed rule is marked', async () => {
+    const onConfirm = vi.fn(async () => true)
+    const overlapData: BoardData = {
+      project: 'returns-api',
+      layers: ['API'],
+      items: [
+        item('BR-004', 'Cliente registrado puede devolver hasta 60 días', 'sources/propuesta.md#L7', {
+          when: 'Pasaron entre 31 y 60 días',
+          then: 'Aceptar la devolución',
+          appliesTo: ['POST /devoluciones'],
+          flow: 'devolución',
+          related: ['BR-001'],
+        }),
+        item('BR-001', 'Fuera de plazo no hay devolución', 'sources/notas.md#L8', {
+          status: 'confirmado',
+          when: 'Pasaron más de 30 días desde la entrega',
+          then: 'Rechazar la devolución',
+          appliesTo: ['POST /devoluciones'],
+          flow: 'devolución',
+        }),
+      ],
+      issues: [],
+      summary: { byType: { BR: 2, AR: 0, DT: 0, HR: 0 }, byStatus: { propuesto: 1, confirmado: 1 } },
+    }
+    function Harness() {
+      const [selectedId, setSelectedId] = useState<string | null>(null)
+      return (
+        <ReviewScreen
+          data={overlapData}
+          selectedId={selectedId}
+          pendingId={null}
+          confirmError={null}
+          reviewed={0}
+          onSelect={setSelectedId}
+          onOpenItem={() => undefined}
+          onConfirm={onConfirm}
+          onDiscard={async () => true}
+          onEdit={() => undefined}
+        />
+      )
+    }
+    render(<Harness />)
+    const user = userEvent.setup()
+    expect(screen.getByRole('button', { name: 'Confirm and continue' })).toBeTruthy()
+    await user.click(screen.getByRole('checkbox', { name: 'Supersede BR-001' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm and supersede' }))
+    expect(onConfirm).toHaveBeenCalledWith(['BR-004'], ['BR-001'])
+  })
+})

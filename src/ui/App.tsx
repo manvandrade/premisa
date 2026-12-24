@@ -3,7 +3,7 @@ import { AddContext } from '@/components/add-context'
 import { Board, countBoard } from '@/components/board'
 import { GenerateScreen, ItemScreen, ReviewScreen, SettingsScreen, TypeScreen } from '@/components/screens'
 import { Shell } from '@/components/shell'
-import { ApiError, apiFetch, discardItem, restoreItem, setStatus } from '@/lib/api'
+import { ApiError, apiFetch, confirmItem, discardItem, restoreItem, setStatus } from '@/lib/api'
 import { Toaster } from 'sonner'
 import { showUndoToast } from '@/components/undo-toast'
 import { missingContext } from '@/lib/format'
@@ -142,6 +142,23 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
       return true
     } catch (error) {
       setConfirmError(failure(error, status === 'confirmado' ? t('error.confirm') : t('error.sendBack')))
+      return false
+    } finally {
+      await reload()
+      setPendingId(null)
+    }
+  }
+
+  /** Confirms one proposal and marks the selected confirmed items as replaced by it. */
+  async function confirmAndSupersede(id: string, supersedes: string[]): Promise<boolean> {
+    setPendingId(id)
+    setConfirmError(null)
+    try {
+      await confirmItem(id, supersedes)
+      setReviewed((count) => count + 1)
+      return true
+    } catch (error) {
+      setConfirmError(failure(error, t('error.confirm')))
       return false
     } finally {
       await reload()
@@ -300,7 +317,11 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
           onSelect={setReviewId}
           onOpenItem={openItem}
           reviewed={reviewed}
-          onConfirm={(ids) => changeStatus(ids, 'confirmado', { source: 'review' })}
+          onConfirm={(ids, supersedes) =>
+            supersedes && supersedes.length > 0 && ids.length === 1
+              ? confirmAndSupersede(ids[0]!, supersedes)
+              : changeStatus(ids, 'confirmado', { source: 'review' })
+          }
           onDiscard={discardMany}
           onEdit={editItem}
         />
@@ -327,6 +348,7 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
           onEdited={() => setEditing(false)}
           onReview={openReview}
           onOpenType={(type) => setScreen(type)}
+          onOpenItem={openItem}
           onSendBack={(note) => changeStatus([itemId], 'propuesto', { note })}
         />
       ) : null}

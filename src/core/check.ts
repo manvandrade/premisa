@@ -67,6 +67,15 @@ export function runCheck(root: string): CheckResult {
       }
     }
 
+    if (entry.item.superseded_by !== undefined) {
+      const ref = entry.item.superseded_by
+      if (ref === entry.item.id) {
+        issues.push(brokenRef(entry, 'superseded_by', 'superseded_by', `Reference ${ref} points at itself`))
+      } else if (!knownIds.has(ref)) {
+        issues.push(brokenRef(entry, 'superseded_by', 'superseded_by', `Reference ${ref} does not exist`))
+      }
+    }
+
     if (entry.item.type === 'DT') {
       for (const [relationIndex, relation] of (entry.item.relations ?? []).entries()) {
         if (!knownIds.has(relation.target)) {

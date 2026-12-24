@@ -70,7 +70,7 @@ describe('presentBoard', () => {
     addInvalidWhen(dir)
     const configPath = path.join(dir, '.premisa', 'config.yml')
     writeFileSync(configPath, readFileSync(configPath, 'utf8').replace('language: es', 'language: en'))
-    expect(presentBoard(dir).rejected[0]?.message).toBe('deploy is not a valid moment. Use commit, tarea or merge.')
+    expect(presentBoard(dir).rejected[0]?.message).toBe('deploy is not a valid moment. Use commit, task (tarea) or merge.')
   })
 
   it('keeps a missing context as an issue and not as a rejected item', () => {

@@ -25,6 +25,7 @@ export type BoardItem = {
   flow?: string
   order?: number
   related?: string[]
+  supersededBy?: string
   layer?: string
   kind?: 'capa' | 'patron'
   stance?: 'usar' | 'evitar'
@@ -88,7 +89,7 @@ export type DocStaleness = {
   stale: boolean
   cited: string[]
   entering: string[]
-  leaving: { id: string; reason: 'proposed' | 'moved' | 'removed' }[]
+  leaving: { id: string; reason: 'proposed' | 'moved' | 'removed' | 'superseded' }[]
   edited: boolean
 }
 

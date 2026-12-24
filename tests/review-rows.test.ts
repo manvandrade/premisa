@@ -49,7 +49,7 @@ describe('severity in review', () => {
 
   it('warns when the item does not declare severity', () => {
     expect(severityNotice({ ...item, severity: 'should', severityMissing: true })).toBe(
-      'No severity: treated as Recommended. Add severity: must or should in the file.',
+      'No severity: treated as Recommended. Add severity: must (Required) or should (Recommended) in the file.',
     )
   })
 

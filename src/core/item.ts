@@ -22,6 +22,13 @@ const commonShape = {
   origin: z.string().trim().min(1, 'Origin is empty').optional(),
   related: z.array(idSchema).optional(),
   review_note: z.string().optional(),
+  superseded_by: idSchema.optional(),
+}
+
+/** True when the item stays on disk but is out of exports and overlap warnings. */
+export function isSuperseded(item: { superseded_by?: string; supersededBy?: string }): boolean {
+  const value = item.superseded_by ?? item.supersededBy
+  return typeof value === 'string' && value.length > 0
 }
 
 const businessRuleSchema = z

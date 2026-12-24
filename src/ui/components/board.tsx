@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { IdPill, TypeBadge } from '@/components/item-badges'
+import { IdPill, SupersededBadge, TypeBadge } from '@/components/item-badges'
 import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { matchesQuery, missingContext, relativeTime } from '@/lib/format'
@@ -198,6 +198,7 @@ function BoardContent({
               layers={data.layers}
               querying={query.trim().length > 0}
               onOpen={() => onOpenType(type)}
+              onOpenItem={actions.onOpenItem}
             />
           ))}
         </div>
@@ -259,6 +260,7 @@ function TypeCard({
   fitted,
   onMeasure,
   onOpen,
+  onOpenItem,
 }: {
   type: ItemType
   items: BoardItem[]
@@ -269,6 +271,7 @@ function TypeCard({
   fitted: boolean
   onMeasure: (height: number) => void
   onOpen: () => void
+  onOpenItem: (id: string) => void
 }) {
   const { t, lang } = useUi()
   const confirmed = items.filter((item) => item.status === 'confirmado').length
@@ -297,10 +300,10 @@ function TypeCard({
         {empty ? (
           <p className="text-sm text-gray-400">{querying ? t('board.noMatch') : t('board.noItemsType')}</p>
         ) : null}
-        {type === 'BR' && visible.length > 0 ? <RulePreview items={visible} /> : null}
-        {type === 'AR' && !empty ? <LayerPreview items={visible} layers={layers} /> : null}
-        {type === 'DT' && visible.length > 0 ? <EntityPreview items={visible} /> : null}
-        {type === 'HR' && visible.length > 0 ? <QualityPreview items={visible} /> : null}
+        {type === 'BR' && visible.length > 0 ? <RulePreview items={visible} onOpenItem={onOpenItem} /> : null}
+        {type === 'AR' && !empty ? <LayerPreview items={visible} layers={layers} onOpenItem={onOpenItem} /> : null}
+        {type === 'DT' && visible.length > 0 ? <EntityPreview items={visible} onOpenItem={onOpenItem} /> : null}
+        {type === 'HR' && visible.length > 0 ? <QualityPreview items={visible} onOpenItem={onOpenItem} /> : null}
       </FittedPreview>
     </article></Card>
   )
@@ -323,14 +326,17 @@ function moreLabel(type: ItemType, count: number, t: ReturnType<typeof useUi>['t
   return t('board.more.rules', { count })
 }
 
-function RulePreview({ items }: { items: BoardItem[] }) {
+function RulePreview({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
   const { t } = useUi()
   return (
     <div className="@container">
       <ul className="divide-y divide-gray-100 @md:hidden">
         {items.map((item) => (
           <li key={item.id} className="py-2.5 text-sm first:pt-0">
-            <IdPill id={item.id} />
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <IdPill id={item.id} />
+              {item.supersededBy ? <SupersededBadge id={item.supersededBy} onOpen={onOpenItem} /> : null}
+            </span>
             <p className="mt-1.5 text-gray-900">
               <span className="text-xs text-gray-400">{t('if')} </span>
               {item.when}
@@ -354,7 +360,10 @@ function RulePreview({ items }: { items: BoardItem[] }) {
           {items.map((item) => (
             <TableRow key={item.id} className="border-gray-100 hover:bg-transparent align-top">
               <TableCell className="p-0 whitespace-normal py-2 pr-3 whitespace-nowrap">
-                <IdPill id={item.id} />
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <IdPill id={item.id} />
+                  {item.supersededBy ? <SupersededBadge id={item.supersededBy} onOpen={onOpenItem} /> : null}
+                </span>
               </TableCell>
               <TableCell className="p-0 whitespace-normal py-2 pr-3 text-gray-900">{item.when}</TableCell>
               <TableCell className="p-0 whitespace-normal py-2 text-gray-900">{item.then}</TableCell>
@@ -366,13 +375,18 @@ function RulePreview({ items }: { items: BoardItem[] }) {
   )
 }
 
-function LayerPreview({ items, layers }: { items: BoardItem[]; layers: string[] }) {
+function LayerPreview({ items, layers, onOpenItem }: { items: BoardItem[]; layers: string[]; onOpenItem: (id: string) => void }) {
   const { t } = useUi()
   if (layers.length === 0) return <p className="text-sm text-gray-400">{t('board.noLayers')}</p>
-  return <LayerStack layers={layers} items={items} collapsible />
+  return (
+    <>
+      <LayerStack layers={layers} items={items} collapsible />
+      <SupersededList items={items} onOpenItem={onOpenItem} />
+    </>
+  )
 }
 
-function EntityPreview({ items }: { items: BoardItem[] }) {
+function EntityPreview({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
   const { t } = useUi()
   const pending = items.some((item) => item.status === 'propuesto')
   const related = previewRelations(items).length > 0
@@ -385,11 +399,12 @@ function EntityPreview({ items }: { items: BoardItem[] }) {
           {pending ? <span>{t('board.proposedEntity')}</span> : null}
         </p>
       ) : null}
+      <SupersededList items={items} onOpenItem={onOpenItem} />
     </div>
   )
 }
 
-function QualityPreview({ items }: { items: BoardItem[] }) {
+function QualityPreview({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
   const { t } = useUi()
   const moments = ['commit', 'tarea', 'merge'].filter((moment) => items.some((item) => item.when === moment))
   return (
@@ -420,7 +435,23 @@ function QualityPreview({ items }: { items: BoardItem[] }) {
           </PreviewSection>
         ))}
       </div>
+      <SupersededList items={items} onOpenItem={onOpenItem} />
     </div>
+  )
+}
+
+function SupersededList({ items, onOpenItem }: { items: BoardItem[]; onOpenItem: (id: string) => void }) {
+  const superseded = items.filter((item) => item.supersededBy)
+  if (superseded.length === 0) return null
+  return (
+    <ul className="mt-3 space-y-1">
+      {superseded.map((item) => (
+        <li key={item.id} className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-gray-500">
+          <IdPill id={item.id} />
+          <SupersededBadge id={item.supersededBy!} onOpen={onOpenItem} />
+        </li>
+      ))}
+    </ul>
   )
 }
 

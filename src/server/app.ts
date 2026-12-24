@@ -217,9 +217,11 @@ export function createApp(root: string, options: { format?: FormatStatus; uiDir?
     return c.json({ code: result.code, message: result.message }, status)
   })
 
-  app.post('/api/items/:id/confirm', (c) => {
+  app.post('/api/items/:id/confirm', async (c) => {
     const id = c.req.param('id')
-    const result = confirmItem(root, id)
+    const supersedes = await readSupersedes(c)
+    if (!supersedes.ok) return c.json({ code: 'invalid', message: supersedes.message }, 400)
+    const result = confirmItem(root, id, supersedes.ids.length > 0 ? { supersedes: supersedes.ids } : undefined)
     if (result.ok) {
       if (result.changed) return c.json({ id, status: 'confirmado' as const })
       return c.json({ code: result.code, message: result.message }, 409)
@@ -338,6 +340,20 @@ function isLocalOrigin(origin: string | undefined): boolean {
   } catch {
     return false
   }
+}
+
+async function readSupersedes(
+  c: Context,
+): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }> {
+  const contentType = c.req.header('content-type') ?? ''
+  if (!contentType.includes('application/json')) return { ok: true, ids: [] }
+  const body = await readJson(c)
+  if (!body.ok) return body
+  if (body.value.supersedes === undefined) return { ok: true, ids: [] }
+  if (!Array.isArray(body.value.supersedes) || !body.value.supersedes.every((id) => typeof id === 'string')) {
+    return { ok: false, message: 'Invalid supersedes' }
+  }
+  return { ok: true, ids: body.value.supersedes }
 }
 
 async function readJson(

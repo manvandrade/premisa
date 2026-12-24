@@ -120,14 +120,32 @@ describe('item schema', () => {
 
     expect(result.success).toBe(false)
   })
+
+  it('accepts an optional superseded_by id and keeps status as propuesto or confirmado', () => {
+    const result = itemSchema.safeParse({
+      id: 'BR-001',
+      type: 'BR',
+      title: 'Fuera de plazo no hay devolución',
+      status: 'confirmado',
+      superseded_by: 'BR-004',
+      when: 'Pasaron más de 30 días desde la entrega',
+      then: 'Rechazar la devolución',
+      source,
+    })
+
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.status).toBe('confirmado')
+    expect(result.data.superseded_by).toBe('BR-004')
+  })
 })
 
 /** Keys the v1 schema accepts. Adding or removing one in item.ts must fail this test. */
 const FROZEN_KEYS: Record<'BR' | 'AR' | 'DT' | 'HR', readonly string[]> = {
-  BR: ['applies_to', 'flow', 'id', 'order', 'origin', 'related', 'review_note', 'scope', 'severity', 'source', 'status', 'then', 'title', 'type', 'when'],
-  AR: ['decision', 'id', 'kind', 'layer', 'origin', 'reason', 'rejected_alternative', 'related', 'review_note', 'scope', 'severity', 'source', 'stance', 'status', 'title', 'type'],
-  DT: ['definition', 'fields', 'id', 'origin', 'related', 'relations', 'review_note', 'scope', 'severity', 'source', 'status', 'title', 'type'],
-  HR: ['command', 'id', 'origin', 'related', 'review_note', 'scope', 'severity', 'source', 'status', 'title', 'type', 'when'],
+  BR: ['applies_to', 'flow', 'id', 'order', 'origin', 'related', 'review_note', 'scope', 'severity', 'source', 'status', 'superseded_by', 'then', 'title', 'type', 'when'],
+  AR: ['decision', 'id', 'kind', 'layer', 'origin', 'reason', 'rejected_alternative', 'related', 'review_note', 'scope', 'severity', 'source', 'stance', 'status', 'superseded_by', 'title', 'type'],
+  DT: ['definition', 'fields', 'id', 'origin', 'related', 'relations', 'review_note', 'scope', 'severity', 'source', 'status', 'superseded_by', 'title', 'type'],
+  HR: ['command', 'id', 'origin', 'related', 'review_note', 'scope', 'severity', 'source', 'status', 'superseded_by', 'title', 'type', 'when'],
 }
 
 const FROZEN_NESTED: Record<string, readonly string[]> = {

@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { itemSeverity } from '../../core/severity'
 import { severityLabelFor } from '@/i18n'
 import { useUi } from '@/lib/language'
@@ -31,4 +32,22 @@ export function StatusTag({ tone }: { tone: 'propuesto' | 'error' | 'confirmado'
     )
   }
   return <Badge variant={tone === 'error' ? 'error' : 'proposed'}>{tone === 'error' ? t('status.error') : t('status.proposed')}</Badge>
+}
+
+/** Discrete mark that a confirmed item was replaced and is no longer exported. */
+export function SupersededBadge({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
+  const { t } = useUi()
+  return (
+    <Button
+      variant="ghost"
+      size="auto"
+      className="h-auto px-1.5 py-0.5 text-xs font-medium text-gray-500 hover:text-gray-900"
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpen(id)
+      }}
+    >
+      {t('status.supersededBy', { id })}
+    </Button>
+  )
 }

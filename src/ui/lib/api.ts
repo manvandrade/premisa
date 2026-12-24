@@ -76,6 +76,14 @@ export async function apiFetch<T>(input: RequestInfo | URL, init?: RequestInit):
 
 export type ItemStatusValue = 'propuesto' | 'confirmado'
 
+export async function confirmItem(id: string, supersedes: readonly string[] = []): Promise<void> {
+  await apiFetch(`/api/items/${encodeURIComponent(id)}/confirm`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(supersedes.length > 0 ? { supersedes } : {}),
+  })
+}
+
 export async function setStatus(ids: readonly string[], status: ItemStatusValue, reviewNote?: string): Promise<void> {
   const note = reviewNote?.trim() ? { review_note: reviewNote.trim() } : {}
   const single = ids.length === 1

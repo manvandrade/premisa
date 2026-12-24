@@ -14,6 +14,7 @@ const overlapItem = (
     related?: string[]
     appliesTo?: string[]
     flow?: string
+    supersededBy?: string
   } = {},
 ) => ({
   id,
@@ -22,6 +23,7 @@ const overlapItem = (
   related: extra.related,
   appliesTo: extra.appliesTo,
   flow: extra.flow,
+  supersededBy: extra.supersededBy,
 })
 
 describe('sameLineGroups', () => {
@@ -119,5 +121,14 @@ describe('confirmedOverlaps', () => {
       overlapItem('BR-001', { status: 'confirmado' }),
     ])
     expect(overlaps['BR-004'] ?? []).toEqual([])
+  })
+
+  it('ignores confirmed items that already have superseded_by', () => {
+    const overlaps = confirmedOverlaps([
+      overlapItem('BR-004', { related: ['BR-001'], appliesTo: ['POST /devoluciones'], flow: 'devolución' }),
+      overlapItem('BR-001', { status: 'confirmado', appliesTo: ['POST /devoluciones'], flow: 'devolución', supersededBy: 'BR-004' }),
+      overlapItem('BR-002', { status: 'confirmado', appliesTo: ['POST /devoluciones'], flow: 'devolución' }),
+    ])
+    expect(overlaps['BR-004']).toEqual(['BR-002'])
   })
 })

@@ -160,7 +160,9 @@ export function GenerateScreen({
   // Only files that would change count for the button; current ones are skipped by the server anyway.
   const toWrite = selectedDocs.filter((doc) => stateOf(doc) !== 'current')
   const firstPending = DOCS.find((doc) => stateOf(doc) === 'stale') ?? DOCS.find((doc) => stateOf(doc) === 'new')
-  const blocked = selectedDocs.some((doc) => !plans[doc].ok) || items.some((item) => markerInExportItem(item) && (includeProposed || item.status === 'confirmado'))
+  const blocked =
+    selectedDocs.some((doc) => !plans[doc].ok) ||
+    items.some((item) => !item.supersededBy && markerInExportItem(item) && (includeProposed || item.status === 'confirmado'))
   const activeTab = DOCS.includes(tab) ? tab : (firstPending ?? DOCS[0])
   const active = activeTab ? plans[activeTab] : null
 
@@ -345,7 +347,7 @@ export function GenerateScreen({
                     ) : null}
                     {leaving[doc].map((entry) => (
                       <span key={entry.id} className="mt-0.5 block text-xs text-diff-del-text">
-                        {t('generate.leaving', { id: entry.id, reason: t(entry.reason === 'proposed' ? 'generate.leaving.proposed' : entry.reason === 'moved' ? 'generate.leaving.moved' : 'generate.leaving.removed') })}
+                        {t('generate.leaving', { id: entry.id, reason: t(leavingReasonKey(entry.reason)) })}
                       </span>
                     ))}
                   </Label>
@@ -599,7 +601,15 @@ function toExportItem(item: BoardItem): ExportItem {
     reason: item.reason,
     rejectedAlternative: item.rejectedAlternative,
     definition: item.definition,
+    supersededBy: item.supersededBy,
   }
+}
+
+function leavingReasonKey(reason: LeavingReason): 'generate.leaving.proposed' | 'generate.leaving.moved' | 'generate.leaving.removed' | 'generate.leaving.superseded' {
+  if (reason === 'proposed') return 'generate.leaving.proposed'
+  if (reason === 'moved') return 'generate.leaving.moved'
+  if (reason === 'superseded') return 'generate.leaving.superseded'
+  return 'generate.leaving.removed'
 }
 
 function normalizeFiles(value: ExportFiles): ExportFiles {
