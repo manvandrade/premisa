@@ -40,6 +40,7 @@ export type BoardViewItem = {
   flow?: string
   order?: number
   related?: string[]
+  supersededBy?: string
   layer?: string
   kind?: 'capa' | 'patron'
   stance?: 'usar' | 'evitar'
@@ -184,6 +185,7 @@ function toView(root: string, entry: LoadedItem): BoardViewItem {
   if (item.scope !== undefined) view.scope = item.scope
   if (item.origin !== undefined) view.origin = item.origin
   if (item.related !== undefined) view.related = item.related
+  if (item.superseded_by !== undefined) view.supersededBy = item.superseded_by
   if (item.review_note !== undefined) view.reviewNote = item.review_note
 
   if (item.type === 'BR') {
@@ -247,7 +249,7 @@ function rejectedItems(issues: Issue[], lang: SupportedLanguage): RejectedItem[]
 function readableIssue(field: string, message: string, value: string | undefined, lang: SupportedLanguage): string {
   if (field === 'when' && value) {
     return lang === 'en'
-      ? `${value} is not a valid moment. Use commit, tarea or merge.`
+      ? `${value} is not a valid moment. Use commit, task (tarea) or merge.`
       : `${value} no es un momento válido. Usa commit, tarea o merge.`
   }
   return presentIssueMessage(message, lang)

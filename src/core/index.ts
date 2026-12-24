@@ -71,7 +71,7 @@ export {
   type MigrateResult,
   type ProjectFormat,
 } from './migrations'
-export { itemSchema, type Item } from './item'
+export { isSuperseded, itemSchema, type Item } from './item'
 export { DEFAULT_SEVERITY, itemSeverity, parseScopeInput, SEVERITIES, severityLabel, type Scope, type Severity } from './severity'
 export { loadContext, type LoadContextResult, type LoadedItem } from './load-context'
 export { nextFreeId, type ItemType, type NextFreeIdCode, type NextFreeIdResult } from './next-id'

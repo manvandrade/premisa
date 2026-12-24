@@ -13,17 +13,17 @@ const ID_PATTERN = /^[A-Z]{2,4}-\d{3}$/
 const STATUS_LINE = /^(\s*status\s*:\s*)(["']?)(propuesto|confirmado)\2(.*)$/
 
 export const KEY_ORDER: Record<Item['type'], readonly string[]> = {
-  BR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
-  AR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'layer', 'kind', 'stance', 'decision', 'reason', 'rejected_alternative', 'related', 'source'],
-  DT: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'definition', 'fields', 'relations', 'related', 'source'],
-  HR: ['id', 'type', 'title', 'status', 'severity', 'scope', 'origin', 'review_note', 'command', 'when', 'related', 'source'],
+  BR: ['id', 'type', 'title', 'status', 'superseded_by', 'severity', 'scope', 'origin', 'review_note', 'when', 'then', 'applies_to', 'flow', 'order', 'related', 'source'],
+  AR: ['id', 'type', 'title', 'status', 'superseded_by', 'severity', 'scope', 'origin', 'review_note', 'layer', 'kind', 'stance', 'decision', 'reason', 'rejected_alternative', 'related', 'source'],
+  DT: ['id', 'type', 'title', 'status', 'superseded_by', 'severity', 'scope', 'origin', 'review_note', 'definition', 'fields', 'relations', 'related', 'source'],
+  HR: ['id', 'type', 'title', 'status', 'superseded_by', 'severity', 'scope', 'origin', 'review_note', 'command', 'when', 'related', 'source'],
 }
 
 type ValidItem = Extract<ValidateItemResult, { ok: true }>
 
 export type RewriteItemResult = { ok: true; file: string } | { ok: false; file: string; message: string }
 
-export type ConfirmItemCode = 'not-found' | 'invalid-id' | 'already-confirmed' | 'invalid-file'
+export type ConfirmItemCode = 'not-found' | 'invalid-id' | 'already-confirmed' | 'invalid-file' | 'invalid-supersede'
 
 export type ConfirmItemResult =
   | { ok: true; changed: true; file: string }
@@ -62,7 +62,7 @@ export function rewriteItem(dir: string, id: string): RewriteItemResult {
   return { ok: true, file: located.file }
 }
 
-export function confirmItem(dir: string, id: string): ConfirmItemResult {
+export function confirmItem(dir: string, id: string, options: { supersedes?: readonly string[] } = {}): ConfirmItemResult {
   const located = locateItem(dir, id)
   if (!located.ok) return located
   const { file, item } = located
@@ -81,9 +81,64 @@ export function confirmItem(dir: string, id: string): ConfirmItemResult {
     return { ok: false, file, code: 'invalid-file', message: `Status line ${fileLine} does not contain propuesto` }
   }
 
+  const supersedePlans: { file: string; next: string }[] = []
+  const seen = new Set<string>()
+  for (const targetId of options.supersedes ?? []) {
+    if (seen.has(targetId)) continue
+    seen.add(targetId)
+    const planned = planSupersede(dir, id, targetId)
+    if (!planned.ok) return planned
+    supersedePlans.push({ file: planned.file, next: planned.next })
+  }
+
   const written = writeContained(dir, file, next)
   if (!written.ok) return { ok: false, file, code: 'invalid-file', message: written.message }
+  for (const plan of supersedePlans) {
+    const superseded = writeContained(dir, plan.file, plan.next)
+    if (!superseded.ok) return { ok: false, file: plan.file, code: 'invalid-file', message: superseded.message }
+  }
   return { ok: true, changed: true, file }
+}
+
+function planSupersede(
+  dir: string,
+  confirmedId: string,
+  targetId: string,
+): { ok: true; file: string; next: string } | Extract<ConfirmItemResult, { ok: false }> {
+  if (targetId === confirmedId) {
+    return { ok: false, file: targetId, code: 'invalid-supersede', message: `${targetId} cannot supersede itself` }
+  }
+  const located = locateItem(dir, targetId)
+  if (!located.ok) {
+    return {
+      ok: false,
+      file: located.file,
+      code: located.code === 'invalid-file' ? 'invalid-file' : 'invalid-supersede',
+      message: located.message,
+    }
+  }
+  if (located.item.item.status !== 'confirmado') {
+    return {
+      ok: false,
+      file: located.file,
+      code: 'invalid-supersede',
+      message: `${targetId} is not confirmado`,
+    }
+  }
+  const statusLine = fieldFileLine(located.item.lines, 'status')
+  if (statusLine === undefined) {
+    return { ok: false, file: located.file, code: 'invalid-file', message: `Status line was not found for ${targetId}` }
+  }
+  const next = writeSupersededBy(
+    readFileSync(located.file, 'utf8'),
+    statusLine,
+    fieldFileLine(located.item.lines, 'superseded_by'),
+    confirmedId,
+  )
+  if (next === undefined) {
+    return { ok: false, file: located.file, code: 'invalid-file', message: `superseded_by could not be written for ${targetId}` }
+  }
+  return { ok: true, file: located.file, next }
 }
 
 export function discardItem(dir: string, id: string): DiscardItemResult {
@@ -270,6 +325,23 @@ function writeReviewNote(raw: string, statusLine: number, noteLine: number | und
       next += 1
     }
     return raw.slice(0, range.start) + rendered + raw.slice(end)
+  }
+  const range = lineRange(raw, statusLine)
+  if (range === undefined) return undefined
+  return raw.slice(0, range.end) + newline + rendered + raw.slice(range.end)
+}
+
+/**
+ * Writes `superseded_by` on its own line. An existing value is replaced in place;
+ * otherwise the line goes right below the status line. Nothing else in the file moves.
+ */
+function writeSupersededBy(raw: string, statusLine: number, fieldLine: number | undefined, targetId: string): string | undefined {
+  const newline = raw.includes('\r\n') ? '\r\n' : '\n'
+  const rendered = `superseded_by: ${targetId}`
+  if (fieldLine !== undefined) {
+    const range = lineRange(raw, fieldLine)
+    if (range === undefined) return undefined
+    return raw.slice(0, range.start) + rendered + raw.slice(range.end)
   }
   const range = lineRange(raw, statusLine)
   if (range === undefined) return undefined

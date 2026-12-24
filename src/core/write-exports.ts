@@ -69,7 +69,9 @@ export function writeExports(
   }
 
   const entries = loaded.items.map((entry) => ({ file: entry.file, item: itemToExport(entry.item, entry.body) }))
-  const tainted = entries.find(({ item }) => (includeProposed || item.status === 'confirmado') && markerInExportItem(item))
+  const tainted = entries.find(
+    ({ item }) => !item.supersededBy && (includeProposed || item.status === 'confirmado') && markerInExportItem(item),
+  )
   if (tainted) {
     return { ok: false, code: 'marker-in-content', id: tainted.item.id, itemFile: tainted.file, message: 'Item contains premisa markers' }
   }

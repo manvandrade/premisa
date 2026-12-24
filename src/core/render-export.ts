@@ -41,6 +41,8 @@ export type ExportItem = {
   rejectedAlternative?: string
   /** DT glossary entry: only the brief writes it (Glosario). */
   definition?: string
+  /** When set, the item stays on disk and is left out of every export. */
+  supersededBy?: string
 }
 
 /** Project data an adapter may need besides the items (from config.yml and destinations). */
@@ -70,7 +72,7 @@ export type ExportSection = { title: string; type: ExportItem['type'] }
 
 export function itemsForExport(items: readonly ExportItem[], includeProposed: boolean): ExportItem[] {
   return items
-    .filter((item) => item.status === 'confirmado' || (includeProposed && item.status === 'propuesto'))
+    .filter((item) => !item.supersededBy && (item.status === 'confirmado' || (includeProposed && item.status === 'propuesto')))
     .slice()
     .sort((left, right) => compareIds(left.id, right.id))
 }
@@ -88,6 +90,7 @@ export function itemToExport(item: Item, body = ''): ExportItem {
     source: item.source,
     body: body.replace(/\r\n/g, '\n').trim(),
     ...(item.related !== undefined ? { related: item.related } : {}),
+    ...(item.superseded_by !== undefined ? { supersededBy: item.superseded_by } : {}),
   }
   if (item.type === 'BR') {
     return {

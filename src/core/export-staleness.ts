@@ -4,9 +4,15 @@ import type { ExportRegistry } from './export-registry'
 import type { ExportContext } from './render-export'
 import type { Severity } from './severity'
 
-type StalenessItem = { id: string; type: 'BR' | 'AR' | 'DT' | 'HR'; status: 'propuesto' | 'confirmado'; severity?: Severity }
+type StalenessItem = {
+  id: string
+  type: 'BR' | 'AR' | 'DT' | 'HR'
+  status: 'propuesto' | 'confirmado'
+  severity?: Severity
+  supersededBy?: string
+}
 
-export type LeavingReason = 'proposed' | 'moved' | 'removed'
+export type LeavingReason = 'proposed' | 'moved' | 'removed' | 'superseded'
 
 export type DocStaleness = {
   generated: boolean
@@ -83,7 +89,9 @@ export function exportStaleness(
       continue
     }
     const cited = citedIds(content)
-    const expected = items.filter((item) => item.status === 'confirmado' && adapter.includes(item, options.context)).map((item) => item.id)
+    const expected = items
+      .filter((item) => item.status === 'confirmado' && !item.supersededBy && adapter.includes(item, options.context))
+      .map((item) => item.id)
     const entering = expected.filter((id) => !cited.includes(id)).sort()
     const leaving = cited
       .filter((id) => !expected.includes(id))
@@ -105,5 +113,6 @@ export function exportStaleness(
 
 function leavingReason(item: StalenessItem | undefined): LeavingReason {
   if (item === undefined) return 'removed'
+  if (item.supersededBy) return 'superseded'
   return item.status === 'propuesto' ? 'proposed' : 'moved'
 }
