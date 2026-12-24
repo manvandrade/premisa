@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-23
+
 ### Added
 
 - Confirming a proposal can mark overlapping confirmed rules as superseded so they leave the exported files and stay in `.premisa/items/`.
