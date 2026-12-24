@@ -71,9 +71,9 @@ There are four types: business rules (BR), architecture (AR), data structures (D
 
 By default it exports confirmed items, and only to the destinations enabled in Settings. In the interface, Generate can include items that are still propuesto. Premisa writes inside marked blocks (`<!-- premisa:start -->` … `<!-- premisa:end -->`). Text outside those markers is kept. The interface shows the differences before writing.
 
-- **AGENTS.md.** All quality rules, required or recommended, and the line that points to `.premisa/brief.md`.
+- **AGENTS.md.** All quality rules, required or recommended. With Spec Kit it points to `.specify/memory/constitution.md` and `.premisa/brief.md`. Without Spec Kit it points only to the brief.
 - **CLAUDE.md** (optional). The line `@AGENTS.md`, so that Claude Code reads the same file. If `CLAUDE.md` already exists, Premisa does not modify it.
-- **Spec Kit.** `.specify/memory/constitution.md` holds the required items for business, architecture and data structures. `.premisa/brief.md` holds the recommended ones, plus Product, Glossary and Key decisions. What is already in the constitution is cited by ID.
+- **Spec Kit.** `.specify/memory/constitution.md` holds the required items for business, architecture and data structures, and a line that points to `.premisa/brief.md`. The brief holds the recommended ones, plus Product, Glossary and Key decisions. Without Spec Kit, the brief holds every business, architecture and data item. Each exported item is labeled Required or Recommended.
 
 The order when generating is AGENTS.md first and Spec Kit last.
 

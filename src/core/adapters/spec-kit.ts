@@ -12,18 +12,18 @@ import {
 } from '../render-export'
 import { itemSeverity } from '../severity'
 
+export const CONSTITUTION_PATH = '.specify/memory/constitution.md'
+
 export const specKitDestination: ExportDestination = {
   id: 'speckit',
   label: 'Spec Kit',
-  detail: '.specify/memory/constitution.md',
+  detail: CONSTITUTION_PATH,
   detect: ['.specify'],
   afterWrite: {
     text: 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
     command: `/speckit.specify @${briefPath()}`,
   },
 }
-
-const CONSTITUTION_PATH = '.specify/memory/constitution.md'
 
 function specKitSections(context: ExportContext): ExportSection[] {
   const language = exportContextLanguage(context)
@@ -46,6 +46,13 @@ function briefHolds(item: AdapterItem, context: ExportContext = {}): boolean {
   return specKitOn(context) ? isShould(item) : isSpecKitType(item)
 }
 
+/** Points Spec Kit at the recommended rules and context that live in the brief. */
+export const CONSTITUTION_BRIEF_LINE = `Reglas recomendadas, producto, glosario y decisiones: ver \`${briefPath()}\``
+
+function constitutionBriefLine(context: ExportContext): string {
+  return t(exportContextLanguage(context), 'export.constitution.briefLine', { brief: briefPath() })
+}
+
 export const constitutionAdapter: ExportAdapter = {
   id: 'constitution',
   destination: 'speckit',
@@ -53,25 +60,14 @@ export const constitutionAdapter: ExportAdapter = {
   fileTitle: 'Constitution',
   title: 'Constitution de Spec Kit',
   detail: 'Reglas obligatorias',
-  help: 'Las reglas obligatorias de negocio, arquitectura y datos.',
+  help: 'Las reglas obligatorias de negocio, arquitectura y datos, y un enlace al brief.',
   tab: 'constitution.md',
   includes: isMust,
   renderBlock: (items, includeProposed, context) =>
-    renderSectionsBlock(specKitSections(context), items.filter(isMust), includeProposed, { language: exportContextLanguage(context) }),
-}
-
-/** Must items already in the constitution, by id and in section order: referenced, never repeated. */
-function constitutionReference(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext): string[] {
-  const language = exportContextLanguage(context)
-  const sections = specKitSections(context)
-  const must = itemsForExport(items.filter(isMust), includeProposed)
-  const ids = sections.flatMap((section) => must.filter((item) => item.type === section.type).map((item) => item.id))
-  if (ids.length === 0) return []
-  return [
-    `## ${t(language, 'export.brief.constitution')}`,
-    '',
-    t(language, 'export.brief.constitutionRef', { path: CONSTITUTION_PATH, ids: ids.join(', ') }),
-  ]
+    renderSectionsBlock(specKitSections(context), items.filter(isMust), includeProposed, {
+      language: exportContextLanguage(context),
+      lead: [constitutionBriefLine(context)],
+    }),
 }
 
 function oneLine(text: string): string {
@@ -111,8 +107,8 @@ function joinSections(...parts: string[][]): string[] {
 
 /**
  * Should items of business, architecture and data, plus Producto, Glosario and
- * Decisiones clave. Must items stay in the constitution and are cited by id only.
- * Without Spec Kit the brief holds every BR/AR/DT item, must and should.
+ * Decisiones clave. Must items stay in the constitution. Without Spec Kit the
+ * brief holds every BR/AR/DT item, must and should.
  */
 export const briefAdapter: ExportAdapter = {
   id: 'brief',
@@ -122,30 +118,20 @@ export const briefAdapter: ExportAdapter = {
   fileTitle: 'Brief',
   title: 'Brief',
   detail: 'Reglas y contexto',
-  help: 'Las reglas de negocio, arquitectura y datos que lee el agente, más producto, glosario y decisiones clave. Con Spec Kit, las obligatorias van a la constitution y aquí solo se citan por su ID.',
+  help: 'Las reglas recomendadas de negocio, arquitectura y datos, más producto, glosario y decisiones clave. Sin Spec Kit, también van las obligatorias.',
   tab: 'brief.md',
   includes: briefHolds,
-  // Its own items, plus the constitution ids it references and the glossary and decision entries.
+  // Its own items, plus the glossary and decision entries (including must items whose body stays in the constitution).
   includedIds: (items, includeProposed, context) =>
     itemsForExport(items, includeProposed)
-      .filter(
-        (item) =>
-          briefHolds(item, context) ||
-          (specKitOn(context) && isMust(item)) ||
-          (item.type === 'DT' && item.definition) ||
-          (item.type === 'AR' && item.decision),
-      )
+      .filter((item) => briefHolds(item, context) || (item.type === 'DT' && item.definition) || (item.type === 'AR' && item.decision))
       .map((item) => item.id),
   renderBlock: (items, includeProposed, context) => {
     const exported = itemsForExport(items, includeProposed)
     return renderSectionsBlock(specKitSections(context), items.filter((item) => briefHolds(item, context)), includeProposed, {
       language: exportContextLanguage(context),
       head: productSection(context.product, context),
-      tail: joinSections(
-        glossarySection(exported, context),
-        decisionsSection(exported, context),
-        specKitOn(context) ? constitutionReference(items, includeProposed, context) : [],
-      ),
+      tail: joinSections(glossarySection(exported, context), decisionsSection(exported, context)),
     })
   },
 }

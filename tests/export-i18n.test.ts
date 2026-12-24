@@ -13,6 +13,9 @@ import { loadContext } from '../src/core/load-context'
 const SPANISH_LABELS = [
   'Instrucciones para agentes',
   'Contexto de producto y reglas de negocio',
+  'Reglas obligatorias de negocio, arquitectura y datos',
+  'Contexto recomendado, producto, glosario y decisiones',
+  'Reglas recomendadas, producto, glosario y decisiones',
   '## Calidad',
   '## Negocio',
   '## Arquitectura',
@@ -32,7 +35,7 @@ const SPANISH_LABELS = [
   '- Cuando:',
   'Por qué:',
   'Alternativa descartada:',
-  'Obligatorios en',
+  '- Severidad:',
   'Sin ítems confirmados todavía',
   '- kind: capa',
   '- kind: patron',
@@ -74,7 +77,9 @@ describe('export language', () => {
     const text = joined(files)
 
     expect(files.agents.startsWith('# Agent instructions\n')).toBe(true)
-    expect(files.agents).toContain('Product and business context: see `.premisa/brief.md`')
+    expect(files.agents).toContain('Required business, architecture and data rules: see `.specify/memory/constitution.md`')
+    expect(files.agents).toContain('Recommended context, product, glossary and decisions: see `.premisa/brief.md`')
+    expect(files.agents).not.toContain('Product and business context: see `.premisa/brief.md`')
     expect(files.agents).toContain('## Quality')
     expect(files.agents).toContain('- Command: `npm test`')
     expect(files.agents).toContain('- When: commit')
@@ -92,13 +97,18 @@ describe('export language', () => {
     expect(files.constitution).toContain('- stance: avoid')
     expect(files.constitution).toContain('- Fields:')
     expect(files.constitution).toContain('- Relations: DT-002 (1-N)')
+    expect(files.constitution).toContain('Recommended rules, product, glossary and decisions: see `.premisa/brief.md`')
 
     expect(files.brief).toContain('## Product')
     expect(files.brief).toContain('## Glossary')
     expect(files.brief).toContain('## Key decisions')
+    expect(files.brief).toContain('## Architecture')
+    expect(files.brief).toContain('### AR-002 ')
+    expect(files.brief).toContain('- Severity: Recommended')
+    expect(files.brief).not.toContain('### BR-001 ')
     expect(files.brief).toContain('  - Why:')
     expect(files.brief).toContain('  - Rejected alternative:')
-    expect(files.brief).toContain('Required in `.specify/memory/constitution.md` (not repeated here):')
+    expect(files.brief).not.toContain('not repeated here')
 
     for (const label of SPANISH_LABELS) {
       expect(text, label).not.toContain(label)
@@ -117,14 +127,20 @@ describe('export language', () => {
       const text = joined(files)
 
       expect(files.agents.startsWith('# Instrucciones para agentes\n')).toBe(true)
-      expect(files.agents).toContain('Contexto de producto y reglas de negocio: ver `.premisa/brief.md`')
+      expect(files.agents).toContain('Reglas obligatorias de negocio, arquitectura y datos: ver `.specify/memory/constitution.md`')
+      expect(files.agents).toContain('Contexto recomendado, producto, glosario y decisiones: ver `.premisa/brief.md`')
+      expect(files.agents).not.toContain('Contexto de producto y reglas de negocio: ver `.premisa/brief.md`')
       expect(files.agents).toContain('## Calidad')
       expect(files.constitution).toContain('- Entonces: Rechazar la devolución')
       expect(files.constitution).toContain('- Relacionados: DT-001')
       expect(files.constitution).toContain('- origen: sources/notas-devoluciones.md#L8')
       expect(files.constitution).toContain('- kind: capa')
+      expect(files.constitution).toContain('Reglas recomendadas, producto, glosario y decisiones: ver `.premisa/brief.md`')
       expect(text).toContain('<!-- ítems:')
-      expect(files.brief).toContain('Obligatorios en `.specify/memory/constitution.md` (no se repiten aquí):')
+      expect(files.brief).toContain('### AR-002 ')
+      expect(files.brief).toContain('- Severidad: Recomendada')
+      expect(files.brief).not.toContain('### BR-001 ')
+      expect(files.brief).not.toContain('no se repiten aquí')
     }
   })
 

@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
-import { BRIEF_LINE } from '../src/core/adapters/agents'
+import { BRIEF_LINE, CONSTITUTION_LINE, RECOMMENDED_BRIEF_LINE } from '../src/core/adapters/agents'
+import { CONSTITUTION_BRIEF_LINE } from '../src/core/adapters/spec-kit'
 import { adaptersForItem, findAdapter } from '../src/core/export-registry'
 import { citedIds } from '../src/core/export-staleness'
 import { loadContext } from '../src/core/load-context'
@@ -11,34 +12,57 @@ import { copyProject, projectFixture } from './helpers/fixtures'
 
 const items: ExportItem[] = loadContext(projectFixture).items.map((entry) => itemToExport(entry.item, entry.body))
 
-function block(id: string, includeProposed = false): string {
-  return renderExportBlock(findAdapter(defaultRegistry, id)!, items, includeProposed)
+function block(id: string, includeProposed = false, context: { speckit?: boolean } = {}): string {
+  return renderExportBlock(findAdapter(defaultRegistry, id)!, items, includeProposed, context)
 }
 
 describe('severity mapping', () => {
-  it('sends only quality rules to AGENTS.md, must and should, plus the line to the brief', () => {
+  it('sends only quality rules to AGENTS.md, plus pointers to the constitution and the brief when Spec Kit is on', () => {
     const agents = block('agents')
     expect(citedIds(agents)).toEqual(['HR-001'])
-    expect(agents).toContain(BRIEF_LINE)
-    expect(BRIEF_LINE).toBe('Contexto de producto y reglas de negocio: ver `.premisa/brief.md`')
+    expect(agents).toContain(CONSTITUTION_LINE)
+    expect(agents).toContain(RECOMMENDED_BRIEF_LINE)
+    expect(CONSTITUTION_LINE).toBe('Reglas obligatorias de negocio, arquitectura y datos: ver `.specify/memory/constitution.md`')
+    expect(RECOMMENDED_BRIEF_LINE).toBe('Contexto recomendado, producto, glosario y decisiones: ver `.premisa/brief.md`')
+    expect(agents).not.toContain(BRIEF_LINE)
     expect(agents).toContain('## Calidad')
     expect(agents).not.toContain('## Arquitectura')
   })
 
-  it('sends only must items of business, architecture and data to the constitution', () => {
-    const constitution = block('constitution')
-    expect(citedIds(constitution)).toEqual(['BR-001', 'BR-002', 'AR-001', 'AR-003', 'DT-001'])
-    expect(constitution).not.toContain('HR-001')
+  it('keeps the single brief line in AGENTS.md when Spec Kit is off', () => {
+    const agents = block('agents', false, { speckit: false })
+    expect(agents).toContain(BRIEF_LINE)
+    expect(BRIEF_LINE).toBe('Contexto de producto y reglas de negocio: ver `.premisa/brief.md`')
+    expect(agents).not.toContain(CONSTITUTION_LINE)
+    expect(agents).not.toContain('.specify/memory/constitution.md')
   })
 
-  it('sends should items to the brief and references the constitution by id', () => {
+  it('sends only must items of business, architecture and data to the constitution, plus a line to the brief', () => {
+    const constitution = block('constitution')
+    expect(citedIds(constitution)).toEqual(['BR-001', 'BR-002', 'AR-001', 'AR-003', 'DT-001'])
+    expect(constitution).toContain(CONSTITUTION_BRIEF_LINE)
+    expect(CONSTITUTION_BRIEF_LINE).toBe('Reglas recomendadas, producto, glosario y decisiones: ver `.premisa/brief.md`')
+    expect(constitution).not.toContain('HR-001')
+    expect(constitution).toContain('- Severidad: Obligatoria')
+  })
+
+  it('sends should items to the brief and does not repeat must rule text', () => {
     const brief = block('brief')
     expect(citedIds(brief)).toEqual(['AR-002'])
-    expect(brief).toContain(
-      'Obligatorios en `.specify/memory/constitution.md` (no se repiten aquí): BR-001, BR-002, AR-001, AR-003, DT-001.',
-    )
+    expect(brief).toContain('### AR-002 ')
+    expect(brief).toContain('- Severidad: Recomendada')
     expect(brief).not.toContain('### BR-001')
     expect(brief).not.toContain('### DT-002')
+    expect(brief).not.toContain('Obligatorios en `.specify/memory/constitution.md`')
+  })
+
+  it('puts must and should in the brief, must first, when Spec Kit is off', () => {
+    const brief = block('brief', false, { speckit: false })
+    expect(citedIds(brief)).toEqual(['BR-001', 'BR-002', 'AR-001', 'AR-003', 'AR-002', 'DT-001'])
+    expect(brief).toContain('- Severidad: Obligatoria')
+    expect(brief).toContain('- Severidad: Recomendada')
+    expect(brief.indexOf('### AR-001')).toBeLessThan(brief.indexOf('### AR-002'))
+    expect(brief.indexOf('### AR-003')).toBeLessThan(brief.indexOf('### AR-002'))
   })
 
   it('treats an item without severity as should', () => {

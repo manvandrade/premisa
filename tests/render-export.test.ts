@@ -40,6 +40,7 @@ describe('renderItem', () => {
     const lines = renderItem(byId('BR-001'))
     const text = lines.join('\n')
     expect(lines[0]).toBe('### BR-001 Fuera de plazo no hay devolución')
+    expect(text).toContain('- Severidad: Obligatoria')
     expect(text).toContain('- Si: Pasaron más de 30 días desde la entrega')
     expect(text).toContain('- Entonces: Rechazar la devolución')
     expect(text).toContain('- Aplica a: POST /devoluciones')
@@ -95,10 +96,11 @@ describe('renderExportBlock', () => {
 
     expect(brief).toContain('## Arquitectura')
     expect(brief).toContain('### AR-002 La tienda solo muestra el estado')
+    expect(brief).toContain('- Severidad: Recomendada')
     expect(brief).not.toContain('## Negocio')
     expect(brief).not.toContain('### BR-001')
-    expect(brief).not.toContain('### BR-003')
     expect(brief).not.toContain('### DT-001')
+    expect(brief).not.toContain('### BR-003')
     expect(brief).not.toContain('### DT-002')
 
     expect(constitution).toContain('## Negocio')
@@ -128,6 +130,7 @@ describe('renderExportBlock', () => {
     expect(hidden).not.toContain('### DT-002')
     expect(shown).toContain('### BR-003 Un defecto se cambia o se reembolsa')
     expect(shown).toContain('### DT-002 Devolución')
+    expect(shown).not.toContain('### BR-001')
     expect(shown).toContain('  - motivo: enum — defecto, arrepentimiento o error de envío')
     expect(agents).toContain('### HR-002 El typecheck pasa antes de mergear')
   })

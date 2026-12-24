@@ -2,7 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/core/adapters'
-import { BRIEF_LINE } from '../src/core/adapters/agents'
+import { BRIEF_LINE, CONSTITUTION_LINE, RECOMMENDED_BRIEF_LINE } from '../src/core/adapters/agents'
+import { CONSTITUTION_BRIEF_LINE } from '../src/core/adapters/spec-kit'
 import { enabledAdapters, findAdapter } from '../src/core/export-registry'
 import { citedIds, exportStaleness } from '../src/core/export-staleness'
 import { presentBoard } from '../src/core/present-board'
@@ -44,6 +45,8 @@ describe('brief without Spec Kit', () => {
     const agents = readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
     const brief = readFileSync(briefFile(dir), 'utf8')
     expect(agents).toContain(BRIEF_LINE)
+    expect(agents).not.toContain(CONSTITUTION_LINE)
+    expect(agents).not.toContain(RECOMMENDED_BRIEF_LINE)
     expect(existsSync(briefFile(dir))).toBe(true)
     expect(existsSync(path.join(dir, '.specify', 'memory', 'constitution.md'))).toBe(false)
 
@@ -52,6 +55,8 @@ describe('brief without Spec Kit', () => {
     expect(brief).toContain('### BR-001 Fuera de plazo no hay devolución')
     expect(brief).toContain('### AR-001 La API decide y registra la devolución')
     expect(brief).toContain('### DT-001 Pedido')
+    expect(brief).toContain('- Severidad: Obligatoria')
+    expect(brief).toContain('- Severidad: Recomendada')
     expect(brief).not.toContain('.specify/memory/constitution.md')
     expect(brief).not.toContain('### BR-003')
     expect(brief).not.toContain('HR-001')
@@ -81,7 +86,7 @@ describe('brief without Spec Kit', () => {
     expect(existsSync(briefFile(dir))).toBe(false)
   })
 
-  it('still splits must and should items when Spec Kit is on', () => {
+  it('points AGENTS.md at the constitution and the brief, and keeps must text out of the brief, when Spec Kit is on', () => {
     const dir = copyProject()
     expect(writeExports(dir, ['agents', 'constitution', 'brief'], false)).toEqual({
       ok: true,
@@ -91,11 +96,14 @@ describe('brief without Spec Kit', () => {
     const agents = readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
     const constitution = readFileSync(path.join(dir, '.specify', 'memory', 'constitution.md'), 'utf8')
     const brief = readFileSync(briefFile(dir), 'utf8')
-    expect(agents).toContain(BRIEF_LINE)
+    expect(agents).toContain(CONSTITUTION_LINE)
+    expect(agents).toContain(RECOMMENDED_BRIEF_LINE)
+    expect(agents).not.toContain(BRIEF_LINE)
     expect(citedIds(constitution)).toEqual(['BR-001', 'BR-002', 'AR-001', 'AR-003', 'DT-001'])
+    expect(constitution).toContain(CONSTITUTION_BRIEF_LINE)
     expect(citedIds(brief)).toEqual(['AR-002'])
-    expect(brief).toContain('Obligatorios en `.specify/memory/constitution.md` (no se repiten aquí): BR-001, BR-002, AR-001, AR-003, DT-001.')
     expect(brief).not.toContain('### BR-001')
+    expect(brief).not.toContain('Obligatorios en `.specify/memory/constitution.md`')
   })
 
   it('renders the brief preview and staleness with Spec Kit off', () => {
