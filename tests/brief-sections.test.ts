@@ -88,7 +88,7 @@ describe('schema for product, glossary and key decisions', () => {
 describe('brief with Producto, Glosario and Decisiones clave', () => {
   it('opens with the product and adds glossary and decisions after the rules', () => {
     const brief = block('brief')
-    const order = ['## Producto', '## Arquitectura', '## Estructuras', '## Glosario', '## Decisiones clave', '## Constitution'].map((heading) =>
+    const order = ['## Producto', '## Arquitectura', '## Estructuras', '## Glosario', '## Decisiones clave'].map((heading) =>
       brief.indexOf(heading),
     )
     expect(order.every((index) => index >= 0)).toBe(true)
@@ -117,11 +117,11 @@ describe('brief with Producto, Glosario and Decisiones clave', () => {
     expect(brief).not.toContain('AR-103:')
   })
 
-  it('keeps glossary and decisions out of item headings, so each id is still cited once', () => {
-    const files = defaultRegistry.adapters.map((adapter) => block(adapter.id, true))
-    const cited = files.flatMap((content) => citedIds(content))
-    expect(new Set(cited).size).toBe(cited.length)
+  it('keeps glossary and decisions out of item headings, so each id is cited as a rule heading', () => {
     expect(citedIds(block('brief'))).toEqual(['AR-102', 'AR-103', 'DT-102'])
+    expect(citedIds(block('constitution'))).toEqual(['BR-101', 'AR-101', 'DT-101'])
+    expect(block('brief')).not.toContain('## Constitution')
+    expect(block('brief')).not.toContain('### BR-101')
   })
 
   it('writes product, definitions and decisions in the brief only', () => {

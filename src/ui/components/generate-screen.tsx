@@ -83,6 +83,8 @@ export function GenerateScreen({
     Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, adapterEnabled(adapter, destinations)])),
   )
   const [includeProposed, setIncludeProposed] = useState(false)
+  const hasProposed = data.items.some((item) => item.status === 'propuesto' && !item.supersededBy)
+  const exportingProposed = hasProposed && includeProposed
   // Empty until the user picks a tab: then the first file that needs writing is shown.
   const [tab, setTab] = useState<string>('')
   const [current, setCurrent] = useState<ExportFiles>(EMPTY_FILES)
@@ -120,17 +122,17 @@ export function GenerateScreen({
     }),
     [product, destinations, data.exportLanguage],
   )
-  const selected = useMemo(() => itemsForExport(items, includeProposed), [items, includeProposed])
+  const selected = useMemo(() => itemsForExport(items, exportingProposed), [items, exportingProposed])
   const pending = useMemo(() => {
-    const proposed = includeProposed ? [] : data.items.filter((item) => item.status === 'propuesto').map((item) => item.id)
+    const proposed = exportingProposed ? [] : data.items.filter((item) => item.status === 'propuesto').map((item) => item.id)
     const rejected = (data.rejected ?? []).map((item) => item.id)
     return [...proposed, ...rejected].sort((left, right) => left.localeCompare(right))
-  }, [data.items, data.rejected, includeProposed])
+  }, [data.items, data.rejected, exportingProposed])
 
   const plans = useMemo(() => {
     return Object.fromEntries(
       DOCS.map((doc) => {
-        const rendered = renderExportFile(ADAPTER[doc]!, items, current[doc] ?? null, includeProposed, exportContext)
+        const rendered = renderExportFile(ADAPTER[doc]!, items, current[doc] ?? null, exportingProposed, exportContext)
         if (!rendered.ok) return [doc, { ok: false as const }]
         const lines = diffLines(current[doc] ?? '', rendered.content)
         const state = exportFileState(current[doc], rendered.content)
@@ -141,15 +143,15 @@ export function GenerateScreen({
       string,
       { ok: false } | { ok: true; lines: ReturnType<typeof diffLines>; added: number; removed: number; count: number; state: ExportFileState; kept: boolean }
     >
-  }, [DOCS, items, current, includeProposed, selected, exportContext])
+  }, [DOCS, items, current, exportingProposed, selected, exportContext])
 
   // Ids that are in a generated file today and would leave it on the next write.
   const leaving = useMemo(() => {
     const staleness = exportStaleness(data.items, current, { context: exportContext })
     return Object.fromEntries(
-      DOCS.map((doc) => [doc, includeProposed ? (staleness.byDoc[doc]?.leaving ?? []).filter((entry) => entry.reason !== 'proposed') : (staleness.byDoc[doc]?.leaving ?? [])]),
+      DOCS.map((doc) => [doc, exportingProposed ? (staleness.byDoc[doc]?.leaving ?? []).filter((entry) => entry.reason !== 'proposed') : (staleness.byDoc[doc]?.leaving ?? [])]),
     ) as Record<string, { id: string; reason: LeavingReason }[]>
-  }, [DOCS, data.items, current, includeProposed, exportContext])
+  }, [DOCS, data.items, current, exportingProposed, exportContext])
   const backToReview = new Set(DOCS.flatMap((doc) => leaving[doc].filter((entry) => entry.reason === 'proposed').map((entry) => entry.id)))
 
   const stateOf = (doc: string): ExportFileState | null => {
@@ -162,7 +164,7 @@ export function GenerateScreen({
   const firstPending = DOCS.find((doc) => stateOf(doc) === 'stale') ?? DOCS.find((doc) => stateOf(doc) === 'new')
   const blocked =
     selectedDocs.some((doc) => !plans[doc].ok) ||
-    items.some((item) => !item.supersededBy && markerInExportItem(item) && (includeProposed || item.status === 'confirmado'))
+    items.some((item) => !item.supersededBy && markerInExportItem(item) && (exportingProposed || item.status === 'confirmado'))
   const activeTab = DOCS.includes(tab) ? tab : (firstPending ?? DOCS[0])
   const active = activeTab ? plans[activeTab] : null
 
@@ -174,7 +176,7 @@ export function GenerateScreen({
       const result = await apiFetch<{ written: string[] }>('/api/exports', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ files: toWrite, includeProposed }),
+        body: JSON.stringify({ files: toWrite, includeProposed: exportingProposed }),
       })
       setCurrent(normalizeFiles(await apiFetch<ExportFiles>('/api/exports')))
       setNotice(
@@ -257,7 +259,7 @@ export function GenerateScreen({
     <div>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('generate.title')}</h1>
       <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-500">
-        {includeProposed ? t('generate.withProposed') : t('generate.confirmedOnly')}{' '}
+        {exportingProposed ? t('generate.withProposed') : t('generate.confirmedOnly')}{' '}
         {t('generate.diffHint')}
       </p>
 
@@ -355,12 +357,14 @@ export function GenerateScreen({
               )
             })}
           </div>
-          <div className="flex items-center gap-3 border-t border-gray-100 pt-3">
-            <Switch id="include-proposed" checked={includeProposed} onCheckedChange={setIncludeProposed} />
-            <Label htmlFor="include-proposed" className="cursor-pointer font-normal text-gray-900">
-              {t('generate.includeProposed')}
-            </Label>
-          </div>
+          {hasProposed ? (
+            <div className="flex items-center gap-3 border-t border-gray-100 pt-3">
+              <Switch id="include-proposed" checked={includeProposed} onCheckedChange={setIncludeProposed} />
+              <Label htmlFor="include-proposed" className="cursor-pointer font-normal text-gray-900">
+                {t('generate.includeProposed')}
+              </Label>
+            </div>
+          ) : null}
         </section></Card>
         {disabledDestinations.length > 0 ? (
           <p className="px-1 text-xs text-gray-400">
@@ -380,7 +384,7 @@ export function GenerateScreen({
                 <TabsTrigger
                   key={doc}
                   value={doc}
-                  className="h-auto flex-none rounded-none px-0 pt-3 pb-2 font-normal text-gray-500 group-data-[orientation=horizontal]/tabs:after:bottom-0 hover:text-gray-900 data-[state=active]:font-medium data-[state=active]:text-gray-900"
+                  className="h-auto flex-none cursor-pointer rounded-none px-0 pt-3 pb-2 font-normal text-gray-500 group-data-[orientation=horizontal]/tabs:after:bottom-0 hover:text-gray-900 data-[state=active]:font-medium data-[state=active]:text-gray-900"
                 >
                   {ADAPTER[doc]!.tab}
                   {stateOf(doc) === 'stale' || stateOf(doc) === 'new' ? (

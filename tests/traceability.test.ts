@@ -56,9 +56,9 @@ describe('header with the included ids, inside the markers', () => {
   it('lists the ids each file includes, sorted', () => {
     expect(block('agents').split('\n')[1]).toBe('<!-- ítems: HR-201 -->')
     expect(block('constitution').split('\n')[1]).toBe('<!-- ítems: AR-201, BR-201, DT-201 -->')
-    // The brief also cites the constitution ids, the glossary and the decisions.
-    expect(block('brief').split('\n')[1]).toBe('<!-- ítems: AR-201, BR-201, BR-202, DT-201 -->')
-    expect(block('brief', true).split('\n')[1]).toBe('<!-- ítems: AR-201, BR-201, BR-202, BR-203, DT-201 -->')
+    // The brief also cites glossary and decision ids, including must items whose body stays in the constitution.
+    expect(block('brief').split('\n')[1]).toBe('<!-- ítems: AR-201, BR-202, DT-201 -->')
+    expect(block('brief', true).split('\n')[1]).toBe('<!-- ítems: AR-201, BR-202, BR-203, DT-201 -->')
   })
 
   it('says ninguno when the file includes no item', () => {
@@ -66,7 +66,7 @@ describe('header with the included ids, inside the markers', () => {
   })
 
   it('reads the ids back from the header', () => {
-    expect(headerIds(block('brief'))).toEqual(['AR-201', 'BR-201', 'BR-202', 'DT-201'])
+    expect(headerIds(block('brief'))).toEqual(['AR-201', 'BR-202', 'DT-201'])
     expect(headerIds('# Sin bloque\n')).toEqual([])
     expect(headerIds(renderExportBlock(findAdapter(defaultRegistry, 'agents')!, [], false, {}))).toEqual([])
   })

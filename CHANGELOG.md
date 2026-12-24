@@ -14,6 +14,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - The item file view shows frontmatter values in the UI language. Copy still copies the original file.
+- With Spec Kit on, `AGENTS.md` points to `.specify/memory/constitution.md` for required business, architecture and data rules, and to `.premisa/brief.md` for recommended rules, product, glossary and key decisions. The constitution points back to the brief. The brief no longer repeats required rule text or cites those ids. Without Spec Kit, `AGENTS.md` still points only to the brief, and the brief holds every confirmed business, architecture and data item. Each exported item shows its severity.
 
 ## [0.2.2] - 2026-12-23
 

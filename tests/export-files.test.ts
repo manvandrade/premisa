@@ -44,7 +44,8 @@ const cli = 'src/cli/index.ts'
 const EMPTY_AGENTS_BLOCK = `<!-- premisa:start -->
 <!-- ítems: ninguno -->
 
-Contexto de producto y reglas de negocio: ver \`.premisa/brief.md\`
+Reglas obligatorias de negocio, arquitectura y datos: ver \`.specify/memory/constitution.md\`
+Contexto recomendado, producto, glosario y decisiones: ver \`.premisa/brief.md\`
 
 Sin ítems confirmados todavía
 
@@ -82,7 +83,7 @@ function premisa(args: string[]) {
 describe('agents adapter block', () => {
   it('arma el bloque del proyecto con la línea al brief y los HR confirmados', () => {
     const block = renderAgentsBlock(fixtureEntries())
-    expect(block.startsWith('<!-- premisa:start -->\n<!-- ítems: HR-001 -->\n\nContexto de producto y reglas de negocio: ver `.premisa/brief.md`\n\n## Calidad')).toBe(true)
+    expect(block.startsWith('<!-- premisa:start -->\n<!-- ítems: HR-001 -->\n\nReglas obligatorias de negocio, arquitectura y datos: ver `.specify/memory/constitution.md`\nContexto recomendado, producto, glosario y decisiones: ver `.premisa/brief.md`\n\n## Calidad')).toBe(true)
     expect(block).not.toContain('## Arquitectura')
     expect(block).toContain('### HR-001 Los tests pasan antes de integrar')
     expect(block).toContain('- Comando: `npm test`')

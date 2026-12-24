@@ -69,9 +69,9 @@ Hay cuatro tipos: reglas de negocio (BR), arquitectura (AR), estructuras de dato
 
 Por defecto se exportan los ítems confirmados, y solo a los destinos activos en Ajustes. En la interfaz, Generar puede incluir los propuestos. Premisa escribe dentro de bloques marcados (`<!-- premisa:start -->` … `<!-- premisa:end -->`). El texto que está fuera de esas marcas se conserva. La interfaz muestra las diferencias antes de escribir.
 
-- **AGENTS.md.** Todas las reglas de calidad, obligatorias o recomendadas, y la línea que apunta a `.premisa/brief.md`.
+- **AGENTS.md.** Todas las reglas de calidad, obligatorias o recomendadas. Con Spec Kit apunta a `.specify/memory/constitution.md` y a `.premisa/brief.md`. Sin Spec Kit apunta solo al brief.
 - **CLAUDE.md** (opcional). La línea `@AGENTS.md`, para que Claude Code lea el mismo archivo. Si `CLAUDE.md` ya existe, Premisa no lo modifica.
-- **Spec Kit.** `.specify/memory/constitution.md` lleva los ítems obligatorios de negocio, arquitectura y estructuras. `.premisa/brief.md` lleva los recomendados, más Producto, Glosario y Decisiones clave. Lo que ya está en la constitution se cita por ID.
+- **Spec Kit.** `.specify/memory/constitution.md` lleva los ítems obligatorios de negocio, arquitectura y estructuras, y una línea que apunta a `.premisa/brief.md`. El brief lleva los recomendados, más Producto, Glosario y Decisiones clave. Sin Spec Kit, el brief lleva todos los de negocio, arquitectura y estructuras. Cada ítem exportado indica Obligatoria o Recomendada.
 
 El orden al generar es AGENTS.md primero y Spec Kit al final.
 

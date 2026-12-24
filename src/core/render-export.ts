@@ -2,6 +2,7 @@ import type { ExportAdapter } from './export-registry'
 import {
   kindLabel,
   QUALITY_WHENS,
+  severityLabelFor,
   stanceLabel,
   t,
   whenLabel,
@@ -50,7 +51,7 @@ export type ExportContext = {
   product?: string
   /**
    * Whether Spec Kit is on. Missing reads as on, matching config defaults.
-   * When off, the brief holds every BR/AR/DT item and AGENTS.md links to it only if those items exist.
+   * When on, AGENTS.md points at the constitution and the brief. When off, it links to the brief only if BR/AR/DT items will be exported.
    */
   speckit?: boolean
   /** Language of generated labels. Missing keeps the historical Spanish export. */
@@ -134,7 +135,7 @@ export function itemToExport(item: Item, body = ''): ExportItem {
 }
 
 export function renderItem(item: ExportItem, language: SupportedLanguage = 'es'): string[] {
-  const lines = [`### ${item.id} ${item.title}`]
+  const lines = [`### ${item.id} ${item.title}`, `- ${t(language, 'export.field.severity')}: ${severityLabelFor(item.severity, language)}`]
   if (item.type === 'BR') {
     if (item.when) lines.push(`- ${t(language, 'export.field.if')}: ${item.when}`)
     if (item.then) lines.push(`- ${t(language, 'export.field.then')}: ${item.then}`)
@@ -192,7 +193,11 @@ export function renderSectionsBlock(
   const sections = sectionList
     .map((section) => ({
       title: section.title,
-      blocks: selected.filter((item) => item.type === section.type).map((item) => renderItem(item, language)),
+      blocks: selected
+        .filter((item) => item.type === section.type)
+        .slice()
+        .sort(compareExportItems)
+        .map((item) => renderItem(item, language)),
     }))
     .filter((section) => section.blocks.length > 0)
 
@@ -327,4 +332,10 @@ function compareIds(left: string, right: string): number {
   if (left < right) return -1
   if (left > right) return 1
   return 0
+}
+
+/** Required items first, then recommended; ids break ties so the file stays stable. */
+function compareExportItems(left: ExportItem, right: ExportItem): number {
+  if (left.severity !== right.severity) return left.severity === 'must' ? -1 : 1
+  return compareIds(left.id, right.id)
 }

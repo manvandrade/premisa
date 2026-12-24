@@ -543,7 +543,8 @@ describe('premisa api', () => {
 
     const agents = readFileSync(path.join(dir, 'AGENTS.md'), 'utf8')
     expect(agents).toContain('Usa pnpm. No subas archivos .env.')
-    expect(agents).toContain('Contexto de producto y reglas de negocio: ver `.premisa/brief.md`')
+    expect(agents).toContain('Reglas obligatorias de negocio, arquitectura y datos: ver `.specify/memory/constitution.md`')
+    expect(agents).toContain('Contexto recomendado, producto, glosario y decisiones: ver `.premisa/brief.md`')
     expect(agents).toContain('### HR-001 Los tests pasan antes de integrar')
     expect(agents).toContain('- Comando: `npm test`')
     expect(agents).not.toContain('AR-001')
@@ -551,7 +552,7 @@ describe('premisa api', () => {
     expect(agents).not.toContain('### BR-003')
     expect(agents).not.toContain('HR-002')
 
-    // must → constitution; should → brief, which references the must ids.
+    // must → constitution; should → brief. AGENTS.md points at both files.
     const constitution = readFileSync(path.join(dir, '.specify', 'memory', 'constitution.md'), 'utf8')
     expect(constitution.startsWith('# Constitution\n')).toBe(true)
     expect(constitution).toContain('### AR-001 La API decide y registra la devolución')
@@ -561,12 +562,13 @@ describe('premisa api', () => {
     expect(constitution).toContain('- Entonces: Rechazar la devolución')
     expect(constitution).toContain('### DT-001 Pedido')
     expect(constitution).toContain('  - entregado_en: fecha')
+    expect(constitution).toContain('Reglas recomendadas, producto, glosario y decisiones: ver `.premisa/brief.md`')
     expect(constitution).not.toContain('## Calidad')
 
     const brief = readFileSync(briefFile(dir), 'utf8')
     expect(brief).toContain('### AR-002 ')
     expect(brief).not.toContain('### BR-001')
-    expect(brief).toContain('(no se repiten aquí): BR-001, BR-002, AR-001, AR-003, DT-001.')
+    expect(brief).not.toContain('no se repiten aquí')
     expect(brief).not.toContain('### BR-003')
     expect(brief).not.toContain('### DT-002')
 
