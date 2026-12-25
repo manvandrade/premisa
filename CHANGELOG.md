@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Add Node 26 to the CI test matrix while keeping Node >=22 compatibility.
+
 ## [0.2.3] - 2026-12-23
 
 ### Added
