@@ -48,6 +48,13 @@ describe('presentBoard', () => {
     expect(board.items.every((item) => Number.isFinite(Date.parse(item.modifiedAt)))).toBe(true)
   })
 
+  it('leaves only AGENTS.md on when config.yml has no destinations', () => {
+    const dir = copyProject()
+    const configPath = path.join(dir, '.premisa', 'config.yml')
+    writeFileSync(configPath, readFileSync(configPath, 'utf8').replace(/destinations:\n(?:  .+\n)*/, ''))
+    expect(presentBoard(dir).destinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false })
+  })
+
   it('rejects an HR whose when is not a known moment', () => {
     const dir = copyProject()
     addInvalidWhen(dir)

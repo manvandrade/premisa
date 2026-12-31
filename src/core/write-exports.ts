@@ -50,7 +50,7 @@ export function projectExportState(
   const product = config.ok ? config.config.product?.trim() : undefined
   const context: ExportContext = {
     ...(product ? { product } : {}),
-    speckit: destinations.speckit !== false,
+    speckit: destinations.speckit === true,
     agents: destinations.agents !== false,
     language,
   }
@@ -138,7 +138,7 @@ export function writeExports(
   }
   const context: ExportContext = {
     ...(product ? { product } : {}),
-    speckit: destinations.speckit !== false,
+    speckit: destinations.speckit === true,
     agents: destinations.agents !== false,
     language,
   }
@@ -244,7 +244,7 @@ function withBriefCompanion(
   if (adapters.some((adapter) => adapter.id === 'brief')) return adapters
   const brief = findAdapter(registry, 'brief')
   if (!brief) return adapters
-  const briefOn = destinations.speckit !== false || destinations.agents !== false
+  const briefOn = destinations.speckit === true || destinations.agents !== false
   if (!briefOn) return adapters
   if (!itemsForExport(items, includeProposed).some((item) => item.type === 'BR' || item.type === 'AR' || item.type === 'DT')) return adapters
   adapters.push(brief)

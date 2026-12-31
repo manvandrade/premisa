@@ -65,7 +65,7 @@ describe('exportStaleness', () => {
   it('follows severity: a must item belongs to the constitution, not the brief', () => {
     const moved = items.map((item) => (item.id === 'BR-001' ? { ...item, severity: 'must' as const } : item))
     const constitution = '<!-- premisa:start -->\n\n### AR-001 Capas\n\n<!-- premisa:end -->\n'
-    const result = exportStaleness(moved, { brief, constitution, agents: null })
+    const result = exportStaleness(moved, { brief, constitution, agents: null }, { context: { speckit: true } })
 
     expect(result.byDoc.brief.leaving).toEqual([
       { id: 'BR-001', reason: 'moved' },

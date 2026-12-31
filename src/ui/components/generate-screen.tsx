@@ -33,11 +33,11 @@ import {
   adapterKept,
   adapterTitle,
   destinationAfterWrite,
-  destinationDetailUi,
+  destinationFileUi,
+  destinationLabelUi,
   joinList,
 } from '@/i18n'
 import { useUi } from '@/lib/language'
-import { briefPath } from '../../core/paths'
 import type { BoardData, BoardItem } from '@/lib/types'
 
 /** Everything about destinations and files comes from the export registry. */
@@ -127,7 +127,7 @@ export function GenerateScreen({
   const exportContext = useMemo(
     () => ({
       ...(product ? { product } : {}),
-      speckit: destinations.speckit !== false,
+      speckit: destinations.speckit === true,
       agents: destinations.agents !== false,
       language: data.exportLanguage ?? 'es',
     }),
@@ -534,11 +534,10 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
               />
               <Label htmlFor={`destination-${destination.id}`} className="block min-w-0 flex-1 cursor-pointer font-normal leading-normal">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-gray-900">{destination.label}</span>
+                  <span className="text-sm font-medium text-gray-900">{destinationLabelUi(lang, destination.id, destination.label)}</span>
                   {destination.recommended ? <Badge variant="secondary">{t('generate.recommended')}</Badge> : null}
                 </span>
-                <span className="mt-0.5 block text-xs text-gray-500">{destinationDetailUi(lang, destination.id, destination.detail, briefPath())}</span>
-                <span className="mt-0.5 block truncate font-mono text-xs text-gray-400">{destinationFiles(destination.id, chosen, resolveExportAdapters(registry, [], chosen, { includeProposed: true }))}</span>
+                <span className="mt-0.5 block font-mono text-xs text-gray-500">{destinationFileUi(lang, destination.id, destination.detail)}</span>
                 {destination.detect && suggested[destination.id] ? (
                   <span className="mt-1 block text-xs text-gray-500">{t('generate.suggested', { paths: destination.detect.join(lang === 'en' ? ' or ' : ' o ') })}</span>
                 ) : null}

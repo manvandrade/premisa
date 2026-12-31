@@ -83,3 +83,38 @@ describe('GenerateScreen file tabs', () => {
     }
   })
 })
+
+describe('GenerateScreen destination choice', () => {
+  it('names each agent and the file it reads on the first visit', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ agents: null, claude: null, constitution: null, brief: null }), { status: 200, headers: { 'content-type': 'application/json' } })),
+    )
+    render(
+      <LanguageProvider language="es">
+        <GenerateScreen
+          data={{ ...board([]), destinationsChosen: false, suggestedDestinations: { agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false } }}
+          onReview={() => undefined}
+          onOpenSettings={() => undefined}
+          onDestinationsSaved={() => undefined}
+        />
+      </LanguageProvider>,
+    )
+    expect(screen.getByText('Mayoría de los agentes')).toBeTruthy()
+    expect(screen.getByText('AGENTS.md')).toBeTruthy()
+    expect(screen.getByText('Claude Code')).toBeTruthy()
+    expect(screen.getByText('CLAUDE.md')).toBeTruthy()
+    expect(screen.getByText('Grok Build')).toBeTruthy()
+    expect(screen.getByText('.cursor/rules/')).toBeTruthy()
+    expect(screen.getByText('Copilot')).toBeTruthy()
+    expect(screen.getByText('.github/')).toBeTruthy()
+    expect(screen.getByText('Spec Kit')).toBeTruthy()
+    expect(screen.getByText('.specify/')).toBeTruthy()
+  })
+
+  it('keeps the off-destinations line and a Settings link', () => {
+    setup([item('HR-001', 'confirmado', { command: 'npm test', when: 'commit' })])
+    expect(screen.getByText(/están apagados|está apagado/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cambiar en Ajustes' })).toBeTruthy()
+  })
+})

@@ -10,11 +10,11 @@ import { useRef, useState, type ReactNode } from 'react'
 import { MissingContextNotice } from '@/components/notices'
 import { defaultRegistry } from '../../core/adapters'
 import { configuredDestinations } from '../../core/export-registry'
-import { briefPath, configPath } from '../../core/paths'
+import { configPath } from '../../core/paths'
 import { showSuccessToast } from '@/components/undo-toast'
 import { apiFetch } from '@/lib/api'
 import { missingContext } from '@/lib/format'
-import { destinationDetailUi, resolveLanguage, setActiveLanguage, typeTitle, uiT, type SupportedLanguage } from '@/i18n'
+import { destinationFileUi, destinationLabelUi, resolveLanguage, setActiveLanguage, typeTitle, uiT, type SupportedLanguage } from '@/i18n'
 import { useUi } from '@/lib/language'
 import type { BoardData, Destinations, IdPrefixes, ItemType } from '@/lib/types'
 
@@ -93,6 +93,21 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
       {error ? <p className="mt-3 text-sm text-warning-text">{error}</p> : null}
 
       <Card asChild className="mt-6 divide-y divide-gray-100"><section>
+        <Row label={t('settings.destinations')} hint={t('settings.destinationsHint')} align="start">
+          <div className="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200">
+            {defaultRegistry.destinations.map((destination) => (
+              <Destination
+                key={destination.id}
+                id={`destination-${destination.id}`}
+                label={destinationLabelUi(lang, destination.id, destination.label)}
+                detail={destinationFileUi(lang, destination.id, destination.detail)}
+                checked={destinations[destination.id] !== false}
+                onChange={(value) => setDestinations((current) => ({ ...current, [destination.id]: value }))}
+              />
+            ))}
+          </div>
+        </Row>
+
         <Row label={t('settings.name')} hint={t('settings.nameHint')}>
           <Input aria-label={t('settings.name')} value={name} onChange={(event) => setName(event.target.value)} />
         </Row>
@@ -206,21 +221,6 @@ export function SettingsScreen({ data, onSaved }: { data: BoardData; onSaved: ()
                 </div>
               )
             })}
-          </div>
-        </Row>
-
-        <Row label={t('settings.destinations')} hint={t('settings.destinationsHint')} align="start">
-          <div className="flex flex-col divide-y divide-gray-100 rounded-lg border border-gray-200">
-            {defaultRegistry.destinations.map((destination) => (
-              <Destination
-                key={destination.id}
-                id={`destination-${destination.id}`}
-                label={destination.label}
-                detail={destinationDetailUi(lang, destination.id, destination.detail, briefPath())}
-                checked={destinations[destination.id] !== false}
-                onChange={(value) => setDestinations((current) => ({ ...current, [destination.id]: value }))}
-              />
-            ))}
           </div>
         </Row>
       </section></Card>

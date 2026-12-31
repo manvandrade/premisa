@@ -47,7 +47,7 @@ premisa
 
 | Comando | Qué hace |
 | --- | --- |
-| `premisa init [dir]` | Crea `.premisa/` vacío. En una terminal pregunta qué archivos generar. `--destinations agents,claude,grok-build,copilot,speckit` elige sin preguntar. |
+| `premisa init [dir]` | Crea `.premisa/` vacío. En una terminal pregunta qué archivos generar. `--destinations agents,claude,grok-build,copilot,speckit` elige sin preguntar. Sin terminal, `premisa init` activa los destinos detectados en el repo; `--destinations` siempre manda. |
 | `premisa demo [dir]` | Crea un proyecto de ejemplo listo para abrir. Por defecto, `./premisa-demo`. Si el directorio existe y tiene archivos, no toca nada y termina con error. |
 | `premisa check [dir]` | Valida ítems, referencias y fuentes. Termina con error si encuentra problemas. |
 | `premisa migrate [dir]` | Actualiza `.premisa/` al formato de esta versión. `--dry-run` muestra el cambio sin escribir. |
@@ -67,11 +67,11 @@ Hay cuatro tipos: reglas de negocio (BR), arquitectura (AR), estructuras de dato
 
 ## Qué exporta
 
-Por defecto se exportan los ítems confirmados, y solo a los destinos activos en Ajustes. En la interfaz, Generar puede incluir los propuestos. Premisa escribe dentro de bloques marcados (`<!-- premisa:start -->` … `<!-- premisa:end -->`). El texto que está fuera de esas marcas se conserva. La interfaz muestra las diferencias antes de escribir.
+Por defecto Premisa escribe solo `AGENTS.md`. CLAUDE.md, Grok Build, Copilot y Spec Kit son opcionales y quedan apagados hasta que los actives en Ajustes. Se exportan los ítems confirmados, y solo a los destinos activos en Ajustes. En la interfaz, Generar puede incluir los propuestos. Premisa escribe dentro de bloques marcados (`<!-- premisa:start -->` … `<!-- premisa:end -->`). El texto que está fuera de esas marcas se conserva. La interfaz muestra las diferencias antes de escribir.
 
 - **AGENTS.md.** Todas las reglas de calidad, obligatorias o recomendadas. Con Spec Kit apunta a `.specify/memory/constitution.md` y a `.premisa/brief.md`. Sin Spec Kit apunta solo al brief.
 - **CLAUDE.md** (opcional). La línea `@AGENTS.md`, para que Claude Code lea el mismo archivo. Si `CLAUDE.md` ya existe, Premisa no lo modifica.
-- **Spec Kit.** `.specify/memory/constitution.md` lleva los ítems obligatorios de negocio, arquitectura y estructuras, y una línea que apunta a `.premisa/brief.md`. El brief lleva los recomendados, más Producto, Glosario y Decisiones clave. Sin Spec Kit, el brief lleva todos los de negocio, arquitectura y estructuras. Cada ítem exportado indica Obligatoria o Recomendada.
+- **Spec Kit** (opcional). `.specify/memory/constitution.md` lleva los ítems obligatorios de negocio, arquitectura y estructuras, y una línea que apunta a `.premisa/brief.md`. El brief lleva los recomendados, más Producto, Glosario y Decisiones clave. Sin Spec Kit, el brief lleva todos los de negocio, arquitectura y estructuras. Cada ítem exportado indica Obligatoria o Recomendada.
 - **Grok Build** (opcional). Un `.cursor/rules/premisa-<slug>.mdc` por cada glob del `scope`. Ejemplo: `src/pagos/**` genera `.cursor/rules/premisa-src-pagos.mdc` con `alwaysApply: false` y ese glob. Si AGENTS.md está apagado, `.cursor/rules/premisa.mdc` lleva los ítems globales.
 - **GitHub Copilot** (opcional). Un `.github/instructions/premisa-<slug>.instructions.md` por glob, con `applyTo`. Si AGENTS.md está apagado, `.github/copilot-instructions.md` lleva los ítems globales. El texto fuera de las marcas de premisa se conserva.
 
@@ -98,6 +98,6 @@ Node.js 22 o superior.
 
 Premisa is a local tool for loading, reviewing and exporting the context AI coding agents use. Everything lives in `.premisa/`; a person confirms each item, and Premisa writes only that into the files agents read. Git keeps the history.
 
-It is for developers and teams, including regulated ones, who need a human to approve that context. The v1 exports Spec Kit, `AGENTS.md` and an optional `CLAUDE.md`. It does not run AI, execute quality rules, import office or ticket systems, or add other destinations.
+It is for developers and teams, including regulated ones, who need a human to approve that context. By default Premisa writes only `AGENTS.md`. CLAUDE.md, Grok Build, Copilot and Spec Kit are optional. It does not run AI, execute quality rules, import office or ticket systems, or add other destinations.
 
 Requires Node.js 22 or newer. MIT license. The installed command is `premisa`. Try it with `npx @premisa/cli demo`, then `cd premisa-demo && npx @premisa/cli`, or install it with `npm i -g @premisa/cli` and then run `premisa`.

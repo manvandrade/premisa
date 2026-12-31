@@ -45,7 +45,7 @@ describe('CLAUDE.md adapter', () => {
   it('sits between AGENTS.md and Spec Kit and is off unless config turns it on', () => {
     expect(defaultRegistry.destinations.map((destination) => destination.id)).toEqual(['agents', 'claude', 'grok-build', 'copilot', 'speckit'])
     expect(defaultRegistry.adapters.map((adapter) => adapter.id)).toEqual(['agents', 'claude', 'constitution', 'brief'])
-    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
+    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false })
     expect(configuredDestinations({ destinations: { claude: true } }, defaultRegistry).claude).toBe(true)
   })
 

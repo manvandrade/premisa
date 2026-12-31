@@ -8,6 +8,7 @@ import {
   renderExportBlock,
   renderExportFile,
   renderItem,
+  specKitOn,
   type ExportItem,
 } from '../src/core/render-export'
 import { projectFixture } from './helpers/fixtures'
@@ -81,6 +82,15 @@ describe('renderItem', () => {
   })
 })
 
+describe('specKitOn', () => {
+  it('is on only when the export context says speckit: true', () => {
+    expect(specKitOn()).toBe(false)
+    expect(specKitOn({})).toBe(false)
+    expect(specKitOn({ speckit: false })).toBe(false)
+    expect(specKitOn({ speckit: true })).toBe(true)
+  })
+})
+
 describe('renderExportBlock', () => {
   it('keeps brief, constitution and agents on the same routes and sections', () => {
     expect(Object.fromEntries(defaultRegistry.adapters.map((entry) => [entry.id, entry.path]))).toEqual({
@@ -90,9 +100,9 @@ describe('renderExportBlock', () => {
       claude: 'CLAUDE.md',
     })
     const items = testProjectItems()
-    const brief = renderExportBlock(adapter('brief'), items, false)
-    const constitution = renderExportBlock(adapter('constitution'), items, false)
-    const agents = renderExportBlock(adapter('agents'), items, false)
+    const brief = renderExportBlock(adapter('brief'), items, false, { speckit: true })
+    const constitution = renderExportBlock(adapter('constitution'), items, false, { speckit: true })
+    const agents = renderExportBlock(adapter('agents'), items, false, { speckit: true })
 
     expect(brief).toContain('## Arquitectura')
     expect(brief).toContain('### AR-002 La tienda solo muestra el estado')
@@ -123,9 +133,9 @@ describe('renderExportBlock', () => {
 
   it('includes proposed items only when asked', () => {
     const items = testProjectItems()
-    const hidden = renderExportBlock(adapter('brief'), items, false)
-    const shown = renderExportBlock(adapter('brief'), items, true)
-    const agents = renderExportBlock(adapter('agents'), items, true)
+    const hidden = renderExportBlock(adapter('brief'), items, false, { speckit: true })
+    const shown = renderExportBlock(adapter('brief'), items, true, { speckit: true })
+    const agents = renderExportBlock(adapter('agents'), items, true, { speckit: true })
     expect(hidden).not.toContain('### BR-003')
     expect(hidden).not.toContain('### DT-002')
     expect(shown).toContain('### BR-003 Un defecto se cambia o se reembolsa')
@@ -139,7 +149,7 @@ describe('renderExportBlock', () => {
 describe('renderExportFile', () => {
   it('writes confirmed items inside the markers and keeps text outside them', () => {
     const existing = 'Usa pnpm.\n\n<!-- premisa:start -->\n- viejo\n<!-- premisa:end -->\n'
-    const rendered = renderExportFile(adapter('constitution'), items, existing, false)
+    const rendered = renderExportFile(adapter('constitution'), items, existing, false, { speckit: true })
     expect(rendered.ok).toBe(true)
     if (!rendered.ok) return
     expect(rendered.content.startsWith('Usa pnpm.\n')).toBe(true)

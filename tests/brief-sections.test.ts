@@ -49,7 +49,7 @@ const raw: Item[] = [
 const items: ExportItem[] = raw.map((item) => itemToExport(item))
 
 function block(id: string, includeProposed = false, product: string | undefined = PRODUCT): string {
-  return renderExportBlock(findAdapter(defaultRegistry, id)!, items, includeProposed, product === undefined ? {} : { product })
+  return renderExportBlock(findAdapter(defaultRegistry, id)!, items, includeProposed, { speckit: true, ...(product === undefined ? {} : { product }) })
 }
 
 function copyProject(): string {
@@ -138,12 +138,12 @@ describe('brief with Producto, Glosario and Decisiones clave', () => {
   })
 
   it('leaves the sections out when there is nothing for them', () => {
-    const brief = renderExportBlock(findAdapter(defaultRegistry, 'brief')!, [], false, {})
+    const brief = renderExportBlock(findAdapter(defaultRegistry, 'brief')!, [], false, { speckit: true })
     expect(brief).not.toContain('## Producto')
     expect(brief).not.toContain('## Glosario')
     expect(brief).not.toContain('## Decisiones clave')
     expect(brief).toContain('Sin ítems confirmados todavía')
-    const onlyProduct = renderExportBlock(findAdapter(defaultRegistry, 'brief')!, [], false, { product: PRODUCT })
+    const onlyProduct = renderExportBlock(findAdapter(defaultRegistry, 'brief')!, [], false, { speckit: true, product: PRODUCT })
     expect(onlyProduct).toContain('## Producto')
     expect(onlyProduct).not.toContain('Sin ítems confirmados todavía')
   })

@@ -52,7 +52,7 @@ export type ExportItem = {
 export type ExportContext = {
   product?: string
   /**
-   * Whether Spec Kit is on. Missing reads as on, matching config defaults.
+   * Whether Spec Kit is on. Missing reads as off, matching config defaults.
    * When on, AGENTS.md points at the constitution and the brief. When off, it links to the brief only if BR/AR/DT items will be exported.
    */
   speckit?: boolean
@@ -70,9 +70,9 @@ export function exportContextLanguage(context: ExportContext = {}): SupportedLan
   return context.language ?? 'es'
 }
 
-/** Spec Kit is on unless the export context says otherwise. */
+/** Spec Kit is on only when the export context says so. A missing key counts as off. */
 export function specKitOn(context: ExportContext = {}): boolean {
-  return context.speckit !== false
+  return context.speckit === true
 }
 
 /** A titled section of a generated file holding every exported item of one type. */

@@ -529,10 +529,20 @@ const es = {
   'generate.error.write': 'No se pudieron escribir los archivos.',
   'generate.orphanDelete': 'Borrar sobrante',
   'generate.orphanConfirm': '¿Borrar {path}? Solo se borra si premisa lo creó y sigue en el lock.',
+  'destination.agents.label': 'Mayoría de los agentes',
+  'destination.agents.file': 'AGENTS.md',
   'destination.agents.detail': 'Instrucciones para agentes en la raíz del repo y {brief}',
+  'destination.claude.label': 'Claude Code',
+  'destination.claude.file': 'CLAUDE.md',
   'destination.claude.detail': 'Hace que Claude Code lea AGENTS.md',
+  'destination.grok-build.label': 'Grok Build',
+  'destination.grok-build.file': '.cursor/rules/',
   'destination.grok-build.detail': '.cursor/rules/*.mdc',
+  'destination.copilot.label': 'Copilot',
+  'destination.copilot.file': '.github/',
   'destination.copilot.detail': '.github/copilot-instructions.md y reglas por ruta',
+  'destination.speckit.label': 'Spec Kit',
+  'destination.speckit.file': '.specify/',
   'destination.speckit.detail': '.specify/memory/constitution.md',
   'destination.speckit.afterWrite': 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
   'adapter.agents.title': 'AGENTS.md',
@@ -574,8 +584,8 @@ const es = {
   'settings.prefixes': 'Prefijos de ID',
   'settings.prefixesHint': 'Los IDs nuevos usan este prefijo. Los que ya existen no cambian.',
   'settings.prefixExample': 'Ej.:',
-  'settings.destinations': 'Destinos',
-  'settings.destinationsHint': 'Archivos que premisa puede escribir al generar.',
+  'settings.destinations': 'Archivos para agentes',
+  'settings.destinationsHint': 'AGENTS.md viene activo y lo leen la mayoría de los agentes. El resto se enciende según las herramientas del equipo.',
 } as const
 
 export type UiMessageKey = keyof typeof es
@@ -1075,10 +1085,20 @@ const en = {
   'generate.error.write': 'Could not write the files.',
   'generate.orphanDelete': 'Delete leftover',
   'generate.orphanConfirm': 'Delete {path}? It is removed only if premisa created it and it is still in the lock.',
+  'destination.agents.label': 'Most agents',
+  'destination.agents.file': 'AGENTS.md',
   'destination.agents.detail': 'Agent instructions at the repo root and {brief}',
+  'destination.claude.label': 'Claude Code',
+  'destination.claude.file': 'CLAUDE.md',
   'destination.claude.detail': 'Makes Claude Code read AGENTS.md',
+  'destination.grok-build.label': 'Grok Build',
+  'destination.grok-build.file': '.cursor/rules/',
   'destination.grok-build.detail': '.cursor/rules/*.mdc',
+  'destination.copilot.label': 'Copilot',
+  'destination.copilot.file': '.github/',
   'destination.copilot.detail': '.github/copilot-instructions.md and path rules',
+  'destination.speckit.label': 'Spec Kit',
+  'destination.speckit.file': '.specify/',
   'destination.speckit.detail': '.specify/memory/constitution.md',
   'destination.speckit.afterWrite': 'Commit the files and ask your agent to write the specs with the brief:',
   'adapter.agents.title': 'AGENTS.md',
@@ -1120,8 +1140,8 @@ const en = {
   'settings.prefixes': 'ID prefixes',
   'settings.prefixesHint': 'New IDs use this prefix. Existing ones do not change.',
   'settings.prefixExample': 'E.g.',
-  'settings.destinations': 'Destinations',
-  'settings.destinationsHint': 'Files premisa may write when generating.',
+  'settings.destinations': 'Agent files',
+  'settings.destinationsHint': 'AGENTS.md is on by default and most agents read it. Turn the rest on according to the team\'s tools.',
 } as const satisfies Record<UiMessageKey, string>
 
 export const uiDictionaries: Record<SupportedLanguage, Record<UiMessageKey, string>> = { es, en }
@@ -1187,10 +1207,38 @@ const DESTINATION_DETAIL: Record<string, UiMessageKey> = {
   speckit: 'destination.speckit.detail',
 }
 
+const DESTINATION_LABEL: Record<string, UiMessageKey> = {
+  agents: 'destination.agents.label',
+  claude: 'destination.claude.label',
+  'grok-build': 'destination.grok-build.label',
+  copilot: 'destination.copilot.label',
+  speckit: 'destination.speckit.label',
+}
+
+const DESTINATION_FILE: Record<string, UiMessageKey> = {
+  agents: 'destination.agents.file',
+  claude: 'destination.claude.file',
+  'grok-build': 'destination.grok-build.file',
+  copilot: 'destination.copilot.file',
+  speckit: 'destination.speckit.file',
+}
+
 export function destinationDetailUi(lang: SupportedLanguage, id: string, fallback: string, brief: string): string {
   const key = DESTINATION_DETAIL[id]
   if (!key) return fallback
   return uiT(lang, key, key === 'destination.agents.detail' ? { brief } : undefined)
+}
+
+/** Agent that reads the destination, shown as the row title in Settings and Generate. */
+export function destinationLabelUi(lang: SupportedLanguage, id: string, fallback: string): string {
+  const key = DESTINATION_LABEL[id]
+  return key ? uiT(lang, key) : fallback
+}
+
+/** File or folder premisa writes for that agent. */
+export function destinationFileUi(lang: SupportedLanguage, id: string, fallback: string): string {
+  const key = DESTINATION_FILE[id]
+  return key ? uiT(lang, key) : fallback
 }
 
 const ADAPTER_TITLE: Record<string, UiMessageKey> = {
