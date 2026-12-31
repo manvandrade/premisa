@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Added
 
 - Optional Grok Build and GitHub Copilot destinations. Each glob in item `scope` writes one path file (`.cursor/rules/premisa-<slug>.mdc` and `.github/instructions/premisa-<slug>.instructions.md`). When AGENTS.md is off, a general rule holds global items.
