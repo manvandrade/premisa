@@ -150,6 +150,6 @@ export function adaptersForItem(
   item: AdapterItem,
   adapters: readonly ExportAdapter[] = enabledAdapters(registry, destinations),
 ): ExportAdapter[] {
-  const context = { speckit: destinations.speckit !== false, agents: destinations.agents !== false }
+  const context = { speckit: destinations.speckit === true, agents: destinations.agents !== false }
   return adapters.filter((adapter) => adapterEnabled(adapter, destinations) && adapter.includes(item, context))
 }

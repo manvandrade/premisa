@@ -55,10 +55,11 @@ describe('default export registry', () => {
     ])
   })
 
-  it('reads destinations from config; without a value, optional ones (CLAUDE.md) stay off', () => {
-    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
+  it('reads destinations from config; without a value, only AGENTS.md stays on', () => {
+    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false })
     expect(configuredDestinations({ destinations: { speckit: false, claude: true } }, defaultRegistry)).toEqual({ agents: true, claude: true, 'grok-build': false, copilot: false, speckit: false })
-    expect(configuredDestinations({ destinations: 'nope' }, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
+    expect(configuredDestinations({ destinations: 'nope' }, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false })
+    expect(defaultRegistry.destinations.find((destination) => destination.id === 'speckit')?.defaultEnabled).toBe(false)
   })
 
   it('lists enabled adapters in destination order', () => {

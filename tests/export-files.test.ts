@@ -21,7 +21,7 @@ type AgentsEntry = { item: Parameters<typeof itemToExport>[0]; body: string }
 const agentsAdapter = findAdapter(defaultRegistry, 'agents')!
 
 function renderAgentsBlock(entries: readonly AgentsEntry[]): string {
-  return renderExportBlock(agentsAdapter, entries.map((entry) => itemToExport(entry.item, entry.body)), false, {})
+  return renderExportBlock(agentsAdapter, entries.map((entry) => itemToExport(entry.item, entry.body)), false, { speckit: true })
 }
 
 /** What writeExports puts in a new AGENTS.md: the file heading, then the block. */

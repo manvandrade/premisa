@@ -34,7 +34,7 @@ const raw: Item[] = [
 const items: ExportItem[] = raw.map((item) => itemToExport(item))
 
 function block(id: string, includeProposed = false): string {
-  return renderExportBlock(findAdapter(defaultRegistry, id)!, items, includeProposed, {})
+  return renderExportBlock(findAdapter(defaultRegistry, id)!, items, includeProposed, { speckit: true })
 }
 
 function copyProject(): string {

@@ -13,6 +13,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- By default Premisa writes only `AGENTS.md`. Spec Kit is no longer on unless Settings or `destinations.speckit` turns it on. CLAUDE.md, Grok Build and Copilot stay optional.
 - Add Node 26 to the CI test matrix while keeping Node >=22 compatibility.
 
 ## [0.2.3] - 2026-12-23

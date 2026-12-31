@@ -65,3 +65,24 @@ describe('Settings language selector', () => {
     expect(body.language).toBe('en')
   })
 })
+
+describe('Settings agent files', () => {
+  it('lists agent files first, with the agent as the title and the file as the detail', () => {
+    setup()
+    expect(screen.getByText('Archivos para agentes')).toBeTruthy()
+    expect(screen.getByText('AGENTS.md viene activo y lo leen la mayoría de los agentes. El resto se enciende según las herramientas del equipo.')).toBeTruthy()
+    expect(screen.getByText('Mayoría de los agentes')).toBeTruthy()
+    expect(screen.getByText('AGENTS.md')).toBeTruthy()
+    expect(screen.getByText('Claude Code')).toBeTruthy()
+    expect(screen.getByText('CLAUDE.md')).toBeTruthy()
+    expect(screen.getByText('Grok Build')).toBeTruthy()
+    expect(screen.getByText('.cursor/rules/')).toBeTruthy()
+    expect(screen.getByText('Copilot')).toBeTruthy()
+    expect(screen.getByText('.github/')).toBeTruthy()
+    expect(screen.getByText('Spec Kit')).toBeTruthy()
+    expect(screen.getByText('.specify/')).toBeTruthy()
+
+    const headings = screen.getAllByText(/Nombre del proyecto|Archivos para agentes/)
+    expect(headings[0]?.textContent).toBe('Archivos para agentes')
+  })
+})

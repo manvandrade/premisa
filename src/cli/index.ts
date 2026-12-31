@@ -177,7 +177,7 @@ program
       return
     }
     const lang = loadedConfig.ok ? resolveLanguage(loadedConfig.config.language) : DEFAULT_LANGUAGE
-    const context = { speckit: destinations.speckit !== false, agents: destinations.agents !== false }
+    const context = { speckit: destinations.speckit === true, agents: destinations.agents !== false }
     const writtenIds = result.written.length > 0 ? result.written : expanded.ok ? expanded.ids : []
     for (const id of writtenIds) {
       const adapter = adapters.find((entry) => entry.id === id)

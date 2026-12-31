@@ -45,6 +45,19 @@ describe('suggested destinations', () => {
     mkdirSync(path.join(withFolder, '.claude'))
     expect(suggestedDestinations(withFolder, defaultRegistry).claude).toBe(true)
   })
+
+  it('suggests Grok Build when .cursor/ exists', () => {
+    const dir = emptyDir()
+    mkdirSync(path.join(dir, '.cursor'))
+    expect(suggestedDestinations(dir, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': true, copilot: false, speckit: false })
+  })
+
+  it('suggests Copilot when .github/copilot-instructions.md exists', () => {
+    const dir = emptyDir()
+    mkdirSync(path.join(dir, '.github'))
+    writeFileSync(path.join(dir, '.github', 'copilot-instructions.md'), '# Copilot\n')
+    expect(suggestedDestinations(dir, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: true, speckit: false })
+  })
 })
 
 describe('destinations chosen', () => {
@@ -93,8 +106,8 @@ describe('board', () => {
     const before = presentBoard(dir)
     expect(before.destinationsChosen).toBe(false)
     expect(before.suggestedDestinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
-    // Until the user chooses, today's defaults still apply: nothing is turned off silently.
-    expect(before.destinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
+    // Until the user chooses, defaults apply: only AGENTS.md is on. Detection stays a suggestion.
+    expect(before.destinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false })
 
     saveDestinations(dir, { agents: true, claude: false, speckit: false })
     const after = presentBoard(dir)

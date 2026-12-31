@@ -148,7 +148,7 @@ function boardExports(
   const files = readExportFiles(root)
   const exportItems = loaded.map((entry) => itemToExport(entry.item, entry.body))
   const product = rawProduct?.trim()
-  const context = { ...(product ? { product } : {}), speckit: destinations.speckit !== false, agents: destinations.agents !== false, language }
+  const context = { ...(product ? { product } : {}), speckit: destinations.speckit === true, agents: destinations.agents !== false, language }
   const adapters = withOrphanAdapters(
     resolveExportAdapters(defaultRegistry, exportItems, destinations, { includeProposed: false, language }),
     Object.keys(readLock(root).files),

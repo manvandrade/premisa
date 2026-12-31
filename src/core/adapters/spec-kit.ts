@@ -18,6 +18,7 @@ export const specKitDestination: ExportDestination = {
   id: 'speckit',
   label: 'Spec Kit',
   detail: CONSTITUTION_PATH,
+  defaultEnabled: false,
   detect: ['.specify'],
   afterWrite: {
     text: 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',

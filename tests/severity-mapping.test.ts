@@ -12,7 +12,7 @@ import { copyProject, projectFixture } from './helpers/fixtures'
 
 const items: ExportItem[] = loadContext(projectFixture).items.map((entry) => itemToExport(entry.item, entry.body))
 
-function block(id: string, includeProposed = false, context: { speckit?: boolean } = {}): string {
+function block(id: string, includeProposed = false, context: { speckit?: boolean } = { speckit: true }): string {
   return renderExportBlock(findAdapter(defaultRegistry, id)!, items, includeProposed, context)
 }
 
@@ -72,8 +72,8 @@ describe('severity mapping', () => {
     const loaded = loadContext(dir).items.map((entry) => itemToExport(entry.item, entry.body))
     const noSeverity = loaded.find((item) => item.id === 'BR-001')!
     expect(noSeverity.severity).toBe('should')
-    const brief = renderExportBlock(findAdapter(defaultRegistry, 'brief')!, loaded, false)
-    const constitution = renderExportBlock(findAdapter(defaultRegistry, 'constitution')!, loaded, false)
+    const brief = renderExportBlock(findAdapter(defaultRegistry, 'brief')!, loaded, false, { speckit: true })
+    const constitution = renderExportBlock(findAdapter(defaultRegistry, 'constitution')!, loaded, false, { speckit: true })
     expect(citedIds(brief)).toContain('BR-001')
     expect(citedIds(constitution)).not.toContain('BR-001')
   })
