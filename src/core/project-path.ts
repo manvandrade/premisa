@@ -1,9 +1,14 @@
 import { lstatSync, realpathSync } from 'node:fs'
 import path from 'node:path'
+import { isCopilotInstructionPath, isGrokRulePath } from './export-paths'
+
+export { hashesWholeFile, isOwnedExportPath } from './export-paths'
 
 /**
  * Writes from the server and generate stay inside the project:
- * `.premisa/`, `.specify/memory/constitution.md`, `AGENTS.md` and `CLAUDE.md`.
+ * `.premisa/`, `.specify/memory/constitution.md`, `AGENTS.md`, `CLAUDE.md`,
+ * `.cursor/rules/premisa*.mdc` (rules root only), `.github/copilot-instructions.md`
+ * and `.github/instructions/premisa*.instructions.md`.
  * A path with `..`, an absolute path, or a symlink that leaves the project is refused.
  */
 const MESSAGE = 'Path escaped the project'
@@ -17,12 +22,13 @@ export class ProjectPathError extends Error {
 
 export type ContainedPath = { ok: true; file: string } | { ok: false; message: string }
 
-const SHIPPED_FILES = new Set(['AGENTS.md', 'CLAUDE.md', '.specify/memory/constitution.md'])
+const SHIPPED_FILES = new Set(['AGENTS.md', 'CLAUDE.md', '.specify/memory/constitution.md', '.github/copilot-instructions.md'])
 
 /** True for a relative path the shipped destinations are allowed to write. */
 export function isAllowedProjectWrite(relativePath: string): boolean {
   const normalized = relativePath.replaceAll('\\', '/')
   if (SHIPPED_FILES.has(normalized)) return true
+  if (isGrokRulePath(normalized) || isCopilotInstructionPath(normalized)) return true
   return normalized === '.premisa' || normalized.startsWith('.premisa/')
 }
 

@@ -52,6 +52,9 @@ import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
 import { diagramPalette } from '@/lib/theme'
 import { defaultRegistry } from '../../core/adapters'
 import { adaptersForItem, configuredDestinations } from '../../core/export-registry'
+import { resolveExportAdapters } from '../../core/resolve-adapters'
+import { itemSeverity } from '../../core/severity'
+import type { ExportItem } from '../../core/render-export'
 import { configPath, itemPath, PROJECT_DIR } from '../../core/paths'
 
 function momentTitle(moment: string, t: ReturnType<typeof useUi>['t']): string {
@@ -1332,14 +1335,31 @@ function downloadBlob(filename: string, blob: Blob) {
 /** Enabled files this item is written to (by type and severity), in destination order. */
 function exportTargets(data: BoardData, item: BoardItem): string[] {
   const destinations = configuredDestinations({ destinations: data.destinations }, defaultRegistry)
-  return adaptersForItem(defaultRegistry, destinations, item).map((adapter) => adapter.path)
+  const adapters = resolveExportAdapters(defaultRegistry, data.items.map(boardItemToExport), destinations, { includeProposed: true, language: data.exportLanguage ?? 'es' })
+  return adaptersForItem(defaultRegistry, destinations, item, adapters).map((adapter) => adapter.path)
+}
+
+function boardItemToExport(item: BoardItem): ExportItem {
+  return {
+    id: item.id,
+    type: item.type,
+    status: item.status,
+    severity: itemSeverity(item),
+    title: item.title,
+    source: item.source,
+    body: item.body ?? '',
+    scope: item.scope,
+    supersededBy: item.supersededBy,
+  }
 }
 
 /** Generated files that cite this id inside their premisa block today. */
 function generatedFilesWith(data: BoardData, id: string): string[] {
   const byDoc = data.exports?.byDoc
   if (!byDoc) return []
-  return defaultRegistry.adapters.filter((adapter) => byDoc[adapter.id]?.cited.includes(id)).map((adapter) => adapter.path)
+  const destinations = configuredDestinations({ destinations: data.destinations }, defaultRegistry)
+  const adapters = resolveExportAdapters(defaultRegistry, data.items.map(boardItemToExport), destinations, { includeProposed: true, language: data.exportLanguage ?? 'es' })
+  return adapters.filter((adapter) => byDoc[adapter.id]?.cited.includes(id)).map((adapter) => adapter.path)
 }
 
 export function ItemScreen({

@@ -1,10 +1,10 @@
 import { sortByDestination } from './destinations'
 import type { ItemType } from './id-prefixes'
 import type { ExportContext, ExportItem } from './render-export'
-import type { Severity } from './severity'
+import type { Scope, Severity } from './severity'
 
 /** What an adapter needs to decide whether an item goes to its file. A missing severity reads as should. */
-export type AdapterItem = { type: ItemType; severity?: Severity }
+export type AdapterItem = { type: ItemType; severity?: Severity; scope?: Scope }
 
 /**
  * A destination is what Ajustes switches on or off (config.yml `destinations.<id>`).
@@ -68,6 +68,15 @@ export type ExportAdapter = {
   includedIds?(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext): string[]
   /** The full marked block, START_MARKER to END_MARKER, ending with a newline. */
   renderBlock(items: readonly ExportItem[], includeProposed: boolean, context: ExportContext): string
+  /**
+   * Premisa owns the whole file: frontmatter on the first line, a generated-file
+   * header, then the premisa block. The lock hashes the whole file.
+   */
+  ownsFile?: boolean
+  /** YAML frontmatter written as the first lines of an owned file, including the closing `---`. */
+  frontmatter?: string
+  /** Leftover owned file whose glob is no longer exported. Generate shows it; write does not delete it. */
+  orphan?: boolean
 }
 
 export type ExportRegistry = {
@@ -135,7 +144,12 @@ export function enabledAdapters(registry: ExportRegistry, destinations: Destinat
 }
 
 /** Enabled adapters whose file holds this item. */
-export function adaptersForItem(registry: ExportRegistry, destinations: Destinations, item: AdapterItem): ExportAdapter[] {
-  const context = { speckit: destinations.speckit !== false }
-  return enabledAdapters(registry, destinations).filter((adapter) => adapter.includes(item, context))
+export function adaptersForItem(
+  registry: ExportRegistry,
+  destinations: Destinations,
+  item: AdapterItem,
+  adapters: readonly ExportAdapter[] = enabledAdapters(registry, destinations),
+): ExportAdapter[] {
+  const context = { speckit: destinations.speckit !== false, agents: destinations.agents !== false }
+  return adapters.filter((adapter) => adapterEnabled(adapter, destinations) && adapter.includes(item, context))
 }

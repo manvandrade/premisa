@@ -527,8 +527,12 @@ const es = {
   'generate.error.disabled': 'Uno de los destinos está apagado en Ajustes. No se escribió nada.',
   'generate.error.markerInContent': 'Un ítem contiene las marcas de premisa. No se escribió nada.',
   'generate.error.write': 'No se pudieron escribir los archivos.',
+  'generate.orphanDelete': 'Borrar sobrante',
+  'generate.orphanConfirm': '¿Borrar {path}? Solo se borra si premisa lo creó y sigue en el lock.',
   'destination.agents.detail': 'Instrucciones para agentes en la raíz del repo y {brief}',
   'destination.claude.detail': 'Hace que Claude Code lea AGENTS.md',
+  'destination.grok-build.detail': '.cursor/rules/*.mdc',
+  'destination.copilot.detail': '.github/copilot-instructions.md y reglas por ruta',
   'destination.speckit.detail': '.specify/memory/constitution.md',
   'destination.speckit.afterWrite': 'Haz commit de los archivos y pídele a tu agente que escriba los specs con el brief:',
   'adapter.agents.title': 'AGENTS.md',
@@ -544,6 +548,8 @@ const es = {
   'adapter.brief.title': 'Brief',
   'adapter.brief.detail': 'Reglas y contexto',
   'adapter.brief.help': 'Las reglas recomendadas de negocio, arquitectura y datos, más producto, glosario y decisiones clave. Sin Spec Kit, también van las obligatorias.',
+  'adapter.grok.general.help': 'Ítems globales o sin alcance, cuando AGENTS.md está apagado.',
+  'adapter.copilot.general.help': 'Ítems globales o sin alcance, cuando AGENTS.md está apagado.',
 
   'settings.title': 'Ajustes',
   'settings.lead': 'Todo se guarda en {path}, dentro de tu repo. Los cambios se revisan en un PR como cualquier archivo.',
@@ -1067,8 +1073,12 @@ const en = {
   'generate.error.disabled': 'One of the destinations is off in Settings. Nothing was written.',
   'generate.error.markerInContent': 'An item contains the premisa markers. Nothing was written.',
   'generate.error.write': 'Could not write the files.',
+  'generate.orphanDelete': 'Delete leftover',
+  'generate.orphanConfirm': 'Delete {path}? It is removed only if premisa created it and it is still in the lock.',
   'destination.agents.detail': 'Agent instructions at the repo root and {brief}',
   'destination.claude.detail': 'Makes Claude Code read AGENTS.md',
+  'destination.grok-build.detail': '.cursor/rules/*.mdc',
+  'destination.copilot.detail': '.github/copilot-instructions.md and path rules',
   'destination.speckit.detail': '.specify/memory/constitution.md',
   'destination.speckit.afterWrite': 'Commit the files and ask your agent to write the specs with the brief:',
   'adapter.agents.title': 'AGENTS.md',
@@ -1084,6 +1094,8 @@ const en = {
   'adapter.brief.title': 'Brief',
   'adapter.brief.detail': 'Rules and context',
   'adapter.brief.help': 'The recommended business, architecture and data rules, plus product, glossary and key decisions. Without Spec Kit, the required ones go here too.',
+  'adapter.grok.general.help': 'Global or unscoped items, when AGENTS.md is off.',
+  'adapter.copilot.general.help': 'Global or unscoped items, when AGENTS.md is off.',
 
   'settings.title': 'Settings',
   'settings.lead': 'Everything is saved in {path}, inside your repo. Changes are reviewed in a PR like any other file.',
@@ -1170,6 +1182,8 @@ export function joinList(lang: SupportedLanguage, values: string[]): string {
 const DESTINATION_DETAIL: Record<string, UiMessageKey> = {
   agents: 'destination.agents.detail',
   claude: 'destination.claude.detail',
+  'grok-build': 'destination.grok-build.detail',
+  copilot: 'destination.copilot.detail',
   speckit: 'destination.speckit.detail',
 }
 

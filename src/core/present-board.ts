@@ -9,7 +9,8 @@ import { itemToExport, renderExportFile } from './render-export'
 import { inspectSourceRef, runCheck, type Issue } from './check'
 import { loadConfig } from './config'
 import { defaultRegistry } from './adapters'
-import { configuredDestinations, destinationsChosen, enabledAdapters, type Destinations } from './export-registry'
+import { adapterEnabled, configuredDestinations, destinationsChosen, type Destinations } from './export-registry'
+import { resolveExportAdapters, withOrphanAdapters } from './resolve-adapters'
 import { suggestedDestinations } from './suggest-destinations'
 import { DEFAULT_ID_PREFIXES, readIdPrefixes, type IdPrefixes } from './id-prefixes'
 import { projectDir } from './paths'
@@ -147,19 +148,26 @@ function boardExports(
   const files = readExportFiles(root)
   const exportItems = loaded.map((entry) => itemToExport(entry.item, entry.body))
   const product = rawProduct?.trim()
-  const context = { ...(product ? { product } : {}), speckit: destinations.speckit !== false, language }
+  const context = { ...(product ? { product } : {}), speckit: destinations.speckit !== false, agents: destinations.agents !== false, language }
+  const adapters = withOrphanAdapters(
+    resolveExportAdapters(defaultRegistry, exportItems, destinations, { includeProposed: false, language }),
+    Object.keys(readLock(root).files),
+    destinations,
+    language,
+  )
   const next: Record<string, string | undefined> = {}
-  for (const adapter of defaultRegistry.adapters) {
+  for (const adapter of adapters) {
     const rendered = renderExportFile(adapter, exportItems, files[adapter.id] ?? null, false, context)
     // Broken markers: Generar cannot write either, so the id comparison decides.
     if (rendered.ok) next[adapter.id] = rendered.content
   }
   const lock = readLock(root)
   const edited = Object.fromEntries(
-    defaultRegistry.adapters.map((adapter) => [adapter.id, blockEdited(lock, adapter.path, files[adapter.id] ?? null)]),
+    adapters.map((adapter) => [adapter.id, blockEdited(lock, adapter.path, files[adapter.id] ?? null)]),
   )
   return exportStaleness(items, files, {
-    enabled: enabledAdapters(defaultRegistry, destinations).map((adapter) => adapter.id),
+    registry: { destinations: defaultRegistry.destinations, adapters },
+    enabled: adapters.filter((adapter) => adapterEnabled(adapter, destinations) || adapter.orphan === true).map((adapter) => adapter.id),
     next,
     edited,
     context,

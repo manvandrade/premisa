@@ -73,7 +73,7 @@ Severity, scope and origin (every type):
   - must: business rules, constraints (no, never, only, exclusive, forbidden), requirements (required, mandatory, must, always), the stack and dependencies the source fixes, the data structures it defines and every quality check or CI step.
   - should: what the source presents as a suggestion, preference or ideal (suggested, recommended, should, preferable, ideally, if possible).
   - If the source itself is unsure (maybe, to be defined, to be confirmed), do not write severity: the item is treated as should and the person sees it on review.
-- scope is global or a list of globs with the paths the rule is limited to (for example \`src/pagos/**\`). Write global only if the source says it applies to the whole project. If it says nothing, do not write scope. Do not invent paths.
+- scope is global or a list of globs with the paths the rule is limited to (for example \`src/pagos/**\`). Write global only if the source says it applies to the whole project. If it says nothing, do not write scope. Do not invent paths. The globs decide the per-path export files.
 - origin is who defined the rule and why, in one sentence (for example: Box management, to avoid full classes). Write it only if the source says so. It does not replace source.
 
 What is not an item: goal, scope, exclusions, endpoints, deliverables (README, seed) and acceptance criteria that do not add a command or a new rule. Do not create items from those; mention them in the report only if you are unsure.

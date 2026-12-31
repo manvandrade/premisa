@@ -9,15 +9,18 @@ import { inspectSourceRef, runCheck } from '../core/check'
 import { loadConfig } from '../core/config'
 import { readIdPrefixes, type IdPrefixes } from '../core/id-prefixes'
 import { buildExtractPrompt } from '../core/extract-prompt'
-import { resolveLanguage } from '../core/i18n'
+import { exportLanguage, resolveLanguage } from '../core/i18n'
 import { initContext } from '../core/init-context'
 import { loadContext } from '../core/load-context'
 import { presentBoard } from '../core/present-board'
 import { saveDestinations, saveSettings } from '../core/save-settings'
 import { listSources, saveSource } from '../core/save-source'
 import { defaultRegistry } from '../core/adapters'
-import { findAdapter, type Destinations } from '../core/export-registry'
-import { readExportFiles, writeExports } from '../core/write-exports'
+import { configuredDestinations, type Destinations } from '../core/export-registry'
+import { resolveExportAdapters, withOrphanAdapters } from '../core/resolve-adapters'
+import { deleteOrphanExport, readExportFiles, writeExports } from '../core/write-exports'
+import { itemToExport } from '../core/render-export'
+import { readLock } from '../core/export-lock'
 import { readFormatStatus, type FormatStatus } from '../core/migrations'
 import { itemFile as premisaItemFile } from '../core/paths'
 import { confirmItem, discardItem, setItemStatus, setItemsStatus, writeFileAtomic, writeItem, type SetStatusCode } from '../core/write-item'
@@ -97,7 +100,7 @@ export function createApp(root: string, options: { format?: FormatStatus; uiDir?
   app.post('/api/exports', async (c) => {
     const body = await readJson(c)
     if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
-    const input = exportInput(body.value)
+    const input = exportInput(root, body.value)
     if (!input) return c.json({ code: 'invalid', message: 'Invalid export' }, 400)
     const result = writeExports(root, input.files, input.includeProposed)
     if (!result.ok) {
@@ -105,6 +108,16 @@ export function createApp(root: string, options: { format?: FormatStatus; uiDir?
       return c.json(result, status)
     }
     return c.json({ written: result.written })
+  })
+
+  app.post('/api/exports/orphan', async (c) => {
+    const body = await readJson(c)
+    if (!body.ok) return c.json({ code: 'invalid', message: body.message }, 400)
+    const value = body.value as Record<string, unknown>
+    if (typeof value.path !== 'string') return c.json({ code: 'invalid', message: 'Invalid orphan' }, 400)
+    const result = deleteOrphanExport(root, value.path, { confirm: value.confirm === true })
+    if (!result.ok) return c.json(result, result.code === 'escaped-path' ? 400 : 400)
+    return c.json(result)
   })
 
   app.post('/api/context', (c) => {
@@ -375,20 +388,32 @@ function field(value: Record<string, unknown>, key: string): unknown {
   return value[key]
 }
 
-function exportInput(value: Record<string, unknown>): { files: string[]; includeProposed: boolean } | null {
+function exportInput(root: string, value: Record<string, unknown>): { files: string[]; includeProposed: boolean } | null {
   if (!Array.isArray(value.files) || value.files.length === 0) return null
   if (value.includeProposed !== undefined && typeof value.includeProposed !== 'boolean') return null
   const files: string[] = []
   for (const entry of value.files) {
-    if (!isExportDoc(entry) || files.includes(entry)) continue
+    if (!isExportDoc(root, entry) || files.includes(entry)) continue
     files.push(entry)
   }
   if (files.length !== value.files.length) return null
   return { files, includeProposed: value.includeProposed === true }
 }
 
-function isExportDoc(value: unknown): value is string {
-  return typeof value === 'string' && findAdapter(defaultRegistry, value) !== undefined
+function isExportDoc(root: string, value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  if (value === 'grok-build' || value === 'copilot') return true
+  const config = loadConfig(root)
+  const destinations = configuredDestinations(config.ok ? (config.config as Record<string, unknown>) : {}, defaultRegistry)
+  const items = loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body))
+  const language = exportLanguage(config.ok ? config.config.language : undefined)
+  const adapters = withOrphanAdapters(
+    resolveExportAdapters(defaultRegistry, items, destinations, { includeProposed: true, language }),
+    Object.keys(readLock(root).files),
+    destinations,
+    language,
+  )
+  return adapters.some((adapter) => adapter.id === value)
 }
 
 function settingsInput(value: Record<string, unknown>): {

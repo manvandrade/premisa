@@ -28,13 +28,13 @@ function readConfig(dir: string): Record<string, unknown> {
 
 describe('suggested destinations', () => {
   it('suggests AGENTS.md alone in an empty repo', () => {
-    expect(suggestedDestinations(emptyDir(), defaultRegistry)).toEqual({ agents: true, claude: false, speckit: false })
+    expect(suggestedDestinations(emptyDir(), defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false })
   })
 
   it('suggests Spec Kit when .specify/ exists', () => {
     const dir = emptyDir()
     mkdirSync(path.join(dir, '.specify'))
-    expect(suggestedDestinations(dir, defaultRegistry)).toEqual({ agents: true, claude: false, speckit: true })
+    expect(suggestedDestinations(dir, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
   })
 
   it('suggests CLAUDE.md when CLAUDE.md or .claude/ exists', () => {
@@ -92,14 +92,14 @@ describe('board', () => {
     initContext(dir)
     const before = presentBoard(dir)
     expect(before.destinationsChosen).toBe(false)
-    expect(before.suggestedDestinations).toEqual({ agents: true, claude: false, speckit: true })
+    expect(before.suggestedDestinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
     // Until the user chooses, today's defaults still apply: nothing is turned off silently.
-    expect(before.destinations).toEqual({ agents: true, claude: false, speckit: true })
+    expect(before.destinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
 
     saveDestinations(dir, { agents: true, claude: false, speckit: false })
     const after = presentBoard(dir)
     expect(after.destinationsChosen).toBe(true)
-    expect(after.destinations).toEqual({ agents: true, claude: false, speckit: false })
+    expect(after.destinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: false })
   })
 })
 
@@ -111,17 +111,17 @@ describe('POST /api/destinations', () => {
     const response = await app.request('/api/destinations', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ destinations: { agents: true, claude: true, speckit: false } }),
+      body: JSON.stringify({ destinations: { agents: true, claude: true, 'grok-build': false, copilot: false, speckit: false } }),
     })
     expect(response.status).toBe(200)
-    expect(readConfig(dir).destinations).toEqual({ agents: true, claude: true, speckit: false })
+    expect(readConfig(dir).destinations).toEqual({ agents: true, claude: true, 'grok-build': false, copilot: false, speckit: false })
   })
 
   it('rejects unknown or missing destinations', async () => {
     const dir = emptyDir()
     initContext(dir)
     const app = createApp(dir)
-    for (const destinations of [{ agents: true, claude: true, speckit: true, cursor: true }, { agents: true }, { agents: 'yes', claude: false, speckit: false }]) {
+    for (const destinations of [{ agents: true, claude: true, 'grok-build': false, copilot: false, speckit: true, cursor: true }, { agents: true }, { agents: 'yes', claude: false, speckit: false }]) {
       const response = await app.request('/api/destinations', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -139,7 +139,7 @@ describe('premisa init', () => {
     mkdirSync(path.join(dir, '.specify'))
     const result = spawnSync(tsx, [cli, 'init', dir], { encoding: 'utf8' })
     expect(result.status).toBe(0)
-    expect(readConfig(dir).destinations).toEqual({ agents: true, claude: false, speckit: true })
+    expect(readConfig(dir).destinations).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
     expect(result.stdout).toContain('Destinations: AGENTS.md, Spec Kit')
   })
 
@@ -147,7 +147,7 @@ describe('premisa init', () => {
     const dir = emptyDir()
     const result = spawnSync(tsx, [cli, 'init', dir, '--destinations', 'agents,claude'], { encoding: 'utf8' })
     expect(result.status).toBe(0)
-    expect(readConfig(dir).destinations).toEqual({ agents: true, claude: true, speckit: false })
+    expect(readConfig(dir).destinations).toEqual({ agents: true, claude: true, 'grok-build': false, copilot: false, speckit: false })
   })
 
   it('refuses an unknown destination and creates nothing', () => {

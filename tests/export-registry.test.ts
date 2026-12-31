@@ -46,7 +46,7 @@ function registryWithNotes() {
 
 describe('default export registry', () => {
   it('registers AGENTS.md, CLAUDE.md and Spec Kit, AGENTS.md first and Spec Kit last', () => {
-    expect(defaultRegistry.destinations.map((destination) => destination.id)).toEqual(['agents', 'claude', 'speckit'])
+    expect(defaultRegistry.destinations.map((destination) => destination.id)).toEqual(['agents', 'claude', 'grok-build', 'copilot', 'speckit'])
     expect(defaultRegistry.adapters.map((adapter) => [adapter.id, adapter.destination, adapter.path])).toEqual([
       ['agents', 'agents', 'AGENTS.md'],
       ['claude', 'claude', 'CLAUDE.md'],
@@ -56,9 +56,9 @@ describe('default export registry', () => {
   })
 
   it('reads destinations from config; without a value, optional ones (CLAUDE.md) stay off', () => {
-    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, claude: false, speckit: true })
-    expect(configuredDestinations({ destinations: { speckit: false, claude: true } }, defaultRegistry)).toEqual({ agents: true, claude: true, speckit: false })
-    expect(configuredDestinations({ destinations: 'nope' }, defaultRegistry)).toEqual({ agents: true, claude: false, speckit: true })
+    expect(configuredDestinations({}, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
+    expect(configuredDestinations({ destinations: { speckit: false, claude: true } }, defaultRegistry)).toEqual({ agents: true, claude: true, 'grok-build': false, copilot: false, speckit: false })
+    expect(configuredDestinations({ destinations: 'nope' }, defaultRegistry)).toEqual({ agents: true, claude: false, 'grok-build': false, copilot: false, speckit: true })
   })
 
   it('lists enabled adapters in destination order', () => {
@@ -82,7 +82,7 @@ describe('createExportRegistry', () => {
 
   it('places a new destination between AGENTS.md and Spec Kit', () => {
     const registry = registryWithNotes()
-    expect(registry.destinations.map((destination) => destination.id)).toEqual(['agents', 'claude', 'notes', 'speckit'])
+    expect(registry.destinations.map((destination) => destination.id)).toEqual(['agents', 'claude', 'grok-build', 'copilot', 'notes', 'speckit'])
     expect(registry.adapters.map((adapter) => adapter.id)).toEqual(['agents', 'claude', 'notes', 'constitution', 'brief'])
   })
 })
