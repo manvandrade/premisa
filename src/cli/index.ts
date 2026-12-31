@@ -10,7 +10,8 @@ import { behindFormatHint, ensureCurrentFormat, getProjectFormat, migrateProject
 import { defaultRegistry } from '../core/adapters'
 import { loadConfig } from '../core/config'
 import { DEFAULT_LANGUAGE, destinationDetail, isSupportedLanguage, resolveLanguage, t, type SupportedLanguage } from '../core/i18n'
-import { configuredDestinations, findAdapter, type Destinations } from '../core/export-registry'
+import { configuredDestinations, type Destinations } from '../core/export-registry'
+import { DESTINATION_EXPORTS, expandExportIds, resolveExportAdapters } from '../core/resolve-adapters'
 import { suggestedDestinations } from '../core/suggest-destinations'
 import { loadContext } from '../core/load-context'
 import { exportItemCount, itemToExport, itemsForExport, keepsUserFile } from '../core/render-export'
@@ -140,16 +141,10 @@ program
 
 program
   .command('export')
-  .argument('<target>', `file to generate: ${defaultRegistry.adapters.map((adapter) => adapter.id).join(', ')}`)
+  .argument('<target>', `file to generate: ${[...defaultRegistry.adapters.map((adapter) => adapter.id), ...DESTINATION_EXPORTS].join(', ')}`)
   .argument('[dir]', 'project directory', process.cwd())
   .description('Write confirmed context into one generated file, between premisa markers')
   .action((target: string, dir: string) => {
-    const adapter = findAdapter(defaultRegistry, target)
-    if (!adapter) {
-      console.log(`unknown-export ${target}`)
-      process.exitCode = 1
-      return
-    }
     const root = path.resolve(dir)
     const format = ensureCurrentFormat(root)
     if (!format.ok) {
@@ -164,33 +159,38 @@ program
       process.exitCode = 1
       return
     }
-    const result = writeExports(root, [adapter.id], false)
+    const loadedConfig = loadConfig(root)
+    const destinations = configuredDestinations(loadedConfig.ok ? (loadedConfig.config as Record<string, unknown>) : {}, defaultRegistry)
+    const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
+    const adapters = resolveExportAdapters(defaultRegistry, items, destinations, { includeProposed: false, language: loadedConfig.ok ? resolveLanguage(loadedConfig.config.language) : DEFAULT_LANGUAGE })
+    const expanded = expandExportIds([target], adapters)
+    if (!expanded.ok && target !== 'grok-build' && target !== 'copilot') {
+      console.log(`unknown-export ${target}`)
+      process.exitCode = 1
+      return
+    }
+    const result = writeExports(root, [target], false)
     if (!result.ok) {
       if (result.code === 'marker-in-content') console.log(`marker-in-content ${result.id} ${result.itemFile}`)
       else console.log(result.code)
       process.exitCode = 1
       return
     }
-    const items = itemsForExport(loadContext(root).items.map((entry) => itemToExport(entry.item, entry.body)), false)
-    const loadedConfig = loadConfig(root)
     const lang = loadedConfig.ok ? resolveLanguage(loadedConfig.config.language) : DEFAULT_LANGUAGE
-    const destinations = configuredDestinations(loadedConfig.ok ? (loadedConfig.config as Record<string, unknown>) : {}, defaultRegistry)
-    const context = { speckit: destinations.speckit !== false }
-    if (!result.written.includes(adapter.id)) {
-      const file = exportFilePath(root, adapter)
-      const kept = existsSync(file) && keepsUserFile(adapter, readFileSync(file, 'utf8'))
-      console.log(kept ? t(lang, 'cli.export.kept', { path: adapter.path }) : t(lang, 'cli.export.unchanged', { path: adapter.path }))
-    } else if (adapter.holdsItems === false) {
-      console.log(exportFilePath(root, adapter))
-    } else {
-      console.log(t(lang, 'cli.export.written', { path: exportFilePath(root, adapter), count: exportItemCount(adapter, items, context) }))
-    }
-    // agents also writes the brief when BR/AR/DT items need it, so the pointer is not left dangling.
-    for (const id of result.written) {
-      if (id === adapter.id) continue
-      const extra = findAdapter(defaultRegistry, id)
-      if (!extra) continue
-      console.log(t(lang, 'cli.export.written', { path: exportFilePath(root, extra), count: exportItemCount(extra, items, context) }))
+    const context = { speckit: destinations.speckit !== false, agents: destinations.agents !== false }
+    const writtenIds = result.written.length > 0 ? result.written : expanded.ok ? expanded.ids : []
+    for (const id of writtenIds) {
+      const adapter = adapters.find((entry) => entry.id === id)
+      if (!adapter) continue
+      if (!result.written.includes(adapter.id)) {
+        const file = exportFilePath(root, adapter)
+        const kept = existsSync(file) && keepsUserFile(adapter, readFileSync(file, 'utf8'))
+        console.log(kept ? t(lang, 'cli.export.kept', { path: adapter.path }) : t(lang, 'cli.export.unchanged', { path: adapter.path }))
+      } else if (adapter.holdsItems === false) {
+        console.log(exportFilePath(root, adapter))
+      } else {
+        console.log(t(lang, 'cli.export.written', { path: exportFilePath(root, adapter), count: exportItemCount(adapter, items, context) }))
+      }
     }
   })
 

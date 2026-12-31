@@ -81,7 +81,7 @@ Severidad, alcance y origen (todos los tipos):
   - must: las reglas de negocio, las restricciones (no, nunca, solo, exclusivo, prohibido), los requisitos (requerido, obligatorio, debe, siempre), el stack y las dependencias que la fuente fija, las estructuras de datos que define y cada comprobación de calidad o paso de CI.
   - should: lo que la fuente presenta como sugerencia, preferencia o ideal (sugerido, recomendado, debería, preferible, idealmente, si es posible).
   - Si la propia fuente duda (quizás, a definir, por confirmar), no escribas severity: el ítem se trata como should y la persona lo ve al revisar.
-- scope es global o una lista de globs con las rutas a las que se limita la regla (por ejemplo \`src/pagos/**\`). Escribe global solo si la fuente dice que aplica a todo el proyecto. Si no dice nada, no escribas scope. No inventes rutas.
+- scope es global o una lista de globs con las rutas a las que se limita la regla (por ejemplo \`src/pagos/**\`). Escribe global solo si la fuente dice que aplica a todo el proyecto. Si no dice nada, no escribas scope. No inventes rutas. Los globs deciden los archivos por ruta al exportar.
 - origin es quién definió la regla y por qué, en una frase (por ejemplo: Dirección del box, para evitar clases llenas). Escríbelo solo si la fuente lo dice. No repite source.
 
 Lo que no es ítem: objetivo, alcance, exclusiones, endpoints, entregables (README, seed) y criterios de aceptación que no aportan un comando o una regla nueva. No crees ítems con eso; menciónalo en el informe solo si dudas.

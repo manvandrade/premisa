@@ -47,11 +47,11 @@ premisa
 
 | Comando | Qué hace |
 | --- | --- |
-| `premisa init [dir]` | Crea `.premisa/` vacío. En una terminal pregunta qué archivos generar. `--destinations agents,claude,speckit` elige sin preguntar. |
+| `premisa init [dir]` | Crea `.premisa/` vacío. En una terminal pregunta qué archivos generar. `--destinations agents,claude,grok-build,copilot,speckit` elige sin preguntar. |
 | `premisa demo [dir]` | Crea un proyecto de ejemplo listo para abrir. Por defecto, `./premisa-demo`. Si el directorio existe y tiene archivos, no toca nada y termina con error. |
 | `premisa check [dir]` | Valida ítems, referencias y fuentes. Termina con error si encuentra problemas. |
 | `premisa migrate [dir]` | Actualiza `.premisa/` al formato de esta versión. `--dry-run` muestra el cambio sin escribir. |
-| `premisa export <archivo> [dir]` | Escribe un archivo generado: `agents`, `claude`, `constitution` o `brief`. No escribe si `check` falla. |
+| `premisa export <archivo> [dir]` | Escribe un archivo generado: `agents`, `claude`, `constitution`, `brief`, o un archivo de Grok Build o Copilot. `grok-build` y `copilot` escriben todos los archivos actuales de ese destino. No escribe si `check` falla. |
 | `premisa [dir] --no-open` | Abre la interfaz. `--no-open` no abre el navegador. |
 
 ## Qué hay en `.premisa/`
@@ -72,6 +72,8 @@ Por defecto se exportan los ítems confirmados, y solo a los destinos activos en
 - **AGENTS.md.** Todas las reglas de calidad, obligatorias o recomendadas. Con Spec Kit apunta a `.specify/memory/constitution.md` y a `.premisa/brief.md`. Sin Spec Kit apunta solo al brief.
 - **CLAUDE.md** (opcional). La línea `@AGENTS.md`, para que Claude Code lea el mismo archivo. Si `CLAUDE.md` ya existe, Premisa no lo modifica.
 - **Spec Kit.** `.specify/memory/constitution.md` lleva los ítems obligatorios de negocio, arquitectura y estructuras, y una línea que apunta a `.premisa/brief.md`. El brief lleva los recomendados, más Producto, Glosario y Decisiones clave. Sin Spec Kit, el brief lleva todos los de negocio, arquitectura y estructuras. Cada ítem exportado indica Obligatoria o Recomendada.
+- **Grok Build** (opcional). Un `.cursor/rules/premisa-<slug>.mdc` por cada glob del `scope`. Ejemplo: `src/pagos/**` genera `.cursor/rules/premisa-src-pagos.mdc` con `alwaysApply: false` y ese glob. Si AGENTS.md está apagado, `.cursor/rules/premisa.mdc` lleva los ítems globales.
+- **GitHub Copilot** (opcional). Un `.github/instructions/premisa-<slug>.instructions.md` por glob, con `applyTo`. Si AGENTS.md está apagado, `.github/copilot-instructions.md` lleva los ítems globales. El texto fuera de las marcas de premisa se conserva.
 
 El orden al generar es AGENTS.md primero y Spec Kit al final.
 
@@ -80,7 +82,6 @@ El orden al generar es AGENTS.md primero y Spec Kit al final.
 - Comparar el contexto con specs, dibujar un mapa de relaciones o listar en qué archivos del repo aparece cada ítem.
 - Importar Word, PDF, Jira o Confluence. La carga es texto o Markdown.
 - Agregar tipos distintos de los cuatro de arriba.
-- Exportar a otros destinos, como instrucciones propias de Copilot o Cursor, o reglas por ruta.
 - Tema oscuro, historial propio o un skill para agentes. El historial lo da git.
 - Ejecutar las reglas de calidad. Las deja escritas para el agente o el CI.
 - Generar texto con IA. El agente es el tuyo.

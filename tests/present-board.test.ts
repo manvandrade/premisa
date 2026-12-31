@@ -16,7 +16,7 @@ describe('presentBoard', () => {
     expect(board.reviewer.email === null || board.reviewer.email.length > 0).toBe(true)
     expect(board.project).toBe('returns-api')
     expect(board.layers).toEqual(['Tienda', 'API'])
-    expect(board.destinations).toEqual({ agents: true, claude: true, speckit: true })
+    expect(board.destinations).toEqual({ agents: true, claude: true, 'grok-build': false, copilot: false, speckit: true })
     expect(board.idPrefixes).toEqual({ BR: 'BR', AR: 'AR', DT: 'DT', HR: 'HR' })
     expect(board.summary).toEqual({
       byType: { BR: 3, AR: 3, DT: 2, HR: 2 },

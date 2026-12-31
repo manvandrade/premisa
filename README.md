@@ -49,11 +49,11 @@ premisa
 
 | Command | What it does |
 | --- | --- |
-| `premisa init [dir]` | Creates an empty `.premisa/`. In a terminal it asks which files to generate. `--destinations agents,claude,speckit` chooses without asking. `--lang es` or `--lang en` sets the project language. Default: English. |
+| `premisa init [dir]` | Creates an empty `.premisa/`. In a terminal it asks which files to generate. `--destinations agents,claude,grok-build,copilot,speckit` chooses without asking. `--lang es` or `--lang en` sets the project language. Default: English. |
 | `premisa demo [dir]` | Creates an example project ready to open. Default: `./premisa-demo`. If the directory exists and has files, it does not touch anything and exits with an error. `--lang es` or `--lang en` chooses the demo language. Default: English. |
 | `premisa check [dir]` | Validates items, references and sources. Exits with an error if it finds problems. |
 | `premisa migrate [dir]` | Updates `.premisa/` to this version's format. `--dry-run` shows the change without writing. |
-| `premisa export <file> [dir]` | Writes one generated file: `agents`, `claude`, `constitution` or `brief`. It does not write if `check` fails. |
+| `premisa export <file> [dir]` | Writes one generated file: `agents`, `claude`, `constitution`, `brief`, or a Grok Build / Copilot file. `grok-build` and `copilot` write every current file of that destination. It does not write if `check` fails. |
 | `premisa [dir] --no-open` | Opens the interface. `--no-open` does not open the browser. |
 
 ## What is in `.premisa/`
@@ -74,6 +74,8 @@ By default it exports confirmed items, and only to the destinations enabled in S
 - **AGENTS.md.** All quality rules, required or recommended. With Spec Kit it points to `.specify/memory/constitution.md` and `.premisa/brief.md`. Without Spec Kit it points only to the brief.
 - **CLAUDE.md** (optional). The line `@AGENTS.md`, so that Claude Code reads the same file. If `CLAUDE.md` already exists, Premisa does not modify it.
 - **Spec Kit.** `.specify/memory/constitution.md` holds the required items for business, architecture and data structures, and a line that points to `.premisa/brief.md`. The brief holds the recommended ones, plus Product, Glossary and Key decisions. Without Spec Kit, the brief holds every business, architecture and data item. Each exported item is labeled Required or Recommended.
+- **Grok Build** (optional). One `.cursor/rules/premisa-<slug>.mdc` per glob in item `scope`. Example: `src/pagos/**` becomes `.cursor/rules/premisa-src-pagos.mdc` with `alwaysApply: false` and that glob. If AGENTS.md is off, `.cursor/rules/premisa.mdc` holds global items.
+- **GitHub Copilot** (optional). One `.github/instructions/premisa-<slug>.instructions.md` per glob, with `applyTo`. If AGENTS.md is off, `.github/copilot-instructions.md` holds global items. Text outside the premisa markers is kept.
 
 The order when generating is AGENTS.md first and Spec Kit last.
 
@@ -82,7 +84,6 @@ The order when generating is AGENTS.md first and Spec Kit last.
 - Compare the context against specs, draw a relationship map, or list which files in the repo each item appears in.
 - Import Word, PDF, Jira or Confluence. Loading is text or Markdown.
 - Add types other than the four above.
-- Export to other destinations, such as Copilot or Cursor's own instructions, or per-path rules.
 - Dark theme, its own history, or a skill for agents. Git keeps the history.
 - Run the quality rules. It leaves them written for the agent or for CI.
 - Generate text with AI. The agent is yours.

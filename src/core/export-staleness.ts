@@ -2,7 +2,7 @@ import { END_MARKER, START_MARKER } from './premisa-block'
 import { defaultRegistry } from './adapters'
 import type { ExportRegistry } from './export-registry'
 import type { ExportContext } from './render-export'
-import type { Severity } from './severity'
+import type { Scope, Severity } from './severity'
 
 type StalenessItem = {
   id: string
@@ -10,6 +10,7 @@ type StalenessItem = {
   status: 'propuesto' | 'confirmado'
   severity?: Severity
   supersededBy?: string
+  scope?: Scope
 }
 
 export type LeavingReason = 'proposed' | 'moved' | 'removed' | 'superseded'
@@ -24,6 +25,8 @@ export type DocStaleness = {
   leaving: { id: string; reason: LeavingReason }[]
   /** The block changed by hand since premisa wrote it (hash differs from premisa.lock). */
   edited: boolean
+  /** Leftover owned file whose glob is no longer exported. */
+  orphan?: boolean
 }
 
 /** byDoc is keyed by adapter id. */
@@ -85,7 +88,11 @@ export function exportStaleness(
     const doc = adapter.id
     const content = files[doc]
     if (content === null || content === undefined) {
-      byDoc[doc] = { generated: false, stale: false, cited: [], entering: [], leaving: [], edited: false }
+      byDoc[doc] = { generated: false, stale: adapter.orphan === true, cited: [], entering: [], leaving: [], edited: false, ...(adapter.orphan ? { orphan: true } : {}) }
+      continue
+    }
+    if (adapter.orphan) {
+      byDoc[doc] = { generated: true, stale: true, cited: citedIds(content), entering: [], leaving: [], edited: options.edited?.[doc] === true, orphan: true }
       continue
     }
     const cited = citedIds(content)

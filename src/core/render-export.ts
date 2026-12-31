@@ -12,7 +12,7 @@ import {
   type SupportedLanguage,
 } from './i18n'
 import type { Item } from './item'
-import { itemSeverity, type Severity } from './severity'
+import { itemSeverity, type Scope, type Severity } from './severity'
 import { END_MARKER, START_MARKER, mergePremisaBlock, type MergeBlockResult } from './premisa-block'
 
 export type ExportItem = {
@@ -44,6 +44,8 @@ export type ExportItem = {
   definition?: string
   /** When set, the item stays on disk and is left out of every export. */
   supersededBy?: string
+  /** Copied from the item so path destinations can resolve one file per glob. */
+  scope?: Scope
 }
 
 /** Project data an adapter may need besides the items (from config.yml and destinations). */
@@ -54,6 +56,11 @@ export type ExportContext = {
    * When on, AGENTS.md points at the constitution and the brief. When off, it links to the brief only if BR/AR/DT items will be exported.
    */
   speckit?: boolean
+  /**
+   * Whether AGENTS.md is on. Missing reads as on. When off, Grok Build and Copilot
+   * write a general rule for global items.
+   */
+  agents?: boolean
   /** Language of generated labels. Missing keeps the historical Spanish export. */
   language?: SupportedLanguage
 }
@@ -92,6 +99,7 @@ export function itemToExport(item: Item, body = ''): ExportItem {
     body: body.replace(/\r\n/g, '\n').trim(),
     ...(item.related !== undefined ? { related: item.related } : {}),
     ...(item.superseded_by !== undefined ? { supersededBy: item.superseded_by } : {}),
+    ...(item.scope !== undefined ? { scope: item.scope } : {}),
   }
   if (item.type === 'BR') {
     return {
@@ -276,7 +284,15 @@ export function renderExportFile(
   context: ExportContext = {},
 ): MergeBlockResult {
   if (keepsUserFile(adapter, existing)) return { ok: true, content: existing! }
-  const merged = mergePremisaBlock(existing, renderExportBlock(adapter, items, includeProposed, context))
+  if (adapter.orphan) return { ok: true, content: existing ?? '' }
+  const block = renderExportBlock(adapter, items, includeProposed, context)
+  if (adapter.ownsFile) {
+    const language = exportContextLanguage(context)
+    const frontmatter = adapter.frontmatter?.replace(/\r\n/g, '\n').replace(/\n*$/, '\n') ?? ''
+    const header = t(language, 'export.generated.header')
+    return { ok: true, content: `${frontmatter}\n${header}\n\n${block}` }
+  }
+  const merged = mergePremisaBlock(existing, block)
   if (!merged.ok) return merged
   const fileTitle = exportedFileTitle(adapter, exportContextLanguage(context))
   if ((existing === null || existing.length === 0) && fileTitle) {

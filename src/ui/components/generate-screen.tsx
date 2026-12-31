@@ -13,7 +13,8 @@ import { exportFileState, exportStaleness, type ExportFileState, type LeavingRea
 import { Badge } from '@/components/ui/badge'
 import { itemSeverity } from '../../core/severity'
 import { defaultRegistry } from '../../core/adapters'
-import { adapterEnabled, configuredDestinations, enabledAdapters, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
+import { adapterEnabled, configuredDestinations, type ExportAdapter, type ExportDestination } from '../../core/export-registry'
+import { resolveExportAdapters, withOrphanAdapters } from '../../core/resolve-adapters'
 import { configPath, PROJECT_DIR } from '../../core/paths'
 import {
   exportItemCount,
@@ -41,13 +42,13 @@ import type { BoardData, BoardItem } from '@/lib/types'
 
 /** Everything about destinations and files comes from the export registry. */
 const registry = defaultRegistry
-const ADAPTER: Record<string, ExportAdapter> = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, adapter]))
 const DESTINATION: Record<string, ExportDestination> = Object.fromEntries(registry.destinations.map((destination) => [destination.id, destination]))
 
 /** Short file list of a destination, e.g. "AGENTS.md · brief.md". */
-function destinationFiles(id: string, destinations: Record<string, boolean>): string {
-  return registry.adapters
+function destinationFiles(id: string, destinations: Record<string, boolean>, adapters: readonly ExportAdapter[]): string {
+  return adapters
     .filter((adapter) => {
+      if (adapter.orphan) return false
       if (adapter.destination === id) {
         const companionOn = (adapter.alsoEnabledWith ?? []).some((other) => destinations[other])
         return destinations[id] || !companionOn
@@ -59,8 +60,6 @@ function destinationFiles(id: string, destinations: Record<string, boolean>): st
 }
 
 type ExportFiles = Record<string, string | null>
-
-const EMPTY_FILES: ExportFiles = Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, null]))
 
 export function GenerateScreen({
   data,
@@ -76,18 +75,30 @@ export function GenerateScreen({
   const { t, lang } = useUi()
   const destinationsKey = JSON.stringify(data.destinations ?? {})
   const destinations = useMemo(() => configuredDestinations({ destinations: data.destinations }, registry), [destinationsKey])
+  const items = useMemo(() => data.items.map(toExportItem), [data.items])
+  const adapters = useMemo(() => {
+    const resolved = resolveExportAdapters(registry, items, destinations, {
+      includeProposed: true,
+      language: data.exportLanguage ?? 'es',
+    })
+    return withOrphanAdapters(resolved, orphanPaths(data, resolved), destinations, data.exportLanguage ?? 'es')
+  }, [items, destinations, data])
+  const ADAPTER: Record<string, ExportAdapter> = useMemo(() => Object.fromEntries(adapters.map((adapter) => [adapter.id, adapter])), [adapters])
   // Only files of destinations enabled in Ajustes, AGENTS.md first and Spec Kit last.
-  const DOCS = useMemo(() => enabledAdapters(registry, destinations).map((adapter) => adapter.id), [destinations])
+  const DOCS = useMemo(
+    () => adapters.filter((adapter) => adapter.orphan === true || adapterEnabled(adapter, destinations)).map((adapter) => adapter.id),
+    [adapters, destinations],
+  )
   const disabledDestinations = registry.destinations.filter((destination) => !destinations[destination.id]).map((destination) => destination.id)
   const [checked, setChecked] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, adapterEnabled(adapter, destinations)])),
+    Object.fromEntries(adapters.map((adapter) => [adapter.id, adapter.orphan !== true && adapterEnabled(adapter, destinations)])),
   )
   const [includeProposed, setIncludeProposed] = useState(false)
   const hasProposed = data.items.some((item) => item.status === 'propuesto' && !item.supersededBy)
   const exportingProposed = hasProposed && includeProposed
   // Empty until the user picks a tab: then the first file that needs writing is shown.
   const [tab, setTab] = useState<string>('')
-  const [current, setCurrent] = useState<ExportFiles>(EMPTY_FILES)
+  const [current, setCurrent] = useState<ExportFiles>({})
   // Until the files are read, every file would look new: show no state yet.
   const [filesLoaded, setFilesLoaded] = useState(false)
   const [writing, setWriting] = useState(false)
@@ -103,21 +114,21 @@ export function GenerateScreen({
     apiFetch<ExportFiles>('/api/exports')
       .then((files) => {
         if (!alive) return
-        setCurrent(normalizeFiles(files))
+        setCurrent(normalizeFiles(files, adapters))
         setFilesLoaded(true)
       })
       .catch(() => undefined)
     return () => {
       alive = false
     }
-  }, [])
+  }, [adapters])
 
-  const items = useMemo(() => data.items.map(toExportItem), [data.items])
   const product = data.product?.trim() ?? ''
   const exportContext = useMemo(
     () => ({
       ...(product ? { product } : {}),
       speckit: destinations.speckit !== false,
+      agents: destinations.agents !== false,
       language: data.exportLanguage ?? 'es',
     }),
     [product, destinations, data.exportLanguage],
@@ -147,7 +158,7 @@ export function GenerateScreen({
 
   // Ids that are in a generated file today and would leave it on the next write.
   const leaving = useMemo(() => {
-    const staleness = exportStaleness(data.items, current, { context: exportContext })
+    const staleness = exportStaleness(data.items, current, { registry: { destinations: registry.destinations, adapters }, context: exportContext })
     return Object.fromEntries(
       DOCS.map((doc) => [doc, exportingProposed ? (staleness.byDoc[doc]?.leaving ?? []).filter((entry) => entry.reason !== 'proposed') : (staleness.byDoc[doc]?.leaving ?? [])]),
     ) as Record<string, { id: string; reason: LeavingReason }[]>
@@ -158,7 +169,7 @@ export function GenerateScreen({
     const plan = plans[doc]
     return filesLoaded && plan?.ok ? plan.state : null
   }
-  const selectedDocs = DOCS.filter((doc) => checked[doc])
+  const selectedDocs = DOCS.filter((doc) => checked[doc] && ADAPTER[doc]?.orphan !== true)
   // Only files that would change count for the button; current ones are skipped by the server anyway.
   const toWrite = selectedDocs.filter((doc) => stateOf(doc) !== 'current')
   const firstPending = DOCS.find((doc) => stateOf(doc) === 'stale') ?? DOCS.find((doc) => stateOf(doc) === 'new')
@@ -178,7 +189,7 @@ export function GenerateScreen({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ files: toWrite, includeProposed: exportingProposed }),
       })
-      setCurrent(normalizeFiles(await apiFetch<ExportFiles>('/api/exports')))
+      setCurrent(normalizeFiles(await apiFetch<ExportFiles>('/api/exports'), adapters))
       setNotice(
         result.written.length === 0
           ? t('generate.alreadyCurrent')
@@ -238,7 +249,7 @@ export function GenerateScreen({
               <li key={key} className="flex items-center justify-between gap-4 px-3.5 py-3">
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-gray-900">{DESTINATION[key]!.label}</span>
-                  <span className="block truncate font-mono text-xs text-gray-400">{destinationFiles(key, destinations)}</span>
+                  <span className="block truncate font-mono text-xs text-gray-400">{destinationFiles(key, destinations, adapters)}</span>
                 </span>
                 <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">{t('generate.offBadge')}</span>
               </li>
@@ -352,6 +363,23 @@ export function GenerateScreen({
                         {t('generate.leaving', { id: entry.id, reason: t(leavingReasonKey(entry.reason)) })}
                       </span>
                     ))}
+                    {ADAPTER[doc]?.orphan ? (
+                      <Button
+                        variant="outline"
+                        className="mt-2 h-7 px-2 text-xs"
+                        onClick={(event) => {
+                          event.preventDefault()
+                          if (!window.confirm(t('generate.orphanConfirm', { path: ADAPTER[doc]!.path }))) return
+                          void apiFetch('/api/exports/orphan', {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ path: ADAPTER[doc]!.path, confirm: true }),
+                          }).then(() => apiFetch<ExportFiles>('/api/exports').then((files) => setCurrent(normalizeFiles(files, adapters))))
+                        }}
+                      >
+                        {t('generate.orphanDelete')}
+                      </Button>
+                    ) : null}
                   </Label>
                 </div>
               )
@@ -510,7 +538,7 @@ function DestinationChoice({ suggested, onSaved }: { suggested: Record<string, b
                   {destination.recommended ? <Badge variant="secondary">{t('generate.recommended')}</Badge> : null}
                 </span>
                 <span className="mt-0.5 block text-xs text-gray-500">{destinationDetailUi(lang, destination.id, destination.detail, briefPath())}</span>
-                <span className="mt-0.5 block truncate font-mono text-xs text-gray-400">{destinationFiles(destination.id, chosen)}</span>
+                <span className="mt-0.5 block truncate font-mono text-xs text-gray-400">{destinationFiles(destination.id, chosen, resolveExportAdapters(registry, [], chosen, { includeProposed: true }))}</span>
                 {destination.detect && suggested[destination.id] ? (
                   <span className="mt-1 block text-xs text-gray-500">{t('generate.suggested', { paths: destination.detect.join(lang === 'en' ? ' or ' : ' o ') })}</span>
                 ) : null}
@@ -606,6 +634,7 @@ function toExportItem(item: BoardItem): ExportItem {
     rejectedAlternative: item.rejectedAlternative,
     definition: item.definition,
     supersededBy: item.supersededBy,
+    scope: item.scope,
   }
 }
 
@@ -616,6 +645,25 @@ function leavingReasonKey(reason: LeavingReason): 'generate.leaving.proposed' | 
   return 'generate.leaving.removed'
 }
 
-function normalizeFiles(value: ExportFiles): ExportFiles {
-  return Object.fromEntries(registry.adapters.map((adapter) => [adapter.id, typeof value?.[adapter.id] === 'string' ? value[adapter.id]! : null]))
+function normalizeFiles(value: ExportFiles, adapters: readonly ExportAdapter[]): ExportFiles {
+  return Object.fromEntries(adapters.map((adapter) => [adapter.id, typeof value?.[adapter.id] === 'string' ? value[adapter.id]! : null]))
+}
+
+function orphanPaths(data: BoardData, resolved: readonly ExportAdapter[]): string[] {
+  const current = new Set(resolved.map((adapter) => adapter.path))
+  const paths: string[] = []
+  for (const [id, doc] of Object.entries(data.exports?.byDoc ?? {})) {
+    if (doc.orphan) {
+      const adapter = resolved.find((entry) => entry.id === id)
+      if (adapter) paths.push(adapter.path)
+    }
+  }
+  // Board staleness lists leftover files by adapter id; recover the path from the id when needed.
+  for (const id of Object.keys(data.exports?.byDoc ?? {})) {
+    if (!data.exports?.byDoc[id]?.orphan) continue
+    if (id === 'grok-build') paths.push('.cursor/rules/premisa.mdc')
+    else if (id.startsWith('grok-build-')) paths.push(`.cursor/rules/premisa-${id.slice('grok-build-'.length)}.mdc`)
+    else if (id.startsWith('copilot-')) paths.push(`.github/instructions/premisa-${id.slice('copilot-'.length)}.instructions.md`)
+  }
+  return [...new Set(paths.filter((entry) => !current.has(entry)))]
 }

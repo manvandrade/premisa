@@ -6,9 +6,11 @@
 import { createExportRegistry } from '../export-registry'
 import { agentsAdapter, agentsDestination } from './agents'
 import { claudeAdapter, claudeDestination } from './claude'
+import { copilotDestination } from './copilot'
+import { grokBuildDestination } from './grok-build'
 import { briefAdapter, constitutionAdapter, specKitDestination } from './spec-kit'
 
 export const defaultRegistry = createExportRegistry({
-  destinations: [agentsDestination, claudeDestination, specKitDestination],
+  destinations: [agentsDestination, claudeDestination, grokBuildDestination, copilotDestination, specKitDestination],
   adapters: [agentsAdapter, claudeAdapter, constitutionAdapter, briefAdapter],
 })
