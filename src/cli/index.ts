@@ -6,6 +6,7 @@ import { Command } from 'commander'
 import { servePremisa } from './serve'
 import { premisaVersion } from './version'
 import { formatIssue, runCheck } from '../core/check'
+import { formatFolioFinding, runFolio } from '../core/folio'
 import { behindFormatHint, ensureCurrentFormat, getProjectFormat, migrateProject, newerFormatMessage } from '../core/migrations'
 import { defaultRegistry } from '../core/adapters'
 import { loadConfig } from '../core/config'
@@ -55,6 +56,10 @@ program
     const result = runCheck(dir)
     for (const issue of result.issues) {
       console.log(formatIssue(issue))
+    }
+    for (const finding of runFolio(dir).findings) {
+      if (finding.level === 'error') continue
+      console.log(formatFolioFinding(finding, lang))
     }
     process.exitCode = result.exitCode
   })

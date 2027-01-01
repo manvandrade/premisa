@@ -120,6 +120,11 @@ const es = {
   'export.copilot.fileTitle': 'Instrucciones de Copilot',
   'export.orphan.detail': 'Sobrante',
   'export.orphan.help': 'Este archivo ya no corresponde a un alcance exportado. Generar no lo borra.',
+  'folio.missingScript': '{id} ejecuta {command}, pero package.json no tiene el script {script}',
+  'folio.globTypo': '{id} apunta a {glob}, que no coincide con ningún archivo; ¿quisiste decir {suggestion}?',
+  'folio.duplicateTitle': '{id} tiene el mismo título que {other}',
+  'folio.missingRef': '{id} referencia {ref}, que no existe',
+  'folio.format': '{message}',
 } as const
 
 export type MessageKey = keyof typeof es
@@ -222,6 +227,11 @@ const en = {
   'export.copilot.fileTitle': 'Copilot instructions',
   'export.orphan.detail': 'Leftover',
   'export.orphan.help': 'This file no longer matches an exported scope. Generate does not delete it.',
+  'folio.missingScript': '{id} runs {command}, but package.json has no {script} script',
+  'folio.globTypo': '{id} scopes {glob}, which matches no files; did you mean {suggestion}?',
+  'folio.duplicateTitle': '{id} has the same title as {other}',
+  'folio.missingRef': '{id} references {ref}, which does not exist',
+  'folio.format': '{message}',
 } as const satisfies Record<MessageKey, string>
 
 export const dictionaries: Record<SupportedLanguage, Record<MessageKey, string>> = { es, en }

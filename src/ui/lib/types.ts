@@ -71,6 +71,21 @@ export type ItemIssue = {
   message: string
 }
 
+export type FolioActionId = 'open-item' | 'open-source-line' | 'mark-superseded' | 'dismiss'
+
+export type FolioFinding = {
+  checkId: string
+  level: 'info' | 'warn' | 'error'
+  itemId?: string
+  file: string
+  line?: number
+  messageKey: string
+  params: Record<string, string | number>
+  anchor: 'item' | 'source-line' | 'generate'
+  actions: FolioActionId[]
+  message: string
+}
+
 export type Summary = {
   byType: Record<ItemType, number>
   byStatus: Record<ItemStatus, number>
@@ -112,6 +127,7 @@ export type BoardData = {
   idPrefixes?: IdPrefixes
   items: BoardItem[]
   issues: ItemIssue[]
+  findings?: FolioFinding[]
   rejected?: RejectedItem[]
   reviewer?: Reviewer
   exports?: ExportStaleness
