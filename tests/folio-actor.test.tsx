@@ -17,16 +17,12 @@ function renderShell() {
         <Shell
           project="returns-api"
           screen="board"
-          crumb="Board"
-          activeType={null}
-          progress={{ BR: { confirmed: 0, total: 0 }, AR: { confirmed: 0, total: 0 }, DT: { confirmed: 0, total: 0 }, HR: { confirmed: 0, total: 0 } }}
           reviewCount={0}
           snapshot={null}
           reviewer={null}
           query=""
           onQuery={() => undefined}
           onNavigate={() => undefined}
-          onOpenType={() => undefined}
           onFolio={() => undefined}
         >
           <p>Board</p>
@@ -37,7 +33,7 @@ function renderShell() {
 }
 
 describe('Folio actor layer', () => {
-  it('mounts one fixed actor on the body and an invisible home anchor that does not take space', () => {
+  it('mounts one fixed actor on the body and a 44 px home anchor in the top bar', () => {
     renderShell()
     const actors = document.body.querySelectorAll('[data-folio-actor]')
     expect(actors).toHaveLength(1)
@@ -51,5 +47,6 @@ describe('Folio actor layer', () => {
     expect(anchor).toBeTruthy()
     expect(anchor.getAttribute('aria-hidden')).toBe('true')
     expect(anchor.className).toContain('folio-home-anchor')
+    expect(anchor.closest('header')).toBeTruthy()
   })
 })

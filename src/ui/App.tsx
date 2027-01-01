@@ -9,29 +9,8 @@ import { showUndoToast } from '@/components/undo-toast'
 import { missingContext } from '@/lib/format'
 import { FolioProvider } from '@/lib/folio-provider'
 import { LanguageProvider, readStoredLanguage, useUi } from '@/lib/language'
-import { typeTitle } from '@/i18n'
-import type { ScreenName, TypeProgress } from '@/components/sidebar'
+import type { ScreenName } from '@/components/sidebar'
 import type { BoardData, ItemType } from '@/lib/types'
-
-const emptyProgress = (): TypeProgress => ({
-  BR: { confirmed: 0, total: 0 },
-  AR: { confirmed: 0, total: 0 },
-  DT: { confirmed: 0, total: 0 },
-  HR: { confirmed: 0, total: 0 },
-})
-
-function progressOf(data: BoardData | null): TypeProgress {
-  const progress = emptyProgress()
-  for (const item of data?.items ?? []) {
-    const row = progress[item.type]
-    row.total += 1
-    if (item.status === 'confirmado') row.confirmed += 1
-  }
-  for (const rejected of data?.rejected ?? []) {
-    if (rejected.type) progress[rejected.type].total += 1
-  }
-  return progress
-}
 
 function isType(screen: ScreenName): screen is ItemType {
   return screen === 'BR' || screen === 'AR' || screen === 'DT' || screen === 'HR'
@@ -47,7 +26,7 @@ export function App() {
 }
 
 function AppShell({ data, setData }: { data: BoardData | null; setData: (data: BoardData | null) => void }) {
-  const { t, lang } = useUi()
+  const { t } = useUi()
   const [screen, setScreen] = useState<ScreenName>('board')
   const [itemId, setItemId] = useState<string | null>(null)
   const [reviewId, setReviewId] = useState<string | null>(null)
@@ -235,26 +214,6 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
   }
 
   const counts = data ? countBoard(data) : null
-  const progress = progressOf(data)
-  const opened = data?.items.find((item) => item.id === itemId)
-  const activeType = isType(screen) ? screen : opened?.type ?? null
-  const crumb =
-    screen === 'board'
-      ? t('nav.board')
-      : screen === 'add'
-        ? t('nav.add')
-        : screen === 'review'
-          ? t('nav.review')
-          : screen === 'generate'
-            ? t('nav.generate')
-            : screen === 'settings'
-              ? t('nav.settings')
-              : screen === 'item'
-                ? opened
-                  ? `${typeTitle(lang, opened.type)} / ${opened.id}`
-                  : (itemId ?? t('nav.item'))
-                : typeTitle(lang, screen)
-
   const projectFallback = t('project.fallback')
 
   const onFolio = () => {
@@ -275,9 +234,6 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
     <Shell
       project={error ? projectFallback : (data?.project ?? projectFallback)}
       screen={screen}
-      crumb={crumb}
-      activeType={activeType}
-      progress={progress}
       reviewCount={counts?.waiting ?? 0}
       snapshot={
         data && counts
@@ -292,10 +248,9 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
       }
       reviewer={data?.reviewer ?? null}
       query={query}
+      findings={data?.findings}
       onQuery={setQuery}
       onNavigate={setScreen}
-      onOpenType={(type) => setScreen(type)}
-      findings={data?.findings}
       onFolio={onFolio}
     >
       <div key={screen === 'item' ? `item:${itemId}` : screen} className="animate-screen-in">

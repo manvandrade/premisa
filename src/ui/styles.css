@@ -339,15 +339,40 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Temporary Folio home: invisible, out of flow, no reserved gap. */
+/* Invisible Folio home: 44×44 slot in the top bar, no box or border. */
 .folio-home-anchor {
-  position: absolute;
-  top: 50%;
-  right: var(--space-4);
   width: var(--folio-size);
   height: var(--folio-size);
-  transform: translateY(-50%);
+  flex-shrink: 0;
   pointer-events: none;
+}
+
+[data-board-card].is-reading {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring), var(--shadow-sm);
+  transform: translateY(-2px);
+}
+
+.finding-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--folio-found-bg);
+  color: var(--folio-found);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  border: 1px solid color-mix(in srgb, var(--folio-found) 30%, transparent);
+}
+
+.finding-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--folio-found);
+  display: inline-block;
+  flex-shrink: 0;
 }
 
 .decision-flow.react-flow,

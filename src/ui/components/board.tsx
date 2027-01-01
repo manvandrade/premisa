@@ -4,8 +4,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { IdPill, SupersededBadge, TypeBadge } from '@/components/item-badges'
-import { ArrowRight, Check, Clock, GitCommitHorizontal, GitMerge, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ArrowRight, Check, GitCommitHorizontal, GitMerge, ListChecks, Plus, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { matchesQuery, missingContext, relativeTime } from '@/lib/format'
 import { EntityPreviewDiagram } from '@/components/entity-preview'
 import { FittedPreview, PreviewRow, PreviewSection } from '@/components/fitted-preview'
@@ -14,6 +14,7 @@ import { MissingContextNotice } from '@/components/notices'
 import { attention, matchesQuery as matchesAttention, proposedSources, type AttentionRow } from '@/lib/attention'
 import { previewRelations } from '@/lib/entity-preview-layout'
 import { typeTitle } from '@/i18n'
+import { useFolio } from '@/lib/folio-provider'
 import { useUi } from '@/lib/language'
 import type { BoardData, BoardItem, ItemIssue, ItemType } from '@/lib/types'
 import { PROJECT_DIR } from '../../core/paths'
@@ -46,16 +47,22 @@ export function Board({
   onGenerate: () => void
 } & ReviewActions) {
   const { t } = useUi()
+  const folio = useFolio()
   const counts = data ? countBoard(data) : null
   const missing = data ? missingContext(data.issues) : false
 
+  useEffect(() => {
+    if (!data) return
+    folio.dispatch({ type: 'boardOpened', firstTime: true })
+  }, [data, folio])
+
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight break-words text-gray-900 sm:text-[28px]">{data?.project ?? t('nav.board')}</h1>
+        <div className="min-w-0 max-w-[760px]">
+          <h1 className="text-xl font-bold tracking-[-0.02em] break-words text-foreground">{data?.project ?? t('nav.board')}</h1>
           {counts && !missing ? (
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-base text-muted-foreground">
               {counts.total === 0
                 ? t('board.empty', { dir: PROJECT_DIR })
                 : t(counts.total === 1 ? 'board.confirmed.one' : 'board.confirmed.many', { confirmed: counts.confirmed, total: counts.total })}
@@ -66,6 +73,9 @@ export function Board({
           ) : null}
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Button variant="outline" onClick={() => folio.readBoard()}>
+            {t('board.read')}
+          </Button>
           <Button variant="outline" onClick={onAdd}>
             <Plus size={16} />
             {t('nav.add')}
@@ -73,10 +83,13 @@ export function Board({
           <Button variant="outline" onClick={onGenerate}>
             {t('nav.generate')}
           </Button>
+          {counts && counts.waiting > 0 ? (
+            <Button onClick={() => onReview()}>{t('board.startReview')}</Button>
+          ) : null}
         </div>
       </div>
 
-      <div className="motion-stagger mt-5 space-y-4">
+      <div className="motion-stagger space-y-4">
         {error ? <ErrorNotice message={error} /> : null}
         {!error && loading && !data ? <BoardSkeleton /> : null}
         {!error && data && missing ? <MissingContextNotice /> : null}
@@ -140,27 +153,27 @@ function BoardContent({
       {confirmError ? <ErrorNotice message={confirmError} /> : null}
 
       <div className="@container">
-        <Card asChild className="grid gap-x-6 gap-y-4 px-4 py-4 sm:px-5 @lg:grid-cols-[auto_minmax(0,1fr)] @4xl:flex @4xl:flex-wrap @4xl:items-center"><section>
-        <div className="min-w-[88px] shrink-0">
-          <p className="text-[32px] leading-none font-semibold tracking-tight text-gray-900 tabular-nums">
+        <Card asChild className="flex flex-wrap items-center gap-6 p-5"><section aria-label={t('board.progress')}>
+        <div className="min-w-[112px] shrink-0">
+          <p className="text-kpi leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums">
             {counts.confirmed}/{counts.total}
           </p>
-          <p className="mt-1 text-sm text-gray-500">{t('board.confirmedLegend')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('board.confirmedLegend')}</p>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2 @md:flex-row @md:items-center @md:gap-4 @4xl:min-w-[16rem]">
+        <div className="flex min-w-[240px] flex-1 flex-col gap-2">
           <ProgressBar counts={counts} />
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          <div className="flex min-w-0 flex-wrap items-center gap-4 text-xs text-muted-foreground">
             <Legend swatch="bg-status-confirmed" label={t('board.legend.confirmed', { count: counts.confirmed })} />
             <Legend swatch="bg-status-proposed" label={t('board.legend.proposed', { count: counts.proposed })} />
             <Legend swatch="bg-status-error" label={t('board.legend.error', { count: counts.errors })} />
           </div>
         </div>
-        <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-3 border-t border-gray-100 pt-4 text-sm @sm:flex @sm:flex-wrap @lg:col-span-2 @4xl:col-span-1 @4xl:w-auto @4xl:shrink-0 @4xl:border-t-0 @4xl:pt-0">
+        <dl className="flex flex-wrap items-center gap-6 border-t border-border pt-4 text-sm @4xl:border-t-0 @4xl:border-l @4xl:pt-0 @4xl:pl-6">
           <Stat label={t('board.withSource')} value={`${counts.traced}/${data.items.length}`} />
           <Stat label={t('board.types')} value={String(counts.typeCount)} />
           <div>
-            <dt className="text-xs text-gray-400">{t('board.generated')}</dt>
-            <dd className="mt-0.5 font-medium text-gray-900">
+            <dt className="text-xs text-text-muted">{t('board.generated')}</dt>
+            <dd className="mt-1 text-base font-semibold text-foreground">
               {data.exports?.stale ? (
                 <Button variant="link" size="auto" className="text-warning-text underline" onClick={onGenerate}>
                   {t('board.stale')}
@@ -180,12 +193,12 @@ function BoardContent({
 
       <section>
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-base font-semibold text-gray-900">{t('board.byType')}</h2>
-          <p className="text-sm text-gray-400">
+          <h2 className="text-md font-semibold text-foreground">{t('board.byType')}</h2>
+          <p className="font-mono text-xs text-text-muted">
             {t(counts.typeCount === 1 ? 'board.typeCount.one' : 'board.typeCount.many', { count: counts.typeCount })} · {t(visible.length === 1 ? 'board.itemCount.one' : 'board.itemCount.many', { count: visible.length })}
           </p>
         </div>
-        <div className="motion-stagger grid gap-3 lg:grid-cols-2">
+        <div className="motion-stagger grid gap-4 lg:grid-cols-2">
           {types.map((type) => (
             <TypeCard
               key={type}
@@ -239,13 +252,12 @@ function BoardSkeleton() {
 }
 
 function ProgressBar({ counts }: { counts: Counts }) {
-  if (counts.total === 0) return <div className="h-2.5 w-full min-w-0 @md:w-auto @md:min-w-[120px] @md:flex-1 rounded-full bg-gray-100" />
-  const columns = [counts.confirmed, counts.proposed, counts.errors].filter((count) => count > 0).join('fr ') + 'fr'
+  if (counts.total === 0) return <div className="h-3 w-full rounded-full bg-muted" />
   return (
-    <div className="grid h-2.5 w-full min-w-0 origin-left animate-bar-grow gap-1 transition-[grid-template-columns] duration-700 ease-premium @md:w-auto @md:min-w-[120px] @md:flex-1" style={{ gridTemplateColumns: columns }}>
-      {counts.confirmed > 0 ? <div className="rounded-full bg-status-confirmed" /> : null}
-      {counts.proposed > 0 ? <div className="rounded-full bg-status-proposed" /> : null}
-      {counts.errors > 0 ? <div className="rounded-full bg-status-error" /> : null}
+    <div className="flex h-3 w-full gap-1 overflow-hidden rounded-full bg-muted">
+      {counts.confirmed > 0 ? <div className="h-full rounded-full bg-status-confirmed" style={{ flexGrow: counts.confirmed }} /> : null}
+      {counts.proposed > 0 ? <div className="h-full rounded-full bg-status-proposed" style={{ flexGrow: counts.proposed }} /> : null}
+      {counts.errors > 0 ? <div className="h-full rounded-full bg-status-error" style={{ flexGrow: counts.errors }} /> : null}
     </div>
   )
 }
@@ -277,12 +289,12 @@ function TypeCard({
   const confirmed = items.filter((item) => item.status === 'confirmado').length
   const empty = visible.length === 0 && !(type === 'AR' && layers.length > 0)
   return (
-    <Card asChild className={`flex min-w-0 flex-col p-4 ${type === 'AR' ? 'motion-none' : ''}`}><article>
-      <header className="mb-3 flex items-center justify-between gap-3">
+    <Card asChild className={`flex min-w-0 flex-col gap-4 p-5 ${type === 'AR' ? 'motion-none' : ''}`}><article data-board-card={type}>
+      <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <TypeBadge type={type} />
-          <h3 className="truncate text-sm font-semibold text-gray-900">{typeTitle(lang, type)}</h3>
-          <span className="text-xs text-gray-400">
+          <h3 className="truncate text-md font-semibold text-foreground">{typeTitle(lang, type)}</h3>
+          <span className="font-mono text-xs text-text-muted">
             {confirmed}/{items.length + extra}
           </span>
         </div>
@@ -464,7 +476,7 @@ const momentIcon: Record<string, LucideIcon> = {
 function Legend({ swatch, label }: { swatch: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span className={`size-2 rounded-sm ${swatch}`} />
+      <span className={`size-2 rounded-full ${swatch}`} />
       {label}
     </span>
   )
@@ -473,8 +485,8 @@ function Legend({ swatch, label }: { swatch: string; label: string }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs text-gray-400">{label}</dt>
-      <dd className="mt-0.5 font-medium text-gray-900">{value}</dd>
+      <dt className="text-xs text-text-muted">{label}</dt>
+      <dd className="mt-1 text-base font-semibold text-foreground">{value}</dd>
     </div>
   )
 }
@@ -534,18 +546,17 @@ function PendingReview({
   ].filter(Boolean)
 
   return (
-    <Card asChild className="overflow-hidden"><section id="revision">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
-        <Clock size={20} className="shrink-0 self-center text-status-proposed-text" aria-hidden="true" />
+    <Card asChild className="overflow-hidden p-0"><section id="revision" aria-label={t('board.pending')}>
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-gray-900">{t('board.pending')}</h2>
-            <span className="grid min-w-6 place-items-center rounded-md bg-status-proposed px-1.5 py-0.5 text-[11px] leading-4 font-normal text-status-proposed-text tabular-nums">
+            <h2 className="text-md font-semibold text-foreground">{t('board.pending')}</h2>
+            <span className="grid h-6 min-w-6 place-items-center rounded-sm bg-muted px-2 font-mono text-xs font-semibold text-muted-foreground tabular-nums">
               {rows.length}
             </span>
           </div>
           {facts.length > 0 ? (
-            <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-gray-500">
+            <p className="mt-1 flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
               {facts.map((fact, index) => (
                 <span key={index} className="inline-flex gap-1.5">
                   {index > 0 ? <span aria-hidden="true">·</span> : null}
@@ -555,18 +566,19 @@ function PendingReview({
             </p>
           ) : null}
         </div>
-        <Button size="lg" className="w-full sm:w-auto" onClick={() => onReview(rows[0]?.id)}>
-          {t('board.startReview')}
+        <Button size="sm" className="w-full sm:w-auto" onClick={() => onReview(rows[0]?.id)}>
+          {t('board.reviewQueue')}
           <ArrowRight aria-hidden="true" />
         </Button>
       </header>
-      <ul className="border-t border-gray-100">
+      <ul>
         {shown.map((row) => (
           <PendingRow
             key={row.id}
             row={row}
             detail={row.tone === 'error' ? errorDetail(row, data, t) : null}
             busy={pendingId === row.id || pendingId === '*'}
+            finding={Boolean(data.findings?.some((finding) => finding.itemId === row.id))}
             onReview={() => onReview(row.id)}
             onConfirm={() => onConfirm(row.id)}
             onDiscard={() => onDiscard(row.id)}
@@ -593,6 +605,7 @@ function PendingRow({
   row,
   detail,
   busy,
+  finding,
   onReview,
   onConfirm,
   onDiscard,
@@ -601,6 +614,7 @@ function PendingRow({
   row: AttentionRow
   detail: ReactNode
   busy: boolean
+  finding: boolean
   onReview: () => void
   onConfirm: () => void
   onDiscard: () => void
@@ -610,28 +624,30 @@ function PendingRow({
   const error = row.tone === 'error'
   const line = row.item ? /#L(\d+)/.exec(row.item.source)?.[1] : null
   const confirmable = !error && Boolean(row.item)
+  const type = row.item?.type ?? (/^(BR|AR|DT|HR)-/.exec(row.id)?.[1] as BoardItem['type'] | undefined)
   return (
     <li
-      className={`group flex animate-soft-in flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-100 px-5 py-3 last:border-b-0 ${
-        error ? 'bg-status-error-soft/60' : 'hover:bg-gray-50 focus-within:bg-gray-50'
+      className={`group flex animate-soft-in flex-wrap items-center gap-3 border-b border-muted px-5 py-3 last:border-b-0 ${
+        error ? 'bg-status-error-soft' : 'hover:bg-surface-subtle focus-within:bg-surface-subtle'
       }`}
     >
       <Button
         variant="surface"
         size="auto"
-        className="min-w-0 flex-1 shrink items-start gap-3"
+        className="min-w-0 flex-1 shrink items-center gap-3"
         onClick={onReview}
       >
-        <span className={`mt-[7px] size-2.5 shrink-0 rounded-full ${error ? 'bg-status-error' : 'bg-status-proposed'}`} aria-hidden="true" />
+        {type ? <TypeBadge type={type} /> : null}
+        <IdPill id={row.id} />
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <IdPill id={row.id} />
-            <span className="text-[14px] font-semibold text-gray-900">{row.title}</span>
-            <span className="text-sm text-gray-400">{row.kind}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="truncate text-base font-medium text-foreground">{row.title}</span>
+            {finding ? <span className="finding-dot" title={t('folio.findingDot')} /> : null}
             <span className="sr-only">{error ? t('board.srError') : t('board.srReview')}</span>
           </span>
           {detail ? <span className="mt-1 block text-sm text-alert-error-text">{detail}</span> : null}
         </span>
+        <span className="hidden shrink-0 text-xs text-text-muted sm:inline">{row.kind}</span>
       </Button>
       {error ? (
         <Button variant="outline" className="ml-auto" onClick={onOpenFile}>
@@ -639,7 +655,7 @@ function PendingRow({
         </Button>
       ) : (
         <div className="ml-auto flex items-center gap-3">
-          {line ? <span className="font-mono text-sm text-gray-400">:{line}</span> : null}
+          {line ? <span className="w-9 text-right font-mono text-xs text-text-muted">:{line}</span> : null}
           {confirmable ? (
             <div className="hidden items-center gap-2 group-focus-within:flex group-hover:flex pointer-coarse:flex">
               <IconButton label={t('board.confirmId', { id: row.id })} disabled={busy} onClick={onConfirm}>

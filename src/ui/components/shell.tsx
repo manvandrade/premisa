@@ -1,80 +1,39 @@
-import { ChevronRight, Menu, Search } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Kbd } from '@/components/ui/kbd'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { AccountMenu } from '@/components/account-menu'
-import type { FolioFinding } from '@/lib/types'
-import { Sidebar, type ProjectSnapshot, type ScreenName, type TypeProgress } from '@/components/sidebar'
+import type { ProjectSnapshot, ScreenName } from '@/components/sidebar'
+import { Input } from '@/components/ui/input'
 import { useUi } from '@/lib/language'
-import type { ItemType, Reviewer } from '@/lib/types'
+import type { FolioFinding, Reviewer } from '@/lib/types'
 
 export function Shell({
   project,
   screen,
-  crumb,
-  activeType,
-  progress,
   reviewCount,
   snapshot,
   reviewer,
   query,
+  findings,
   onQuery,
   onNavigate,
-  onOpenType,
-  onFolio,
   children,
 }: {
   project: string
   screen: ScreenName
-  crumb: string
-  activeType: ItemType | null
-  progress: TypeProgress
   reviewCount: number
   snapshot: ProjectSnapshot | null
   reviewer: Reviewer | null
   query: string
+  findings?: FolioFinding[]
   onQuery: (query: string) => void
   onNavigate: (screen: ScreenName) => void
-  onOpenType: (type: ItemType) => void
-  findings?: FolioFinding[]
   onFolio?: () => void
   children: ReactNode
 }) {
   const { t } = useUi()
   const searchRef = useRef<HTMLInputElement>(null)
-  const [navOpen, setNavOpen] = useState(false)
-
-  // The sheet is only for narrow screens: close it if the window grows to desktop width.
-  useEffect(() => {
-    if (!navOpen) return
-    const desktop = window.matchMedia('(min-width: 1024px)')
-    const onResize = () => {
-      if (desktop.matches) setNavOpen(false)
-    }
-    desktop.addEventListener('change', onResize)
-    return () => desktop.removeEventListener('change', onResize)
-  }, [navOpen])
-
-  const sidebar = (
-    <Sidebar
-      project={project}
-      screen={screen}
-      activeType={activeType}
-      reviewCount={reviewCount}
-      snapshot={snapshot}
-      progress={progress}
-      onNavigate={(next) => {
-        setNavOpen(false)
-        onNavigate(next)
-      }}
-      onOpenType={(type) => {
-        setNavOpen(false)
-        onOpenType(type)
-      }}
-    />
-  )
+  const findingCount = findings?.length ?? 0
+  const total = snapshot ? snapshot.confirmed + snapshot.proposed + snapshot.errors : 0
+  const boardActive = screen === 'board' || screen === 'add' || screen === 'item' || screen === 'BR' || screen === 'AR' || screen === 'DT' || screen === 'HR'
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -88,54 +47,95 @@ export function Shell({
   }, [])
 
   return (
-    <div className="min-h-screen bg-background text-foreground lg:flex">
-      <div className="hidden w-72 shrink-0 lg:sticky lg:top-0 lg:block lg:h-screen">{sidebar}</div>
-      <Sheet open={navOpen} onOpenChange={setNavOpen}>
-        <SheetContent side="left" showCloseButton={false} aria-describedby={undefined} className="w-[min(288px,85vw)] gap-0 border-r-0 p-0 lg:hidden">
-          <SheetTitle className="sr-only">{t('nav.label')}</SheetTitle>
-          {sidebar}
-        </SheetContent>
-      </Sheet>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="relative sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3 md:px-6">
-          <Button variant="ghost" size="icon" className="-ml-1.5 lg:hidden" aria-label={t('nav.open')} aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
-            <Menu className="size-5" />
-          </Button>
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm sm:flex-none">
-            <span className="hidden truncate text-muted-foreground sm:inline" title={project}>
-              {project}
-            </span>
-            <ChevronRight size={14} className="hidden shrink-0 text-gray-300 sm:inline" />
-            <span className="truncate font-medium" title={crumb}>
-              {crumb}
-            </span>
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-30 grid min-h-14 grid-cols-1 items-center gap-3 border-b border-border bg-card px-4 py-2 md:px-6 lg:h-14 lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:py-0">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 border-0 bg-transparent p-0 text-md font-bold tracking-[-0.02em] text-foreground"
+            onClick={() => onNavigate('board')}
+          >
+            <span className="grid size-6 place-items-center rounded-sm bg-foreground text-xs font-bold text-card">P</span>
+            Premisa
+          </button>
+          <span className="truncate rounded-full border border-border bg-muted px-2 py-1 font-mono text-xs text-muted-foreground" title={project}>
+            {project}
+          </span>
+        </div>
+
+        <nav className="flex min-w-0 justify-start overflow-x-auto lg:justify-center" aria-label={t('nav.screens')}>
+          <div className="inline-flex items-center gap-1 rounded-md border border-border bg-muted p-1">
+            <Tab active={boardActive} onClick={() => onNavigate('board')}>
+              {t('nav.board')}
+            </Tab>
+            <Tab active={screen === 'review'} onClick={() => onNavigate('review')}>
+              {t('nav.review')}
+              {reviewCount > 0 ? (
+                <span
+                  className={`grid h-5 min-w-5 place-items-center rounded-sm px-1 font-mono text-xs font-semibold tabular-nums ${
+                    screen === 'review' ? 'bg-muted text-foreground' : 'bg-status-proposed-soft text-status-proposed-text'
+                  }`}
+                >
+                  {reviewCount}
+                </span>
+              ) : null}
+            </Tab>
+            <Tab active={screen === 'generate'} onClick={() => onNavigate('generate')}>
+              {t('nav.generateShort')}
+            </Tab>
           </div>
-          <div className="order-last flex min-w-0 basis-full items-center gap-2 sm:order-none sm:ml-auto sm:basis-auto">
-            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-              <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={searchRef}
-                value={query}
-                aria-label={t('nav.search')}
-                placeholder={t('nav.searchPlaceholder')}
-                className="w-full bg-white pr-3 pl-9 sm:w-64 sm:pr-12"
-                onChange={(event) => onQuery(event.target.value)}
-              />
-              <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 border border-border bg-gray-50 pointer-fine:sm:inline-flex">⌘K</Kbd>
-            </div>
-          </div>
-          <div className={onFolio ? 'mr-[calc(var(--folio-size)+var(--space-2))]' : undefined}>
-            <AccountMenu
-              reviewer={reviewer}
-              loaded={snapshot !== null}
-              onNavigate={onNavigate}
-              onSearch={() => searchRef.current?.focus()}
+        </nav>
+
+        <div className="flex min-w-0 items-center justify-end gap-3">
+          <div className="relative min-w-0 flex-1 lg:w-[200px] lg:flex-none">
+            <Input
+              ref={searchRef}
+              value={query}
+              aria-label={t('nav.search')}
+              placeholder={t('nav.searchPlaceholder')}
+              className="h-9 w-full bg-surface-subtle pr-8 pl-3 text-sm shadow-none lg:w-[200px]"
+              onChange={(event) => onQuery(event.target.value)}
             />
+            <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-sm border border-border bg-card px-1 font-mono text-xs text-text-muted">
+              ⌘K
+            </span>
           </div>
-          {onFolio ? <div className="folio-home-anchor" data-folio-anchor="home" aria-hidden="true" /> : null}
-        </header>
-        <main className="min-w-0 flex-1 bg-background px-4 py-5 md:px-6">{children}</main>
-      </div>
+          {snapshot ? (
+            <div className="hidden items-center gap-2 text-xs whitespace-nowrap text-muted-foreground xl:inline-flex">
+              <span>{t('topbar.confirmed', { confirmed: snapshot.confirmed, total })}</span>
+              {findingCount > 0 ? (
+                <span className="finding-pill">
+                  <span className="finding-dot" aria-hidden="true" />
+                  {t(findingCount === 1 ? 'topbar.finding.one' : 'topbar.finding.many', { count: findingCount })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+          <AccountMenu
+            reviewer={reviewer}
+            loaded={snapshot !== null}
+            onNavigate={onNavigate}
+            onSearch={() => searchRef.current?.focus()}
+          />
+          <div className="folio-home-anchor" data-folio-anchor="home" aria-hidden="true" />
+        </div>
+      </header>
+      <main className="mx-auto min-w-0 max-w-[1280px] bg-background px-4 py-4 md:px-6">{children}</main>
     </div>
+  )
+}
+
+function Tab({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-current={active ? 'page' : undefined}
+      className={`inline-flex h-8 items-center gap-2 rounded-sm px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 ${
+        active ? 'bg-card text-foreground shadow-sm' : 'bg-transparent text-muted-foreground hover:text-foreground'
+      }`}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   )
 }

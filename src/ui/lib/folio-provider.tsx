@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { FolioActor } from '@/components/folio-actor'
 import {
   followPointer,
+  read,
   restoreFromStepAside,
   scheduleBlink,
   setEyeMood,
@@ -13,7 +14,7 @@ import {
   stepAside,
   wake,
 } from '@/lib/folio-choreography'
-import { folioReducer, initialFolioState, type FolioState } from '@/lib/folio-machine'
+import { folioReducer, initialFolioState, type FolioEvent, type FolioState } from '@/lib/folio-machine'
 import { useUi } from '@/lib/language'
 
 const IDLE_MS = 20_000
@@ -21,9 +22,15 @@ const CALM_MS = 1500
 
 type FolioContextValue = {
   state: FolioState
+  dispatch: Dispatch<FolioEvent>
+  readBoard: () => void
 }
 
-const FolioContext = createContext<FolioContextValue>({ state: initialFolioState })
+const FolioContext = createContext<FolioContextValue>({
+  state: initialFolioState,
+  dispatch: () => undefined,
+  readBoard: () => undefined,
+})
 
 export function useFolio() {
   return useContext(FolioContext)
@@ -34,6 +41,16 @@ function homePoint(): { x: number; y: number } | null {
   if (!anchor) return null
   const rect = anchor.getBoundingClientRect()
   return { x: rect.left, y: rect.top }
+}
+
+async function waitForBoardCards(signal: AbortSignal): Promise<HTMLElement[]> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-board-card]')]
+    if (cards.length > 0) return cards
+    await new Promise((resolve) => window.setTimeout(resolve, 50))
+    if (signal.aborted) return []
+  }
+  return [...document.querySelectorAll<HTMLElement>('[data-board-card]')]
 }
 
 function prefersReducedMotion(): boolean {
@@ -53,9 +70,11 @@ export function FolioProvider({
   const { t } = useUi()
   const [state, dispatch] = useReducer(folioReducer, initialFolioState)
   const [actor, setActor] = useState<HTMLDivElement | null>(null)
+  const [manualRead, setManualRead] = useState(false)
   const loops = useRef<Array<() => void>>([])
   const sleepHandle = useRef<(() => void) | null>(null)
   const wasAside = useRef(false)
+  const scanning = state.mode === 'reading' || manualRead
   const found = Boolean(findings && findings.length > 0)
   const isHome = state.anchor === 'home' && (state.mode === 'watching' || state.mode === 'reading' || state.mode === 'sleeping')
 
@@ -120,7 +139,7 @@ export function FolioProvider({
       }
     }
 
-    if (state.mode === 'watching' && state.anchor === 'home') {
+    if (state.mode === 'watching' && state.anchor === 'home' && !manualRead) {
       setEyeMood(actor, 'normal')
       loops.current.push(startBreathing(pose, { reducedMotion: state.reducedMotion }))
       loops.current.push(scheduleBlink(actor, eyeEls, { reducedMotion: state.reducedMotion }))
@@ -128,7 +147,31 @@ export function FolioProvider({
     }
 
     return () => stopLoops()
-  }, [actor, state.anchor, state.mode, state.reducedMotion, stopLoops])
+  }, [actor, manualRead, state.anchor, state.mode, state.reducedMotion, stopLoops])
+
+  useEffect(() => {
+    if (!actor || !scanning) return
+    const eyes = actor.querySelector<HTMLElement>('.folio-eyes')
+    if (!eyes) return
+    const controller = new AbortController()
+    let cancelled = false
+
+    const run = async () => {
+      const cards = await waitForBoardCards(controller.signal)
+      if (cancelled || controller.signal.aborted) return
+      await read(eyes, cards, { reducedMotion: state.reducedMotion, signal: controller.signal })
+      if (cancelled || controller.signal.aborted) return
+      if (state.mode === 'reading') dispatch({ type: 'readDone' })
+      setManualRead(false)
+    }
+
+    void run()
+    return () => {
+      cancelled = true
+      controller.abort()
+      document.querySelectorAll('[data-board-card].is-reading').forEach((card) => card.classList.remove('is-reading'))
+    }
+  }, [actor, scanning, state.mode, state.reducedMotion])
 
   useEffect(() => {
     if (!actor) return
@@ -187,7 +230,16 @@ export function FolioProvider({
     }
   }, [actor, state.mode, state.reducedMotion])
 
-  const value = useMemo(() => ({ state }), [state])
+  const readBoard = useCallback(() => {
+    if (state.mode === 'reading' || manualRead) return
+    if (!state.boardRead && state.mode === 'watching' && state.anchor === 'home') {
+      dispatch({ type: 'boardOpened', firstTime: true })
+      return
+    }
+    if (state.anchor === 'home' && state.mode === 'watching') setManualRead(true)
+  }, [manualRead, state.anchor, state.boardRead, state.mode])
+
+  const value = useMemo(() => ({ state, dispatch, readBoard }), [readBoard, state])
   const moodLabel = t(found ? 'folio.state.found' : 'folio.state.idle')
 
   return (
