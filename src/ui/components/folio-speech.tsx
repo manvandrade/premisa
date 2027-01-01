@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { FolioAvatar } from '@/components/folio-avatar'
+import { useFolio } from '@/lib/folio-provider'
 import { useUi } from '@/lib/language'
 import type { FolioActionId, FolioFinding } from '@/lib/types'
 import { useState } from 'react'
@@ -18,38 +18,41 @@ export function FolioSpeech({
   onAction: (action: FolioActionId, finding: FolioFinding) => void
 }) {
   const { t } = useUi()
+  const folio = useFolio()
   const [index, setIndex] = useState(0)
   if (findings.length === 0) return null
   const current = findings[Math.min(index, findings.length - 1)]!
-  const mood = current.level === 'error' || current.level === 'warn' ? 'found' : 'idle'
   const actions = cardActions(current, itemId)
+  const speaking = folio.state.mode === 'speaking' || folio.state.mode === 'underlining'
 
   return (
-    <div className="mt-4 flex gap-3 rounded-lg border border-border bg-white px-3 py-2.5">
-      <FolioAvatar size={32} mood={mood} label={t(mood === 'found' ? 'folio.state.found' : 'folio.state.idle')} />
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-sm font-medium text-gray-900">
+    <div
+      data-folio-speech-row=""
+      className={`mt-4 flex items-start gap-3 rounded-lg border border-border bg-surface-subtle px-4 py-3 ${speaking ? 'folio-speech-active' : ''}`}
+    >
+      <div className="folio-speech-lane-box">
+        <div className="folio-speech-anchor" data-folio-anchor="card" aria-hidden="true" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
           Folio
-          <span
-            className={`size-2 rounded-full ${current.level === 'error' ? 'bg-status-error' : 'bg-warning'}`}
-            aria-hidden
-          />
+          <span className="finding-dot" aria-hidden="true" />
           {findings.length > 1 ? (
             <button
               type="button"
-              className="ml-auto text-xs font-normal text-gray-500"
+              className="ml-auto text-xs font-normal text-muted-foreground"
               onClick={() => setIndex((value) => (value + 1) % findings.length)}
             >
               {t('folio.position', { position: Math.min(index, findings.length - 1) + 1, total: findings.length })}
             </button>
           ) : null}
         </p>
-        <p className="mt-1 text-sm text-gray-700" aria-live="polite">
+        <p className="text-base leading-[1.45] text-foreground" aria-live="polite">
           {cardMessage(current, t)}
         </p>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {actions.map((action) => (
-            <Button key={action} variant="outline" size="touch" onClick={() => onAction(action, current)}>
+            <Button key={action} variant="outline" size="sm" onClick={() => onAction(action, current)}>
               {t(actionLabel(action))}
             </Button>
           ))}

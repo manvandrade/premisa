@@ -134,6 +134,20 @@ describe('ReviewScreen stacked order', () => {
   })
 })
 
+describe('ReviewScreen layout', () => {
+  it('shows the status tag once, next to the title, with room for the stamp', () => {
+    setup()
+    const detail = screen.getByRole('article', { name: 'Detail of AR-005' })
+    const tags = detail.querySelectorAll('[data-slot="badge"]')
+    const status = screen.getAllByText('Proposed')
+    expect(status).toHaveLength(1)
+    expect(detail.querySelector('[data-folio-stamp-slot]')).toBeTruthy()
+    expect(detail.querySelector('[data-folio-stamp-anchor]')).toBeTruthy()
+    expect(detail.querySelector('h2')?.nextElementSibling?.contains(status[0]!)).toBe(true)
+    expect(tags.length).toBeGreaterThan(0)
+  })
+})
+
 describe('ReviewScreen open source', () => {
   it('asks the server to open the cited source file', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ opened: true }), { status: 200, headers: { 'content-type': 'application/json' } }))
@@ -173,6 +187,11 @@ describe('ReviewScreen open source', () => {
     }
     render(<Harness />)
     const user = userEvent.setup()
+    expect(document.querySelector('[data-folio-source-line="focus"]')).toBeTruthy()
+    expect(document.querySelector('[data-folio-source-anchor="focus"]')).toBeTruthy()
+    expect(document.querySelector('[data-folio-highlight]')).toBeTruthy()
+    expect(document.querySelector('[data-folio-highlight-measure]')).toBeTruthy()
+    expect(document.querySelector('.source-line-gutter')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Open source' }))
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/sources/open',

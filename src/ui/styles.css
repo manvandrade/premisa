@@ -375,6 +375,122 @@ body {
   flex-shrink: 0;
 }
 
+.folio-speech-lane-box {
+  position: relative;
+  width: 52px;
+  min-height: var(--folio-size);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stamp-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-shrink: 0;
+  min-height: 44px;
+}
+
+.stamp-anchor {
+  width: var(--folio-size);
+  height: var(--folio-size);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.folio-stamp-target {
+  opacity: 0;
+}
+
+.folio-stamp-target.is-visible {
+  opacity: 1;
+}
+
+.source-block {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.source-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.source-path {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.source-body {
+  background: var(--surface-subtle);
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+
+.source-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.source-line-gutter {
+  width: var(--folio-size);
+  height: var(--folio-size);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.source-line-gutter-sm {
+  width: var(--folio-size);
+  flex-shrink: 0;
+}
+
+.source-lineno {
+  width: 24px;
+  text-align: right;
+  color: var(--text-muted);
+  user-select: none;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.source-code {
+  color: var(--text);
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.review-meta-grid {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  row-gap: var(--space-2);
+  column-gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--surface-muted);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 768px) {
+  .review-meta-grid {
+    grid-template-columns: 84px minmax(0, 1fr) 84px minmax(0, 1fr);
+  }
+}
+
 .decision-flow.react-flow,
 .decision-flow .react-flow__renderer,
 .decision-flow .react-flow__pane {

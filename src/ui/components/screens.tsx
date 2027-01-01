@@ -48,6 +48,7 @@ import { RowMenu } from '@/components/row-menu'
 import { apiFetch } from '@/lib/api'
 import { cardinalityLabel, missingContext } from '@/lib/format'
 import { presentItemDocument } from '@/lib/present-document'
+import { useFolio } from '@/lib/folio-provider'
 import { joinList, typeTitle } from '@/i18n'
 import { useUi } from '@/lib/language'
 import type { BoardData, BoardItem, ItemType, RejectedItem } from '@/lib/types'
@@ -98,7 +99,9 @@ export function ReviewScreen({
   onEdit: (id: string) => void
 }) {
   const { t, lang } = useUi()
+  const folio = useFolio()
   const rows = attention(data, lang)
+  const [stampHold, setStampHold] = useState<AttentionRow | null>(null)
   const [tab, setTab] = useState<ItemType | 'all'>('all')
   const [query, setQuery] = useState('')
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
@@ -109,7 +112,7 @@ export function ReviewScreen({
   const groups = groupRows(visible)
   const ordered = groups.flatMap((group) => group.rows)
   const orderedIds = ordered.map((row) => row.id)
-  const selected = ordered.find((row) => row.id === selectedId) ?? ordered[0] ?? null
+  const selected = stampHold ?? ordered.find((row) => row.id === selectedId) ?? ordered[0] ?? null
   const index = selected ? ordered.indexOf(selected) : -1
   const proposedRows = rows.filter((row) => row.tone === 'propuesto')
   const pendingIds = new Set(ordered.filter((row) => row.tone === 'propuesto').map((row) => row.id))
@@ -139,6 +142,22 @@ export function ReviewScreen({
           ? await onConfirm([row.id], supersedes)
           : await onConfirm([row.id])
         : await onDiscard([row.id])
+    if (ok && action === 'confirm' && folio.mounted) {
+      setStampHold({
+        ...row,
+        item: row.item ? { ...row.item, status: 'confirmado' } : row.item,
+      })
+      await new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined)))
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const mode = folio.getState().mode
+        if (mode === 'speaking' || mode === 'watching' || mode === 'reading') break
+        await new Promise((resolve) => window.setTimeout(resolve, 50))
+      }
+      const stamped = folio.waitForStamp()
+      folio.dispatch({ type: 'confirm' })
+      await stamped
+      setStampHold(null)
+    }
     if (ok && next) onSelect(next)
   }
 
@@ -208,11 +227,27 @@ export function ReviewScreen({
     return () => window.removeEventListener('resize', onResize)
   }, [selected?.id])
 
+  useEffect(() => {
+    if (!folio.mounted) return
+    if (!selected || stampHold) return
+    const findings = itemFindings(data, selected.id, dismissed)
+    if (findings.length === 0) {
+      folio.dispatch({ type: 'findingHidden' })
+      return
+    }
+    folio.dispatch({ type: 'findingShown', source: findings[0]?.anchor === 'source-line' })
+  }, [data, dismissed, folio.dispatch, folio.mounted, selected?.id, stampHold])
+
+  useEffect(() => {
+    if (!folio.mounted) return
+    return () => folio.dispatch({ type: 'findingHidden' })
+  }, [folio.dispatch, folio.mounted])
+
   if (missingContext(data.issues)) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('review.title')}</h1>
-        <div className="mt-5">
+        <h1 className="text-xl font-bold tracking-[-0.02em]">{t('review.title')}</h1>
+        <div className="mt-4">
           <MissingContextNotice />
         </div>
       </div>
@@ -229,8 +264,8 @@ export function ReviewScreen({
       <div className="flex flex-col @4xl:h-[calc(100dvh-6.375rem)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t('review.title')}</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-xl font-bold tracking-[-0.02em]">{t('review.title')}</h1>
+          <p className="mt-1 text-base text-muted-foreground">
             {t(proposedRows.length === 1 ? 'review.proposed.one' : 'review.proposed.many', { count: proposedRows.length })}
             {sources.length === 1 ? (
               <>
@@ -249,7 +284,7 @@ export function ReviewScreen({
           <div className="flex gap-2">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" size="touch" disabled={busy}>
+                <Button variant="danger" disabled={busy}>
                   {t('review.discardAll')}
                 </Button>
               </AlertDialogTrigger>
@@ -264,7 +299,7 @@ export function ReviewScreen({
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            <Button size="touch" disabled={busy} onClick={() => void bulk(proposedRows.map((row) => row.id), 'confirm')}>
+            <Button disabled={busy} onClick={() => void bulk(proposedRows.map((row) => row.id), 'confirm')}>
               <Check size={16} />
               {pendingId === '*' ? t('review.saving') : t('review.confirmCount', { count: proposedRows.length })}
             </Button>
@@ -277,22 +312,22 @@ export function ReviewScreen({
         </p>
       ) : null}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented label={t('review.filterType')} value={tab} options={tabs} onChange={setTab} />
-        <div className="relative w-full sm:w-80">
-          <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400" aria-hidden />
+        <div className="relative w-full sm:w-60">
+          <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted" aria-hidden />
           <Input
             type="search"
             aria-label={t('review.filterText')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('review.filterText')}
-            className="h-11 bg-white pl-9"
+            className="h-9 bg-surface-subtle pl-9"
           />
         </div>
       </div>
 
-      <div className="mt-4 grid min-h-0 flex-1 gap-4 @4xl:grid-cols-[minmax(16rem,27.5rem)_minmax(22rem,1fr)] @4xl:grid-rows-[minmax(0,1fr)]">
+      <div className="mt-4 grid min-h-0 flex-1 gap-5 @4xl:grid-cols-[360px_minmax(0,1fr)] @4xl:grid-rows-[minmax(0,1fr)]">
         <Card asChild className="order-2 flex min-h-0 min-w-0 flex-col overflow-hidden max-h-[70vh] @4xl:order-1 @4xl:max-h-none"><section aria-label={t('review.list')}>
           <div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-gray-100 bg-gray-50 px-4 py-2">
             <Label className="flex-1 cursor-pointer gap-3">
@@ -307,11 +342,11 @@ export function ReviewScreen({
             </Label>
             {checkedRows.length > 0 ? (
               <div className="flex gap-2">
-                <Button variant="outline" size="touch" disabled={busy} onClick={() => void bulk(checkedRows.map((row) => row.id), 'discard')}>
+                <Button variant="danger" disabled={busy} onClick={() => void bulk(checkedRows.map((row) => row.id), 'discard')}>
                   {t('review.discard')}
                 </Button>
                 {checkedProposed.length > 0 ? (
-                  <Button size="touch" disabled={busy} onClick={() => void bulk(checkedProposed, 'confirm')}>
+                  <Button disabled={busy} onClick={() => void bulk(checkedProposed, 'confirm')}>
                     {t('review.confirmCount', { count: checkedProposed.length })}
                   </Button>
                 ) : null}
@@ -319,7 +354,7 @@ export function ReviewScreen({
             ) : null}
           </div>
 
-          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-3">
             {ordered.length === 0 ? (
               <div className="p-4">
                 <EmptyNotice>{rows.length === 0 ? t('review.empty') : t('review.noFilter')}</EmptyNotice>
@@ -332,11 +367,11 @@ export function ReviewScreen({
               const groupLabel = group.type ? reviewTypeLabel(group.type, lang) : t('review.other')
               return (
                 <div key={key} role="group" aria-label={groupLabel}>
-                  <div className="sticky top-0 z-10 flex min-h-11 items-center justify-between gap-2 border-b border-gray-100 bg-white px-4 text-sm">
-                    <Button variant="ghost" className="-ml-2 h-11 px-2 hover:bg-transparent" onClick={() => toggleGroup(key)} aria-expanded={!isCollapsed}>
-                      <ChevronDown size={16} className={`text-gray-500 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} aria-hidden />
+                  <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-card px-2 py-1 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+                    <Button variant="ghost" className="-ml-2 h-8 px-2 hover:bg-transparent" onClick={() => toggleGroup(key)} aria-expanded={!isCollapsed}>
+                      <ChevronDown size={16} className={`text-muted-foreground ${isCollapsed ? '-rotate-90' : ''}`} aria-hidden />
                       {groupLabel}
-                      <span className="font-normal text-gray-400">{group.rows.length}</span>
+                      <span className="font-normal text-text-muted">{group.rows.length}</span>
                     </Button>
                     {groupProposed.length > 0 ? (
                       <Button variant="link" className="h-11 px-1 text-gray-900 underline" disabled={busy} onClick={() => void bulk(groupProposed, 'confirm')}>
@@ -350,8 +385,8 @@ export function ReviewScreen({
                         <li
                           key={row.id}
                           data-row={row.id}
-                          className={`flex min-h-11 items-center gap-3 border-b border-gray-100 px-4 text-sm ${
-                            selected?.id === row.id ? 'bg-gray-100' : 'hover:bg-gray-50'
+                          className={`my-1 flex items-center gap-2 rounded-md border px-3 py-3 text-sm ${
+                            selected?.id === row.id ? 'border-border bg-muted' : 'border-transparent hover:bg-surface-subtle'
                           }`}
                         >
                           <Checkbox
@@ -364,7 +399,7 @@ export function ReviewScreen({
                             variant="surface"
                             size="auto"
                             aria-current={selected?.id === row.id ? 'true' : undefined}
-                            className="min-h-11 min-w-0 flex-1 shrink gap-2.5 rounded-none"
+                            className="min-w-0 flex-1 shrink gap-2 rounded-none"
                             onClick={() => {
                               onSelect(row.id)
                               // When list and detail are stacked, bring the detail into view.
@@ -379,9 +414,9 @@ export function ReviewScreen({
                             }}
                           >
                             <IdPill id={row.id} />
-                            <span className="min-w-0 flex-1 truncate text-gray-900">{row.title}</span>
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{row.title}</span>
                             {itemFindings(data, row.id, dismissed).length > 0 ? (
-                              <span className="size-1.5 shrink-0 rounded-full bg-warning" title={t('folio.findingDot')} aria-label={t('folio.findingDot')} />
+                              <span className="finding-dot" title={t('folio.findingDot')} aria-label={t('folio.findingDot')} />
                             ) : null}
                             {row.tone === 'error' ? (
                               <span className="shrink-0 text-xs font-medium text-status-error-text">{t('review.errorLine', { line: row.line })}</span>
@@ -397,7 +432,7 @@ export function ReviewScreen({
               )
             })}
           </div>
-          <p className="border-t border-gray-100 px-4 py-3 text-xs text-gray-400 pointer-coarse:hidden">
+          <p className="border-t border-border bg-surface-subtle px-4 py-3 text-xs text-muted-foreground pointer-coarse:hidden">
             {t('review.shortcuts')}
           </p>
         </section></Card>
@@ -421,6 +456,7 @@ export function ReviewScreen({
             onMerge={(ids) => void bulk(ids, 'discard')}
             dismissed={dismissed}
             onDismiss={(finding) => setDismissed((current) => new Set([...current, findingKey(finding)]))}
+            stamping={Boolean(stampHold)}
           />
         ) : (
           <Card asChild className="order-1 p-6 text-sm text-gray-500 @4xl:order-2"><p>
@@ -490,6 +526,7 @@ function ReviewDetail({
   onMerge,
   dismissed,
   onDismiss,
+  stamping,
 }: {
   data: BoardData
   row: AttentionRow
@@ -508,12 +545,14 @@ function ReviewDetail({
   onMerge: (ids: string[]) => void
   dismissed: Set<string>
   onDismiss: (finding: FolioFinding) => void
+  stamping: boolean
 }) {
   const { t, lang } = useUi()
   const item = row.item
   const actions = reviewRowActions(row)
-  const busy = pendingId !== null
+  const busy = pendingId !== null || stamping
   const confirming = pendingId === row.id
+  const stamped = stamping || item?.status === 'confirmado'
   const detailRef = useCrossfade<HTMLElement>(row.id)
   const findings = itemFindings(data, row.id, dismissed)
   const [supersedeIds, setSupersedeIds] = useState<Set<string>>(() => new Set())
@@ -533,47 +572,52 @@ function ReviewDetail({
   return (
     <Card asChild className="@container order-1 min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5 @4xl:order-2"><article ref={detailRef} id="review-detail" aria-label={t('review.detail', { id: row.id })}>
       <header>
-        {/* Same layout for every item: meta and navigation on one row, title below, actions after. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <IdPill id={row.id} />
             <span className="min-w-0 break-words">{row.kind}</span>
-            <StatusTag tone={row.tone} />
           </p>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <span className="mr-1 font-mono text-xs whitespace-nowrap text-gray-500 tabular-nums" aria-live="polite">
-              {t('review.position', { position, total })}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <span className="mr-1 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums" aria-live="polite">
+              {t('review.position', { position: Math.max(position, 1), total: Math.max(total, 1) })}
             </span>
-            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label={t('review.prev')} disabled={!onPrevious} onClick={onPrevious}>
+            <Button variant="outline" size="icon" aria-label={t('review.prev')} disabled={!onPrevious || stamping} onClick={onPrevious}>
               <ArrowUp size={16} />
             </Button>
-            <Button variant="outline" size="icon" className="pointer-coarse:size-11" aria-label={t('review.next')} disabled={!onNext} onClick={onNext}>
+            <Button variant="outline" size="icon" aria-label={t('review.next')} disabled={!onNext || stamping} onClick={onNext}>
               <ArrowDown size={16} />
             </Button>
           </div>
         </div>
-        <h2 className="mt-3 text-lg leading-snug font-semibold tracking-tight break-words text-gray-900 @xl:text-xl">{row.title}</h2>
+        <div className="mt-3 flex items-start justify-between gap-4">
+          <h2 className="min-w-0 flex-1 text-lg leading-[1.3] font-bold tracking-[-0.02em] break-words text-foreground">{row.title}</h2>
+          <div className="stamp-slot" data-folio-stamp-slot="">
+            <div className="stamp-anchor" data-folio-stamp-anchor="" aria-hidden="true" />
+            {stamped ? (
+              <span className="folio-stamp-target" data-folio-stamp-tag="">
+                <StatusTag tone="confirmado" />
+              </span>
+            ) : (
+              <StatusTag tone={row.tone} />
+            )}
+          </div>
+        </div>
         {item ? (
-          <div className="mt-4 grid grid-cols-2 gap-2 @md:flex @md:flex-wrap @md:justify-end">
-            {actions.discard ? (
-              <Button variant="outline" size="touch" disabled={busy} onClick={onDiscard}>
-                {t('review.discard')}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {actions.confirm ? (
+              <Button disabled={busy} onClick={() => onConfirm(marked.length > 0 ? marked : undefined)}>
+                <Check size={16} />
+                {confirming ? t('review.confirming') : marked.length > 0 ? t('review.confirmSupersede') : t('review.confirmContinue')}
               </Button>
             ) : null}
             {actions.edit ? (
-              <Button variant="outline" size="touch" onClick={onEdit}>
+              <Button variant="outline" disabled={stamping} onClick={onEdit}>
                 {t('review.edit')}
               </Button>
             ) : null}
-            {actions.confirm ? (
-              <Button
-                size="touch"
-                className="col-span-2 -order-1 justify-center @md:order-none"
-                disabled={busy}
-                onClick={() => onConfirm(marked.length > 0 ? marked : undefined)}
-              >
-                <Check size={16} />
-                {confirming ? t('review.confirming') : marked.length > 0 ? t('review.confirmSupersede') : t('review.confirmContinue')}
+            {actions.discard ? (
+              <Button variant="danger" disabled={busy} onClick={onDiscard}>
+                {t('review.discard')}
               </Button>
             ) : null}
           </div>
@@ -667,11 +711,11 @@ function ReviewDetail({
                 icon={<CircleAlert size={18} />}
                 actions={
                   <>
-                    <Button variant="outline" size="touch" onClick={() => onKeepApart(siblings)}>
+                    <Button variant="outline" onClick={() => onKeepApart(siblings)}>
                       {t('review.keepApart')}
                     </Button>
                     <Button
-                      variant="outline" size="touch"
+                      variant="outline"
                       disabled={busy}
                       title={t('review.mergeTitle', { id: row.id, ids: joinList(lang, siblings) })}
                       onClick={() => onMerge(siblings)}
@@ -686,31 +730,33 @@ function ReviewDetail({
             </div>
           ) : null}
 
-          <div className="mt-5 text-sm">
-            <SeverityDetail item={item} />
-            <Detail label={t('field.scope')} value={scopeText(item.scope, lang)} />
-            <Detail label={t('field.origin')} value={item.origin} />
-            <Detail label={t('field.definition')} value={item.definition} />
-            <Detail label={t('field.decision')} value={item.decision} />
-            <Detail label={t('field.reason')} value={item.reason} />
-            <Detail label={t('field.rejected')} value={item.rejectedAlternative} />
-            <Detail label={t('field.layer')} value={item.layer} />
-            <Detail label={t('field.kind')} value={item.kind ? t(item.kind === 'patron' ? 'kind.patronTitle' : 'kind.capaTitle') : undefined} />
+          <dl className="review-meta-grid mt-4">
+            <ReviewMetaSeverity item={item} />
+            <ReviewMeta label={t('field.scope')} value={scopeText(item.scope, lang)} />
+            <ReviewMeta label={t('field.origin')} value={item.origin} />
+            <ReviewMeta label={t('field.definition')} value={item.definition} />
+            <ReviewMeta label={t('field.decision')} value={item.decision} />
+            <ReviewMeta label={t('field.reason')} value={item.reason} />
+            <ReviewMeta label={t('field.rejected')} value={item.rejectedAlternative} />
+            <ReviewMeta label={t('field.layer')} value={item.layer} />
+            <ReviewMeta label={t('field.kind')} value={item.kind ? t(item.kind === 'patron' ? 'kind.patronTitle' : 'kind.capaTitle') : undefined} />
             {item.stance ? (
-              <div className={detailRowClass}>
-                <span className="text-gray-400">{t('field.stance')}</span>
-                <StanceTag stance={item.stance} />
-              </div>
+              <>
+                <dt className="font-medium text-muted-foreground">{t('field.stance')}</dt>
+                <dd className="min-w-0">
+                  <StanceTag stance={item.stance} />
+                </dd>
+              </>
             ) : null}
-            <Detail label={t('field.flow')} value={item.flow ? `${item.flow}${item.order !== undefined ? ` · ${item.order}` : ''}` : undefined} />
-            <Detail label={t('field.command')} value={item.command} />
-            <div className={detailRowClass}>
-              <span className="text-gray-400">{t('field.file')}</span>
-              <Button variant="link" size="auto" className="min-w-0 justify-start font-mono text-[13px] font-normal break-all text-gray-700" onClick={() => onOpenItem(item.id)}>
+            <ReviewMeta label={t('field.flow')} value={item.flow ? `${item.flow}${item.order !== undefined ? ` · ${item.order}` : ''}` : undefined} />
+            <ReviewMeta label={t('field.command')} value={item.command} />
+            <dt className="font-medium text-muted-foreground">{t('field.file')}</dt>
+            <dd className="min-w-0">
+              <Button variant="link" size="auto" className="min-w-0 justify-start font-mono text-xs font-normal break-all text-foreground" onClick={() => onOpenItem(item.id)}>
                 {itemPath(item.id)}
               </Button>
-            </div>
-          </div>
+            </dd>
+          </dl>
 
           {item.fields ? <FieldTable item={item} /> : null}
           {item.when && item.then ? (
@@ -1643,19 +1689,13 @@ function SourceBlock({ item }: { item: BoardItem }) {
     setOpenError(null)
   }, [item.id])
   if (!preview) return null
-  // Gutter as wide as the longest line number, so 2- and 3-digit files keep the same left edge.
-  const gutter = `${String(Math.max(...preview.lines.map((line) => line.number), 0)).length}ch`
   return (
-    <div className="mt-5 min-w-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-        <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-semibold text-gray-900">{t('field.source')}</span>
-          <span className="min-w-0 break-all text-gray-500">{PROJECT_DIR}/{preview.file}:{preview.focus}</span>
-        </p>
+    <div className="source-block mt-4 min-w-0">
+      <div className="source-head">
+        <p className="source-path min-w-0 break-all">{PROJECT_DIR}/{preview.file}:{preview.focus}</p>
         <Button
-          variant="link"
-          size="auto"
-          className="gap-1 text-gray-900"
+          variant="outline"
+          size="sm"
           onClick={() => {
             setOpenError(null)
             void apiFetch('/api/sources/open', {
@@ -1666,17 +1706,34 @@ function SourceBlock({ item }: { item: BoardItem }) {
           }}
         >
           <ExternalLink size={14} />
-          <span className="underline underline-offset-2">{t('review.openSource')}</span>
+          {t('review.openSource')}
         </Button>
       </div>
-      {openError ? <p role="alert" className="mt-2 text-sm text-alert-error-text">{openError}</p> : null}
-      <pre id={`origen-${item.id}`} className="mt-3 max-w-full min-w-0 overflow-x-auto rounded-lg bg-gray-100 py-2 font-mono text-[13px] leading-6 text-gray-900">
-        {preview.lines.map((line) => (
-          <div key={line.number} className={`border-l-2 px-4 ${line.number === preview.focus ? 'border-source-focus-border bg-source-focus' : 'border-transparent'}`}>
-            <span className="mr-4 inline-block text-right text-gray-400 tabular-nums" style={{ width: gutter }}>{line.number}</span>
-            {line.text}
-          </div>
-        ))}
+      {openError ? <p role="alert" className="px-4 py-2 text-sm text-alert-error-text">{openError}</p> : null}
+      <pre id={`origen-${item.id}`} className="source-body max-w-full min-w-0 overflow-x-auto">
+        {preview.lines.map((line) => {
+          const focus = line.number === preview.focus
+          return (
+            <div key={line.number} className="source-line" {...(focus ? { 'data-folio-source-line': 'focus' } : {})}>
+              {focus ? (
+                <div className="source-line-gutter" data-folio-source-anchor="focus" aria-hidden="true" />
+              ) : (
+                <div className="source-line-gutter-sm" aria-hidden="true" />
+              )}
+              <span className="source-lineno">{line.number}</span>
+              <span className="source-code">
+                {focus ? (
+                  <span className="folio-highlight-wrap" data-folio-highlight-measure="">
+                    <span className="folio-highlight" data-folio-highlight="" aria-hidden="true" />
+                    <span className="folio-highlight-text">{line.text}</span>
+                  </span>
+                ) : (
+                  line.text
+                )}
+              </span>
+            </div>
+          )
+        })}
       </pre>
     </div>
   )
@@ -1719,6 +1776,29 @@ function Detail({ label, value }: { label: string; value?: string }) {
       <span className="text-gray-400">{label}</span>
       <span className="min-w-0 break-words">{value}</span>
     </div>
+  )
+}
+
+function ReviewMeta({ label, value }: { label: string; value?: string }) {
+  if (!value) return null
+  return (
+    <>
+      <dt className="font-medium text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words text-foreground">{value}</dd>
+    </>
+  )
+}
+
+function ReviewMetaSeverity({ item }: { item: BoardItem }) {
+  const { t } = useUi()
+  return (
+    <>
+      <dt className="font-medium text-muted-foreground">{t('field.severity')}</dt>
+      <dd className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <SeverityTag severity={item.severity} />
+        {item.severityMissing ? <span className="text-xs break-words text-muted-foreground">{t('field.severityMissing')}</span> : null}
+      </dd>
+    </>
   )
 }
 

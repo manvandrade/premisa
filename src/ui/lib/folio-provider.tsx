@@ -10,11 +10,16 @@ import {
   setPositionImmediate,
   setTone,
   sleep,
+  speak,
+  stamp,
   startBreathing,
   stepAside,
+  travel,
+  underline,
   wake,
+  type ChoreographyHandle,
 } from '@/lib/folio-choreography'
-import { folioReducer, initialFolioState, type FolioEvent, type FolioState } from '@/lib/folio-machine'
+import { folioReducer, initialFolioState, type FolioAnchor, type FolioEvent, type FolioState } from '@/lib/folio-machine'
 import { useUi } from '@/lib/language'
 
 const IDLE_MS = 20_000
@@ -24,23 +29,63 @@ type FolioContextValue = {
   state: FolioState
   dispatch: Dispatch<FolioEvent>
   readBoard: () => void
+  waitForStamp: () => Promise<void>
+  getState: () => FolioState
+  mounted: boolean
 }
 
 const FolioContext = createContext<FolioContextValue>({
   state: initialFolioState,
   dispatch: () => undefined,
   readBoard: () => undefined,
+  waitForStamp: async () => undefined,
+  getState: () => initialFolioState,
+  mounted: false,
 })
 
 export function useFolio() {
   return useContext(FolioContext)
 }
 
-function homePoint(): { x: number; y: number } | null {
-  const anchor = document.querySelector<HTMLElement>('[data-folio-anchor="home"]')
+function pointOf(selector: string): { x: number; y: number } | null {
+  const anchor = document.querySelector<HTMLElement>(selector)
   if (!anchor) return null
   const rect = anchor.getBoundingClientRect()
   return { x: rect.left, y: rect.top }
+}
+
+function homePoint(): { x: number; y: number } | null {
+  return pointOf('[data-folio-anchor="home"]')
+}
+
+function anchorPoint(anchor: FolioAnchor): { x: number; y: number } | null {
+  if (anchor === 'home') return homePoint()
+  if (anchor === 'card') return pointOf('[data-folio-anchor="card"]')
+  if (anchor === 'source-line') {
+    return pointOf('[data-folio-source-anchor="focus"]') ?? pointOf('[data-folio-source-line="focus"]')
+  }
+  if (anchor === 'generate') return pointOf('[data-folio-anchor="generate"]')
+  return null
+}
+
+async function waitForPoint(anchor: FolioAnchor, signal: AbortSignal): Promise<{ x: number; y: number } | null> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const point = anchorPoint(anchor)
+    if (point) return point
+    await new Promise((resolve) => window.setTimeout(resolve, 50))
+    if (signal.aborted) return null
+  }
+  return anchorPoint(anchor)
+}
+
+async function waitForSelector(selector: string, signal: AbortSignal): Promise<{ x: number; y: number } | null> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const point = pointOf(selector)
+    if (point) return point
+    await new Promise((resolve) => window.setTimeout(resolve, 50))
+    if (signal.aborted) return null
+  }
+  return pointOf(selector)
 }
 
 async function waitForBoardCards(signal: AbortSignal): Promise<HTMLElement[]> {
@@ -69,26 +114,34 @@ export function FolioProvider({
 }) {
   const { t } = useUi()
   const [state, dispatch] = useReducer(folioReducer, initialFolioState)
+  const stateRef = useRef(state)
+  stateRef.current = state
   const [actor, setActor] = useState<HTMLDivElement | null>(null)
   const [manualRead, setManualRead] = useState(false)
   const loops = useRef<Array<() => void>>([])
   const sleepHandle = useRef<(() => void) | null>(null)
+  const speakHandle = useRef<ChoreographyHandle | null>(null)
+  const stampWaiters = useRef<Array<() => void>>([])
+  const wasStamping = useRef(false)
   const wasAside = useRef(false)
   const scanning = state.mode === 'reading' || manualRead
   const found = Boolean(findings && findings.length > 0)
   const isHome = state.anchor === 'home' && (state.mode === 'watching' || state.mode === 'reading' || state.mode === 'sleeping')
 
+  const parkAnchor = useCallback(
+    (anchor: FolioAnchor) => {
+      if (!actor) return
+      const point = anchorPoint(anchor)
+      if (!point) return
+      setPositionImmediate(actor, point)
+    },
+    [actor],
+  )
+
   const stopLoops = useCallback(() => {
     for (const stop of loops.current) stop()
     loops.current = []
   }, [])
-
-  const parkHome = useCallback(() => {
-    if (!actor) return
-    const point = homePoint()
-    if (!point) return
-    setPositionImmediate(actor, point)
-  }, [actor])
 
   useEffect(() => {
     dispatch({ type: 'setReducedMotion', value: prefersReducedMotion() })
@@ -101,9 +154,10 @@ export function FolioProvider({
 
   useEffect(() => {
     if (!actor) return
-    parkHome()
+    if (state.mode !== 'traveling' && state.mode !== 'stamping') parkAnchor(state.anchor)
     const onResize = () => {
-      if (state.anchor === 'home' && (state.mode === 'watching' || state.mode === 'reading' || state.mode === 'sleeping')) parkHome()
+      if (state.mode === 'traveling' || state.mode === 'stamping') return
+      parkAnchor(state.anchor)
     }
     window.addEventListener('resize', onResize)
     window.addEventListener('scroll', onResize, true)
@@ -111,7 +165,7 @@ export function FolioProvider({
       window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', onResize, true)
     }
-  }, [actor, parkHome, state.anchor, state.mode])
+  }, [actor, parkAnchor, state.anchor, state.mode])
 
   useEffect(() => {
     if (!actor) return
@@ -230,6 +284,139 @@ export function FolioProvider({
     }
   }, [actor, state.mode, state.reducedMotion])
 
+  useEffect(() => {
+    if (!actor || state.mode !== 'traveling' || !state.destination) return
+    const pose = actor.querySelector<HTMLElement>('.folio-pose')
+    const eyes = actor.querySelector<HTMLElement>('.folio-eyes')
+    if (!pose) return
+    const controller = new AbortController()
+    let cancelled = false
+
+    const run = async () => {
+      const to = await waitForPoint(state.destination!, controller.signal)
+      if (cancelled || controller.signal.aborted || !to) return
+      const ok = await travel(actor, pose, actor.getBoundingClientRect(), to, {
+        eyesEl: eyes,
+        reducedMotion: state.reducedMotion,
+        signal: controller.signal,
+      })
+      if (cancelled || controller.signal.aborted || !ok) return
+      dispatch({ type: 'arrived' })
+    }
+
+    void run()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [actor, state.destination, state.mode, state.reducedMotion])
+
+  useEffect(() => {
+    if (!actor || state.mode !== 'speaking') return
+    const pose = actor.querySelector<HTMLElement>('.folio-pose')
+    if (!pose) return
+    const cardEl = document.querySelector<HTMLElement>('[data-folio-speech-row]')
+    speakHandle.current?.cancel()
+    speakHandle.current = speak(actor, pose, {
+      cardEl,
+      speakingClass: 'folio-speech-active',
+      reducedMotion: state.reducedMotion,
+    })
+    return () => {
+      speakHandle.current?.cancel()
+      speakHandle.current = null
+      cardEl?.classList.remove('folio-speech-active')
+    }
+  }, [actor, state.mode, state.reducedMotion])
+
+  useEffect(() => {
+    if (!actor || state.mode !== 'underlining') return
+    const eyes = actor.querySelector<HTMLElement>('.folio-eyes')
+    const highlightEl = document.querySelector<HTMLElement>('[data-folio-highlight]')
+    const measureEl = document.querySelector<HTMLElement>('[data-folio-highlight-measure]')
+    const controller = new AbortController()
+    let cancelled = false
+
+    const run = async () => {
+      if (highlightEl) {
+        await underline(highlightEl, {
+          measureEl,
+          actorEl: actor,
+          eyesEl: eyes,
+          reducedMotion: state.reducedMotion,
+          signal: controller.signal,
+        })
+      }
+      if (cancelled || controller.signal.aborted) return
+      dispatch({ type: 'underlineDone' })
+    }
+
+    void run()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [actor, state.mode, state.reducedMotion])
+
+  useEffect(() => {
+    if (!actor || state.mode !== 'stamping') return
+    const pose = actor.querySelector<HTMLElement>('.folio-pose')
+    if (!pose) return
+    const controller = new AbortController()
+    let cancelled = false
+
+    const run = async () => {
+      const stampPoint = (await waitForSelector('[data-folio-stamp-anchor]', controller.signal)) ?? anchorPoint('card')
+      if (stampPoint) {
+        await travel(actor, pose, actor.getBoundingClientRect(), stampPoint, {
+          eyesEl: actor.querySelector<HTMLElement>('.folio-eyes'),
+          reducedMotion: state.reducedMotion,
+          signal: controller.signal,
+        })
+      }
+      if (cancelled || controller.signal.aborted) return
+      const tagEl = document.querySelector<HTMLElement>('[data-folio-stamp-tag]')
+      await stamp(pose, tagEl, { actorEl: actor, reducedMotion: state.reducedMotion, signal: controller.signal })
+      if (cancelled || controller.signal.aborted) return
+      dispatch({ type: 'stampDone', nextFinding: false })
+    }
+
+    void run()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [actor, state.mode, state.reducedMotion])
+
+  useEffect(() => {
+    if (state.mode === 'stamping') {
+      wasStamping.current = true
+      return
+    }
+    if (!wasStamping.current) return
+    wasStamping.current = false
+    const waiters = stampWaiters.current.splice(0)
+    for (const waiter of waiters) waiter()
+  }, [state.mode])
+
+  const waitForStamp = useCallback(() => {
+    return new Promise<void>((resolve) => {
+      let settled = false
+      const finish = () => {
+        if (settled) return
+        settled = true
+        resolve()
+      }
+      stampWaiters.current.push(finish)
+      window.setTimeout(() => {
+        if (!wasStamping.current && stateRef.current.mode !== 'stamping') finish()
+      }, 400)
+      window.setTimeout(finish, 8000)
+    })
+  }, [])
+
+  const getState = useCallback(() => stateRef.current, [])
+
   const readBoard = useCallback(() => {
     if (state.mode === 'reading' || manualRead) return
     if (!state.boardRead && state.mode === 'watching' && state.anchor === 'home') {
@@ -239,7 +426,10 @@ export function FolioProvider({
     if (state.anchor === 'home' && state.mode === 'watching') setManualRead(true)
   }, [manualRead, state.anchor, state.boardRead, state.mode])
 
-  const value = useMemo(() => ({ state, dispatch, readBoard }), [readBoard, state])
+  const value = useMemo(
+    () => ({ state, dispatch, readBoard, waitForStamp, getState, mounted: true }),
+    [getState, readBoard, state, waitForStamp],
+  )
   const moodLabel = t(found ? 'folio.state.found' : 'folio.state.idle')
 
   return (
