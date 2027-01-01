@@ -40,6 +40,8 @@ import {
   type AttentionRow,
 } from '@/lib/attention'
 import { confirmedOverlaps, sameLineGroups } from '../../core/review-checks'
+import { FolioSpeech, findingKey } from '@/components/folio-speech'
+import type { FolioActionId, FolioFinding } from '@/lib/types'
 import { nextPendingId, reviewKeyAction } from '@/lib/review-keys'
 import { AmberNotice, Segmented, SelectionStrip } from '@/components/controls'
 import { RowMenu } from '@/components/row-menu'
@@ -102,6 +104,7 @@ export function ReviewScreen({
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const [kept, setKept] = useState<Set<string>>(() => new Set())
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set())
   const visible = rows.filter((row) => (tab === 'all' || rowType(row) === tab) && matchesQuery(row, query))
   const groups = groupRows(visible)
   const ordered = groups.flatMap((group) => group.rows)
@@ -377,6 +380,9 @@ export function ReviewScreen({
                           >
                             <IdPill id={row.id} />
                             <span className="min-w-0 flex-1 truncate text-gray-900">{row.title}</span>
+                            {itemFindings(data, row.id, dismissed).length > 0 ? (
+                              <span className="size-1.5 shrink-0 rounded-full bg-warning" title={t('folio.findingDot')} aria-label={t('folio.findingDot')} />
+                            ) : null}
                             {row.tone === 'error' ? (
                               <span className="shrink-0 text-xs font-medium text-status-error-text">{t('review.errorLine', { line: row.line })}</span>
                             ) : (
@@ -413,6 +419,8 @@ export function ReviewScreen({
             onDiscard={() => void act(selected, 'discard')}
             onKeepApart={(ids) => setKept((current) => new Set([...current, ...ids.map((id) => pairKey(selected.id, id))]))}
             onMerge={(ids) => void bulk(ids, 'discard')}
+            dismissed={dismissed}
+            onDismiss={(finding) => setDismissed((current) => new Set([...current, findingKey(finding)]))}
           />
         ) : (
           <Card asChild className="order-1 p-6 text-sm text-gray-500 @4xl:order-2"><p>
@@ -480,6 +488,8 @@ function ReviewDetail({
   onDiscard,
   onKeepApart,
   onMerge,
+  dismissed,
+  onDismiss,
 }: {
   data: BoardData
   row: AttentionRow
@@ -496,26 +506,30 @@ function ReviewDetail({
   onDiscard: () => void
   onKeepApart: (ids: string[]) => void
   onMerge: (ids: string[]) => void
+  dismissed: Set<string>
+  onDismiss: (finding: FolioFinding) => void
 }) {
   const { t, lang } = useUi()
   const item = row.item
   const actions = reviewRowActions(row)
   const busy = pendingId !== null
   const confirming = pendingId === row.id
-  const refs = item ? referenceIds(item) : []
-  const missing = item ? missingRefs(data, item) : []
   const detailRef = useCrossfade<HTMLElement>(row.id)
+  const findings = itemFindings(data, row.id, dismissed)
   const [supersedeIds, setSupersedeIds] = useState<Set<string>>(() => new Set())
   useEffect(() => {
     setSupersedeIds(new Set())
   }, [row.id])
   const marked = overlaps.filter((id) => supersedeIds.has(id))
-  const referenceLabel =
-    refs.length === 0
-      ? t('review.refsOk')
-      : missing.length === 0
-        ? t('review.refsExist', { ids: joinList(lang, refs) })
-        : t('review.refsMissing', { ids: joinList(lang, missing) })
+  const folioRow =
+    findings.length > 0 ? (
+      <FolioSpeech
+        key={row.id}
+        findings={findings}
+        itemId={row.id}
+        onAction={(action, finding) => handleFolioAction(action, finding, { onOpenItem, onDismiss, rowId: row.id })}
+      />
+    ) : null
   return (
     <Card asChild className="@container order-1 min-h-0 min-w-0 scroll-mt-32 overflow-y-auto p-4 sm:p-5 @4xl:order-2"><article ref={detailRef} id="review-detail" aria-label={t('review.detail', { id: row.id })}>
       <header>
@@ -566,6 +580,8 @@ function ReviewDetail({
         ) : null}
       </header>
 
+      {folioRow}
+
       {row.tone === 'error' ? (
         <Alert variant="error" className="mt-4 px-3 py-2">
           <AlertDescription>
@@ -574,18 +590,6 @@ function ReviewDetail({
         </Alert>
       ) : item ? (
         <>
-          <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-gray-100 px-3 py-2.5 text-sm text-gray-700">
-            <li className="inline-flex items-center gap-1.5"><Check size={14} /> {t('review.formatOk')}</li>
-            <li className="inline-flex items-center gap-1.5">
-              {duplicateTitle(data, item) ? <X size={14} className="text-status-error" /> : <Check size={14} />}
-              {duplicateTitle(data, item) ? t('review.duplicate') : t('review.noDuplicate')}
-            </li>
-            <li className="inline-flex items-center gap-1.5">
-              {missing.length === 0 ? <Check size={14} /> : <X size={14} className="text-status-error" />}
-              {referenceLabel}
-            </li>
-          </ul>
-
           {item.status === 'propuesto' && overlaps.length > 0 ? (
             <div className="mt-4">
               <AmberNotice icon={<CircleAlert size={18} />}>
@@ -1753,19 +1757,30 @@ function titleOf(data: BoardData, id: string): string {
   return data.items.find((item) => item.id === id)?.title ?? id
 }
 
-function referenceIds(item: BoardItem): string[] {
-  const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? [])]
-  return [...new Set(refs.filter((ref) => /^[A-Z]{2,4}-\d{3}$/.test(ref)))]
+function itemFindings(data: BoardData, itemId: string, dismissed: Set<string>): FolioFinding[] {
+  return (data.findings ?? []).filter((finding) => finding.itemId === itemId && !dismissed.has(findingKey(finding)))
 }
 
-function duplicateTitle(data: BoardData, item: BoardItem): boolean {
-  return data.items.some((entry) => entry.id !== item.id && entry.title === item.title)
-}
-
-function missingRefs(data: BoardData, item: BoardItem): string[] {
-  const known = new Set(data.items.map((entry) => entry.id))
-  const refs = [...(item.related ?? []), ...(item.relations ?? []).map((relation) => relation.target), ...(item.appliesTo ?? []).filter((value) => /^[A-Z]{2,4}-\d{3}$/.test(value))]
-  return refs.filter((ref) => !known.has(ref))
+function handleFolioAction(
+  action: FolioActionId,
+  finding: FolioFinding,
+  options: { onOpenItem: (id: string) => void; onDismiss: (finding: FolioFinding) => void; rowId: string },
+) {
+  if (action === 'dismiss') {
+    options.onDismiss(finding)
+    return
+  }
+  if (action === 'open-item' && finding.itemId) {
+    options.onOpenItem(finding.itemId)
+    return
+  }
+  if (action === 'open-source-line') {
+    document.getElementById(`origen-${options.rowId}`)?.scrollIntoView({ block: 'nearest' })
+    return
+  }
+  if (action === 'mark-superseded') {
+    document.querySelector<HTMLElement>(`[id^="supersede-${options.rowId}-"]`)?.focus()
+  }
 }
 
 type RowSelection = {

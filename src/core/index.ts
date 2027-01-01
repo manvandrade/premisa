@@ -107,4 +107,19 @@ export {
 export { presentBoard, type BoardView, type BoardViewItem, type RejectedItem, type SourcePreview } from './present-board'
 export { readReviewer, type Reviewer } from './read-reviewer'
 export { confirmedOverlaps, sameLineGroups } from './review-checks'
+export {
+  FOLIO_ACTIONS,
+  createFolioRegistry,
+  defaultFolioRegistry,
+  findFolioAction,
+  findFolioCheck,
+  formatFolioFinding,
+  presentFolioFinding,
+  runFolio,
+  type FolioActionId,
+  type FolioCheck,
+  type FolioFinding,
+  type FolioRegistry,
+  type PresentedFolioFinding,
+} from './folio'
 export { citedIds, exportStaleness, type ExportStaleness, type DocStaleness } from './export-staleness'

@@ -77,6 +77,12 @@ Por defecto Premisa escribe solo `AGENTS.md`. CLAUDE.md, Grok Build, Copilot y S
 
 El orden al generar es AGENTS.md primero y Spec Kit al final.
 
+## Folio
+
+Folio es el revisor de Premisa. Corre chequeos deterministas y señala el ítem, la evidencia y un paso siguiente. Nunca confirma, edita ni escribe reglas, no da puntajes y no opina sobre seguridad. Si no encuentra nada, no dice nada.
+
+Folio revisa el formato de los ítems, títulos duplicados, referencias, scripts de reglas de calidad que `package.json` no declara, y globs de alcance que no coinciden con ningún archivo cuando existe una carpeta de nombre parecido. No usa IA, ni red, ni telemetría.
+
 ## Qué no hace la v1
 
 - Comparar el contexto con specs, dibujar un mapa de relaciones o listar en qué archivos del repo aparece cada ítem.

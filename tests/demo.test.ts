@@ -62,9 +62,14 @@ describe('premisa demo', () => {
     expect(statuses.has('confirmado')).toBe(true)
     expect(readFileSync(gitignoreFile(dir), 'utf8')).toBe(CONTEXT_GITIGNORE)
 
+    expect(existsSync(path.join(dir, 'package.json'))).toBe(true)
+    expect(JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))).toEqual({ scripts: { test: 'vitest run' } })
+
     const checked = premisa(['check', dir], cwd)
     expect(checked.status, checked.stdout + checked.stderr).toBe(0)
-    expect(checked.stdout).toBe('')
+    expect(checked.stdout).toBe(
+      `${path.join(dir, '.premisa', 'items', 'HR-002.md')}:9: hr-script: HR-002 runs npm run typecheck, but package.json has no typecheck script\n`,
+    )
   })
 
   it('defaults to ./premisa-demo', () => {
@@ -93,6 +98,7 @@ describe('premisa demo', () => {
     if (!config.ok) return
     expect(config.config.language).toBe('es')
     expect(existsSync(path.join(dir, '.premisa', 'sources', 'propuesta-plazo-extendido.md'))).toBe(true)
+    expect(existsSync(path.join(dir, 'package.json'))).toBe(true)
   })
 
   it('copies the English demo when --lang en', () => {
@@ -113,6 +119,7 @@ describe('premisa demo', () => {
     expect(loaded.items).toHaveLength(11)
     expect(existsSync(path.join(dir, '.premisa', 'items', 'BR-004.md'))).toBe(true)
     expect(existsSync(path.join(dir, '.premisa', 'sources', 'extended-window-proposal.md'))).toBe(true)
+    expect(existsSync(path.join(dir, 'package.json'))).toBe(true)
   })
 
   it('exits 1 when the directory is not empty and writes nothing', () => {
@@ -162,6 +169,8 @@ describe('npm pack', () => {
     expect(listing).toContain('templates/demo-en/.premisa/items/BR-004.md')
     expect(listing).toContain('templates/demo-en/.premisa/sources/notes-returns.md')
     expect(listing).toContain('templates/demo-en/.premisa/sources/extended-window-proposal.md')
+    expect(listing).toContain('templates/demo/package.json')
+    expect(listing).toContain('templates/demo-en/package.json')
   })
 
   it('packs, extracts and creates a demo that check accepts', () => {

@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Folio, a deterministic reviewer that reports check findings in Review and in `premisa check`. It does not use AI or the network, and it never confirms or edits items.
+
 ## [0.3.0] - 2026-12-31
 
 ### Added

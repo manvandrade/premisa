@@ -20,6 +20,7 @@ import { readReviewer, type Reviewer } from './read-reviewer'
 import { itemSeverity, type Scope, type Severity } from './severity'
 import { DEFAULT_LANGUAGE, exportLanguage, resolveLanguage, type SupportedLanguage } from './i18n'
 import { presentIssueMessage } from './present-issue'
+import { presentFolioFinding, runFolio, type PresentedFolioFinding } from './folio'
 
 export type BoardViewItem = {
   id: string
@@ -95,6 +96,7 @@ export type BoardView = {
   idPrefixes: IdPrefixes
   items: BoardViewItem[]
   issues: Issue[]
+  findings: PresentedFolioFinding[]
   rejected: RejectedItem[]
   reviewer: Reviewer
   exports: ExportStaleness
@@ -107,6 +109,7 @@ export type BoardView = {
 export function presentBoard(root: string): BoardView {
   const loaded = loadContext(root)
   const check = runCheck(root)
+  const folio = runFolio(root)
   const config = loadConfig(root)
   const items = loaded.items.map((entry) => toView(root, entry))
   const destinations: Destinations = configuredDestinations(config.ok ? (config.config as Record<string, unknown>) : {}, defaultRegistry)
@@ -128,6 +131,7 @@ export function presentBoard(root: string): BoardView {
     idPrefixes: config.ok ? readIdPrefixes(config.config as Record<string, unknown>) : { ...DEFAULT_ID_PREFIXES },
     items,
     issues: check.issues.map((issue) => ({ ...issue, message: presentIssueMessage(issue.message, lang) })),
+    findings: folio.findings.map((finding) => presentFolioFinding(finding, lang)),
     rejected: rejectedItems(check.issues.filter((issue) => issue.code !== 'missing-context' && !knownFiles.has(issue.file)), lang),
     reviewer: readReviewer(root),
     // Only enabled destinations can make the board ask for a new export.

@@ -5,6 +5,8 @@ import { Kbd } from '@/components/ui/kbd'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountMenu } from '@/components/account-menu'
+import { FolioHomeButton } from '@/components/folio-avatar'
+import type { FolioFinding } from '@/lib/types'
 import { Sidebar, type ProjectSnapshot, type ScreenName, type TypeProgress } from '@/components/sidebar'
 import { useUi } from '@/lib/language'
 import type { ItemType, Reviewer } from '@/lib/types'
@@ -22,6 +24,8 @@ export function Shell({
   onQuery,
   onNavigate,
   onOpenType,
+  findings,
+  onFolio,
   children,
 }: {
   project: string
@@ -36,6 +40,8 @@ export function Shell({
   onQuery: (query: string) => void
   onNavigate: (screen: ScreenName) => void
   onOpenType: (type: ItemType) => void
+  findings?: FolioFinding[]
+  onFolio?: () => void
   children: ReactNode
 }) {
   const { t } = useUi()
@@ -120,6 +126,7 @@ export function Shell({
               <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 border border-border bg-gray-50 pointer-fine:sm:inline-flex">⌘K</Kbd>
             </div>
           </div>
+          {onFolio ? <FolioHomeButton findings={findings} onClick={onFolio} /> : null}
           <AccountMenu
             reviewer={reviewer}
             loaded={snapshot !== null}

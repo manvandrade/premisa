@@ -79,6 +79,12 @@ By default Premisa writes only `AGENTS.md`. CLAUDE.md, Grok Build, Copilot and S
 
 The order when generating is AGENTS.md first and Spec Kit last.
 
+## Folio
+
+Folio is Premisa's reviewer. It runs deterministic checks and points to the item, the evidence and a next step. It never confirms, edits or writes rules, never scores an item and never comments on security. If it finds nothing, it says nothing.
+
+Folio checks item format, similar duplicate titles, references, quality-rule scripts that `package.json` does not list, and scope globs that match no files when a folder with a similar name exists. It does not use AI, the network or telemetry.
+
 ## What v1 does not do
 
 - Compare the context against specs, draw a relationship map, or list which files in the repo each item appears in.

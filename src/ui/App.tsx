@@ -280,6 +280,19 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
       onQuery={setQuery}
       onNavigate={setScreen}
       onOpenType={(type) => setScreen(type)}
+      findings={data?.findings}
+      onFolio={() => {
+        const first = data?.findings?.find((finding) => finding.itemId)?.itemId
+        if (!first) return
+        const inReview = data?.items.some((item) => item.id === first && item.status === 'propuesto') || data?.issues.some((issue) => issue.file.endsWith(`${first}.md`))
+        if (inReview) {
+          setReviewId(first)
+          setScreen('review')
+          return
+        }
+        setItemId(first)
+        setScreen('item')
+      }}
     >
       <div key={screen === 'item' ? `item:${itemId}` : screen} className="animate-screen-in">
       {screen === 'board' ? (

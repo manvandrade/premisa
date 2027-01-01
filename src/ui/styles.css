@@ -49,6 +49,11 @@
   --status-error-soft: var(--color-red-50);
   --status-error-text: var(--color-red-700);
   --success: #3f6212;
+  --folio-face: var(--color-slate-600);
+  --folio-eye: var(--color-slate-50);
+  --folio-border: var(--color-slate-400);
+  --folio-found: var(--warning);
+  --folio-ok: var(--success);
   /* Focused line in the source preview (Fuente). */
   --source-focus: var(--color-amber-100);
   --source-focus-border: var(--color-amber-400);
@@ -111,6 +116,11 @@
   --color-sidebar: var(--sidebar);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-folio-face: var(--folio-face);
+  --color-folio-eye: var(--folio-eye);
+  --color-folio-border: var(--folio-border);
+  --color-folio-found: var(--folio-found);
+  --color-folio-ok: var(--folio-ok);
   --color-source-focus: var(--source-focus);
   --color-source-focus-border: var(--source-focus-border);
   --color-diff-add: var(--diff-add);
