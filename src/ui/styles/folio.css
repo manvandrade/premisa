@@ -1,0 +1,199 @@
+/*
+ * Folio actor, highlighter sweep, and stamp entrance styles.
+ * Literal port of /workspace/folio-reference/index.html.
+ *
+ * Strict token compliance: zero raw hex or rgb values in this file.
+ * All colours come from CSS variables defined in src/ui/styles.css (:root).
+ */
+
+/* =========================================================================
+   1. FOLIO CHARACTER (ONE position:fixed element; moves ONLY via transform)
+   ========================================================================= */
+
+/* Forbid CSS transitions on the actor so base button/Tailwind transitions
+   never fight WAAPI transforms or cause linear gliding. */
+[data-folio-actor],
+[data-folio-actor] * {
+  transition: none !important;
+}
+
+[data-folio-actor] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--folio-size);
+  height: var(--folio-size);
+  z-index: 900;
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: center bottom;
+}
+
+/* Optional interactive hit target when Folio is parked at home. */
+[data-folio-actor] .folio-home-hit {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 28%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+[data-folio-actor] .folio-pose {
+  width: 100%;
+  height: 100%;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+[data-folio-actor] .folio-body {
+  width: 100%;
+  height: 100%;
+  border-radius: 28%;
+  background-color: var(--folio-face);
+  border: 2px solid var(--folio-border);
+  box-shadow: 0 4px 10px var(--folio-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Reference-only transition for semantic tone colour changes */
+  transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease !important;
+}
+
+/* Semantic tones */
+[data-folio-actor][data-tone='found'] .folio-body {
+  border-color: var(--folio-found);
+  box-shadow: 0 0 0 3px var(--folio-found-ring), 0 4px 10px var(--folio-shadow);
+}
+
+[data-folio-actor][data-tone='ok'] .folio-body {
+  background-color: var(--folio-ok);
+  border-color: var(--folio-ok-border);
+  box-shadow: 0 0 0 4px var(--folio-ok-soft), 0 4px 12px var(--folio-shadow);
+}
+
+[data-folio-actor][data-tone='fail'] .folio-body {
+  background-color: var(--folio-fail);
+  border-color: var(--folio-fail-border);
+  box-shadow: 0 0 0 4px var(--folio-fail-soft), 0 4px 12px var(--folio-shadow);
+}
+
+/* Eyes */
+[data-folio-actor] .folio-eyes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  will-change: transform;
+  /* Reference-only transition for smooth eye glances */
+  transition: transform 140ms ease-out !important;
+}
+
+[data-folio-actor] .folio-eye {
+  width: 6px;
+  height: 13px;
+  border-radius: 999px;
+  background-color: var(--folio-eye);
+  transform-origin: center center;
+  /* Reference-only transition for eye mood poses */
+  transition: transform 180ms ease !important;
+}
+
+/* Sleeping: thin visible ovals, NEVER hidden */
+[data-folio-actor][data-eyes='sleep'] .folio-eye {
+  transform: scaleY(0.24);
+}
+
+/* Drooping eyes in fail state */
+[data-folio-actor][data-eyes='droop'] .folio-eye:first-child {
+  transform: translateY(2px) rotate(-14deg) scaleY(0.68);
+}
+
+[data-folio-actor][data-eyes='droop'] .folio-eye:last-child {
+  transform: translateY(2px) rotate(14deg) scaleY(0.68);
+}
+
+/* Optional alert look pose */
+[data-folio-actor][data-eyes='look'] .folio-eye {
+  transform: scaleY(1.06);
+}
+
+/* Sleep "z" indicator */
+[data-folio-actor] .folio-zzz {
+  position: absolute;
+  top: 4px;
+  left: -16px;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--folio-face);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* =========================================================================
+   2. SOURCE LINE HIGHLIGHTER SWEEP
+   ========================================================================= */
+
+.folio-highlight-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.folio-highlight {
+  position: absolute;
+  left: -3px;
+  top: 1px;
+  bottom: 1px;
+  width: 0px;
+  background: var(--folio-found-soft);
+  border-bottom: 2px solid var(--folio-found);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.folio-highlight-text {
+  position: relative;
+  z-index: 1;
+}
+
+/* =========================================================================
+   3. CONFIRMED STAMP ENTRANCE & SPEECH LANE HELPERS
+   ========================================================================= */
+
+.folio-stamp-target {
+  display: inline-flex;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.folio-stamp-target.is-visible {
+  opacity: 1;
+  transform: scale(1) rotate(-4deg);
+}
+
+.folio-speech-lane {
+  position: relative;
+  padding-left: 52px;
+  min-height: var(--folio-size);
+}
+
+.folio-speech-anchor {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  width: var(--folio-size);
+  height: var(--folio-size);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.folio-speech-active {
+  background-color: var(--folio-found-bg);
+  border-color: var(--folio-found);
+  box-shadow: 0 0 0 3px var(--folio-found-ring);
+}

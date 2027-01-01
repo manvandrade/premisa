@@ -7,6 +7,7 @@ import { ApiError, apiFetch, confirmItem, discardItem, restoreItem, setStatus } 
 import { Toaster } from 'sonner'
 import { showUndoToast } from '@/components/undo-toast'
 import { missingContext } from '@/lib/format'
+import { FolioProvider } from '@/lib/folio-provider'
 import { LanguageProvider, readStoredLanguage, useUi } from '@/lib/language'
 import { typeTitle } from '@/i18n'
 import type { ScreenName, TypeProgress } from '@/components/sidebar'
@@ -256,7 +257,21 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
 
   const projectFallback = t('project.fallback')
 
+  const onFolio = () => {
+    const first = data?.findings?.find((finding) => finding.itemId)?.itemId
+    if (!first) return
+    const inReview = data?.items.some((item) => item.id === first && item.status === 'propuesto') || data?.issues.some((issue) => issue.file.endsWith(`${first}.md`))
+    if (inReview) {
+      setReviewId(first)
+      setScreen('review')
+      return
+    }
+    setItemId(first)
+    setScreen('item')
+  }
+
   return (
+    <FolioProvider findings={data?.findings} onFolio={onFolio}>
     <Shell
       project={error ? projectFallback : (data?.project ?? projectFallback)}
       screen={screen}
@@ -281,18 +296,7 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
       onNavigate={setScreen}
       onOpenType={(type) => setScreen(type)}
       findings={data?.findings}
-      onFolio={() => {
-        const first = data?.findings?.find((finding) => finding.itemId)?.itemId
-        if (!first) return
-        const inReview = data?.items.some((item) => item.id === first && item.status === 'propuesto') || data?.issues.some((issue) => issue.file.endsWith(`${first}.md`))
-        if (inReview) {
-          setReviewId(first)
-          setScreen('review')
-          return
-        }
-        setItemId(first)
-        setScreen('item')
-      }}
+      onFolio={onFolio}
     >
       <div key={screen === 'item' ? `item:${itemId}` : screen} className="animate-screen-in">
       {screen === 'board' ? (
@@ -373,5 +377,6 @@ function AppShell({ data, setData }: { data: BoardData | null; setData: (data: B
         <p className="text-sm text-gray-500">{error ?? (loading ? t('load.loading') : t('load.empty'))}</p>
       ) : null}
     </Shell>
+    </FolioProvider>
   )
 }

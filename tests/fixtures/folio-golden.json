@@ -1,0 +1,411 @@
+{
+  "source": "/workspace/folio-reference/index.html",
+  "springs": {
+    "SPRING_BOUNCE": "linear(0, 0.1149, 0.3653, 0.6314, 0.8869, 1.0716, 1.1744, 1.2045, 1.1855, 1.1363, 1.0778, 1.025, 0.9888, 0.9659, 0.9582, 0.9617, 0.9708, 0.9828, 0.9938, 1.002, 1.0069, 1.0085, 1.008, 1.0061, 1.0036, 1.0015, 0.9997, 0.9987, 0.9983, 0.9984, 0.9987, 0.9992, 0.9997, 1, 1.0003, 1.0004, 1)",
+    "SPRING_SNAPPY": "linear(0, 0.0791, 0.2509, 0.4771, 0.6734, 0.8372, 0.9592, 1.0451, 1.0856, 1.0989, 1.0938, 1.078, 1.0559, 1.036, 1.0191, 1.0061, 0.9967, 0.9921, 0.9903, 0.9905, 0.9919, 0.9941, 0.9961, 0.9978, 0.9992, 1.0002, 1.0007, 1.0009, 1.001, 1.0008, 1.0006, 1.0004, 1.0002, 1.0001, 1, 0.9999, 1)",
+    "SPRING_GENTLE": "linear(0, 0.0365, 0.1297, 0.239, 0.356, 0.4817, 0.5867, 0.6878, 0.7654, 0.8295, 0.8855, 0.9247, 0.9543, 0.9779, 0.9927, 1.0026, 1.0092, 1.0123, 1.0136, 1.0135, 1.0125, 1.011, 1.0094, 1.0078, 1.0062, 1.0048, 1.0037, 1.0026, 1.0019, 1.0013, 1.0008, 1.0004, 1.0002, 1, 0.9999, 0.9998, 1)"
+  },
+  "springFallbacks": {
+    "SPRING_BOUNCE": "cubic-bezier(0.22, 1.25, 0.36, 1)",
+    "SPRING_SNAPPY": "cubic-bezier(0.22, 1.25, 0.36, 1)",
+    "SPRING_GENTLE": "cubic-bezier(0.22, 1, 0.36, 1)"
+  },
+  "tones": {
+    "default": {
+      "backgroundColor": "rgb(59, 72, 92)",
+      "borderColor": "rgb(37, 48, 65)"
+    },
+    "found": {
+      "backgroundColor": "rgb(59, 72, 92)",
+      "borderColor": "rgb(234, 122, 31)"
+    },
+    "ok": {
+      "backgroundColor": "rgb(31, 157, 85)",
+      "borderColor": "rgb(21, 115, 61)"
+    },
+    "fail": {
+      "backgroundColor": "rgb(217, 56, 58)",
+      "borderColor": "rgb(165, 34, 36)"
+    }
+  },
+  "arcCanonical": {
+    "from": {
+      "x": 1000,
+      "y": 8
+    },
+    "to": {
+      "x": 120,
+      "y": 380
+    },
+    "dist": 955.3972995565772,
+    "flightDuration": 700,
+    "samples": 20,
+    "keyframes": [
+      {
+        "transform": "translate3d(1000.0px, 8.0px, 0) rotate(0.00deg) scaleX(0.920) scaleY(1.130)",
+        "offset": 0
+      },
+      {
+        "transform": "translate3d(956.0px, 8.7px, 0) rotate(-1.56deg) scaleX(0.930) scaleY(1.114)",
+        "offset": 0.05
+      },
+      {
+        "transform": "translate3d(912.0px, 11.4px, 0) rotate(-3.09deg) scaleX(0.939) scaleY(1.099)",
+        "offset": 0.1
+      },
+      {
+        "transform": "translate3d(868.0px, 15.9px, 0) rotate(-4.54deg) scaleX(0.949) scaleY(1.083)",
+        "offset": 0.15
+      },
+      {
+        "transform": "translate3d(824.0px, 22.2px, 0) rotate(-5.88deg) scaleX(0.958) scaleY(1.068)",
+        "offset": 0.2
+      },
+      {
+        "transform": "translate3d(780.0px, 30.5px, 0) rotate(-7.07deg) scaleX(0.968) scaleY(1.052)",
+        "offset": 0.25
+      },
+      {
+        "transform": "translate3d(736.0px, 40.6px, 0) rotate(-8.09deg) scaleX(0.978) scaleY(1.036)",
+        "offset": 0.3
+      },
+      {
+        "transform": "translate3d(692.0px, 52.7px, 0) rotate(-8.91deg) scaleX(0.987) scaleY(1.021)",
+        "offset": 0.35
+      },
+      {
+        "transform": "translate3d(648.0px, 66.6px, 0) rotate(-9.51deg) scaleX(0.997) scaleY(1.005)",
+        "offset": 0.4
+      },
+      {
+        "transform": "translate3d(604.0px, 82.3px, 0) rotate(-9.88deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.45
+      },
+      {
+        "transform": "translate3d(560.0px, 100.0px, 0) rotate(-10.00deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.5
+      },
+      {
+        "transform": "translate3d(516.0px, 119.5px, 0) rotate(-9.88deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.55
+      },
+      {
+        "transform": "translate3d(472.0px, 141.0px, 0) rotate(-9.51deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.6
+      },
+      {
+        "transform": "translate3d(428.0px, 164.3px, 0) rotate(-8.91deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.65
+      },
+      {
+        "transform": "translate3d(384.0px, 189.4px, 0) rotate(-8.09deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.7
+      },
+      {
+        "transform": "translate3d(340.0px, 216.5px, 0) rotate(-7.07deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.75
+      },
+      {
+        "transform": "translate3d(296.0px, 245.4px, 0) rotate(-5.88deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.8
+      },
+      {
+        "transform": "translate3d(252.0px, 276.3px, 0) rotate(-4.54deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.85
+      },
+      {
+        "transform": "translate3d(208.0px, 309.0px, 0) rotate(-3.09deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.9
+      },
+      {
+        "transform": "translate3d(164.0px, 343.5px, 0) rotate(-1.56deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 0.95
+      },
+      {
+        "transform": "translate3d(120.0px, 380.0px, 0) rotate(-0.00deg) scaleX(1.000) scaleY(1.000)",
+        "offset": 1
+      }
+    ],
+    "easing": "cubic-bezier(0.28, 0.04, 0.24, 1)"
+  },
+  "animations": {
+    "travelAnticipation": {
+      "keyframes": [
+        {
+          "transform": "translate3d(1000px, 8px, 0) scaleX(1) scaleY(1)"
+        },
+        {
+          "transform": "translate3d(1000px, 11px, 0) scaleX(1.1) scaleY(0.85)"
+        }
+      ],
+      "duration": 90,
+      "easing": "ease-out"
+    },
+    "travelLanding": {
+      "keyframes": [
+        {
+          "transform": "translate3d(120px, 380px, 0) scaleX(1) scaleY(1)",
+          "offset": 0
+        },
+        {
+          "transform": "translate3d(120px, 384px, 0) scaleX(1.16) scaleY(0.8)",
+          "offset": 0.3
+        },
+        {
+          "transform": "translate3d(120px, 380px, 0) scaleX(1) scaleY(1)",
+          "offset": 1
+        }
+      ],
+      "duration": 260,
+      "easingKey": "SPRING_BOUNCE"
+    },
+    "speakHop": {
+      "keyframes": [
+        {
+          "transform": "translateY(0px) scale(1)"
+        },
+        {
+          "transform": "translateY(-10px) scaleX(0.94) scaleY(1.08)",
+          "offset": 0.4
+        },
+        {
+          "transform": "translateY(0px) scale(1)"
+        }
+      ],
+      "duration": 260,
+      "easingKey": "SPRING_SNAPPY"
+    },
+    "speakSway": {
+      "keyframes": [
+        {
+          "transform": "rotate(-3deg)"
+        },
+        {
+          "transform": "rotate(3deg)"
+        }
+      ],
+      "duration": 1600,
+      "iterations": "Infinity",
+      "direction": "alternate",
+      "easing": "ease-in-out"
+    },
+    "underline": {
+      "duration": 500,
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    "stampDown": {
+      "keyframes": [
+        {
+          "transform": "translateY(0px) scaleX(1) scaleY(1)"
+        },
+        {
+          "transform": "translateY(-14px) scaleX(0.92) scaleY(1.12)",
+          "offset": 0.35
+        },
+        {
+          "transform": "translateY(6px) scaleX(1.28) scaleY(0.6)",
+          "offset": 1
+        }
+      ],
+      "duration": 190,
+      "easing": "ease-in"
+    },
+    "stampBadge": {
+      "keyframes": [
+        {
+          "opacity": 0,
+          "transform": "scale(1.75) rotate(-16deg)"
+        },
+        {
+          "opacity": 1,
+          "transform": "scale(1) rotate(-4deg)"
+        }
+      ],
+      "duration": 340,
+      "easingKey": "SPRING_BOUNCE"
+    },
+    "stampRebound": {
+      "keyframes": [
+        {
+          "transform": "translateY(6px) scaleX(1.28) scaleY(0.6)"
+        },
+        {
+          "transform": "translateY(-6px) scaleX(0.94) scaleY(1.12)",
+          "offset": 0.45
+        },
+        {
+          "transform": "translateY(0px) scaleX(1) scaleY(1)"
+        }
+      ],
+      "duration": 300,
+      "easingKey": "SPRING_BOUNCE"
+    },
+    "happyBadgePop": {
+      "keyframes": [
+        {
+          "transform": "scale(0.35)"
+        },
+        {
+          "transform": "scale(1.25)",
+          "offset": 0.55
+        },
+        {
+          "transform": "scale(1)"
+        }
+      ],
+      "duration": 220,
+      "easingKey": "SPRING_SNAPPY"
+    },
+    "happySpin": {
+      "keyframes": [
+        {
+          "transform": "translateY(0px) rotate(0deg) scale(1)",
+          "offset": 0
+        },
+        {
+          "transform": "translateY(-30px) rotate(180deg) scale(1.08)",
+          "offset": 0.45
+        },
+        {
+          "transform": "translateY(0px) rotate(360deg) scale(1)",
+          "offset": 1
+        }
+      ],
+      "duration": 560,
+      "easingKey": "SPRING_SNAPPY"
+    },
+    "failShake": {
+      "keyframes": [
+        {
+          "transform": "translateX(0px)"
+        },
+        {
+          "transform": "translateX(-8px)",
+          "offset": 0.16
+        },
+        {
+          "transform": "translateX(8px)",
+          "offset": 0.34
+        },
+        {
+          "transform": "translateX(-6px)",
+          "offset": 0.52
+        },
+        {
+          "transform": "translateX(6px)",
+          "offset": 0.7
+        },
+        {
+          "transform": "translateX(-2px)",
+          "offset": 0.86
+        },
+        {
+          "transform": "translateX(0px)"
+        }
+      ],
+      "duration": 380,
+      "easing": "ease-in-out"
+    },
+    "stepAsideShrink": {
+      "keyframes": [
+        {
+          "transform": "scale(1)"
+        },
+        {
+          "transform": "scale(0.8)"
+        }
+      ],
+      "duration": 280,
+      "easingKey": "SPRING_GENTLE"
+    },
+    "stepAsideSlide": {
+      "duration": 340,
+      "easingKey": "SPRING_GENTLE"
+    },
+    "stepAsideRestorePose": {
+      "keyframes": [
+        {
+          "transform": "scale(0.8)"
+        },
+        {
+          "transform": "scale(1)"
+        }
+      ],
+      "duration": 300,
+      "easingKey": "SPRING_SNAPPY"
+    },
+    "sleepZzz": {
+      "keyframes": [
+        {
+          "opacity": 0,
+          "transform": "translate(4px, 6px) scale(0.75)"
+        },
+        {
+          "opacity": 0.95,
+          "transform": "translate(-2px, -1px) scale(1.05)",
+          "offset": 0.45
+        },
+        {
+          "opacity": 0,
+          "transform": "translate(-8px, -8px) scale(1.2)"
+        }
+      ],
+      "duration": 1700,
+      "iterations": "Infinity",
+      "easing": "ease-out"
+    },
+    "wakeHop": {
+      "keyframes": [
+        {
+          "transform": "translateY(0px) scale(1)"
+        },
+        {
+          "transform": "translateY(-16px) scaleX(0.9) scaleY(1.16)",
+          "offset": 0.35
+        },
+        {
+          "transform": "translateY(3px) scaleX(1.12) scaleY(0.86)",
+          "offset": 0.7
+        },
+        {
+          "transform": "translateY(0px) scale(1)"
+        }
+      ],
+      "duration": 380,
+      "easingKey": "SPRING_BOUNCE"
+    },
+    "breathing": {
+      "keyframes": [
+        {
+          "transform": "scale(1)"
+        },
+        {
+          "transform": "scale(1.03)"
+        },
+        {
+          "transform": "scale(1)"
+        }
+      ],
+      "durationNormal": 3000,
+      "durationSlow": 5000,
+      "iterations": "Infinity",
+      "easing": "ease-in-out"
+    },
+    "blink": {
+      "keyframes": [
+        {
+          "transform": "scaleY(1)"
+        },
+        {
+          "transform": "scaleY(0.1)",
+          "offset": 0.45
+        },
+        {
+          "transform": "scaleY(1)"
+        }
+      ],
+      "duration": 120,
+      "easing": "ease-in-out"
+    }
+  }
+}

@@ -1,5 +1,3 @@
-import { useUi } from '@/lib/language'
-
 export type FolioMood = 'idle' | 'found' | 'ok'
 
 export function FolioAvatar({
@@ -34,21 +32,4 @@ export function FolioAvatar({
 export function folioMood(findings: readonly { level: string }[] | undefined): FolioMood {
   if (!findings || findings.length === 0) return 'idle'
   return 'found'
-}
-
-export function FolioHomeButton({
-  findings,
-  onClick,
-}: {
-  findings: readonly { level: string }[] | undefined
-  onClick: () => void
-}) {
-  const { t } = useUi()
-  const mood = folioMood(findings)
-  const label = t(mood === 'found' ? 'folio.state.found' : 'folio.state.idle')
-  return (
-    <button type="button" className="rounded-lg p-0.5" onClick={onClick} aria-label={label}>
-      <FolioAvatar size={28} mood={mood} label={label} />
-    </button>
-  )
 }

@@ -10,8 +10,10 @@ export function IdPill({ id, className }: { id: string; className?: string }) {
   return <Badge variant="id" className={className}>{id}</Badge>
 }
 
+const TYPE_VARIANT = { BR: 'br', AR: 'ar', DT: 'dt', HR: 'hr' } as const
+
 export function TypeBadge({ type }: { type: ItemType }) {
-  return <Badge variant="type">{type}</Badge>
+  return <Badge variant={TYPE_VARIANT[type]}>{type}</Badge>
 }
 
 /** Required / Recommended. An item without severity reads as Recommended. */

@@ -2,83 +2,151 @@
 @import "tw-animate-css";
 
 :root {
-  /* shadcn/ui tokens on Tailwind's gray scale. Light theme only (no dark theme in v1). */
-  --background: #ffffff;
-  --foreground: var(--color-gray-900);
-  --card: #ffffff;
-  --card-foreground: var(--color-gray-900);
-  --popover: #ffffff;
-  --popover-foreground: var(--color-gray-900);
-  --primary: var(--color-gray-900);
-  --primary-foreground: #ffffff;
-  --secondary: var(--color-gray-100);
-  --secondary-foreground: var(--color-gray-900);
-  --muted: var(--color-gray-100);
-  --muted-foreground: var(--color-gray-500);
-  --accent: var(--color-gray-50);
-  --accent-foreground: var(--color-gray-900);
-  --destructive: #b42318;
-  --border: var(--color-gray-200);
-  --input: var(--color-gray-200);
-  --ring: var(--color-gray-400);
-  --sidebar: var(--color-gray-50);
-  --warning: #c2410c;
-  /* Selected element in diagrams (entity outline and its relations). */
-  --selection: var(--color-gray-900);
-  --selection-label: var(--color-gray-900);
+  /* Design-system surfaces. Light theme only (no dark theme in v1). */
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-muted: #f0f2f6;
+  --surface-subtle: #fafbfc;
+  --border: #dfe3eb;
+  --border-strong: #c8cfd9;
 
-  /*
-   * Item status palette (Option 4 · Cielo y piedra). Change only these lines to switch palettes.
-   * solid: bars and dots · soft: tag and fill backgrounds · text: tag text · border: dashed outline of proposed items.
-   * Tried as well:
-   * Option 5 · Océano: cyan-600/50/700 · slate-300/100/600, border slate-400 · rose-500/50/700.
-   * Option 6 · Marino: blue-900/100/900 · blue-200/50/600, border blue-300 · red-500/50/700.
-   * Option 8 · Ciruela y arena: purple-700/50/700 · stone-200/100/600, border stone-400 · orange-600/50/700.
-   * Option 9 · Lima eléctrica: lime-500/100/800 · zinc-300/100/600, border zinc-400 · rose-600/50/700.
-   * Option 10 · Cobalto: blue-600/50/700 · sky-200/50/700, border sky-300 · rose-500/50/700.
-   */
-  --status-confirmed: var(--color-sky-600);
-  --status-confirmed-soft: var(--color-sky-50);
-  --status-confirmed-text: var(--color-sky-700);
-  /* Proposed: slate, a cool neutral that sits well next to the sky blue (stone looked muddy beside it). */
-  --status-proposed: var(--color-slate-300);
-  --status-proposed-soft: var(--color-slate-100);
-  --status-proposed-text: var(--color-slate-700);
-  --status-proposed-border: var(--color-slate-400);
-  --status-error: var(--color-red-500);
-  --status-error-soft: var(--color-red-50);
-  --status-error-text: var(--color-red-700);
-  --success: #3f6212;
-  --folio-face: var(--color-slate-600);
-  --folio-eye: var(--color-slate-50);
-  --folio-border: var(--color-slate-400);
-  --folio-found: var(--warning);
-  --folio-ok: var(--success);
-  /* Focused line in the source preview (Fuente). */
-  --source-focus: var(--color-amber-100);
-  --source-focus-border: var(--color-amber-400);
-  /* Diff preview (Generar): added and removed lines. */
-  --diff-add: var(--color-emerald-50);
-  --diff-add-border: var(--color-emerald-400);
-  --diff-add-text: var(--color-emerald-700);
-  --diff-del: var(--color-red-50);
-  --diff-del-border: var(--color-red-400);
-  --diff-del-text: var(--color-red-700);
+  --text: #18202c;
+  --text-secondary: #525f75;
+  --text-muted: #7c889c;
+  --text-hover: #273244;
 
-  /* Amber notices: items left out, missing project folder, bulk actions. */
-  --notice: #fff8ea;
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-kpi: 32px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-14: 56px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(24, 32, 44, 0.05);
+  --shadow-md: 0 8px 24px rgba(24, 32, 44, 0.08);
+
+  --ui-accent: #315efb;
+  --ui-accent-soft: rgba(49, 94, 251, 0.10);
+  --ui-accent-ring: rgba(49, 94, 251, 0.24);
+
+  --badge-br-bg: #eef2ff;
+  --badge-br-text: #3730a3;
+  --badge-ar-bg: #ecfdf5;
+  --badge-ar-text: #065f46;
+  --badge-dt-bg: #fef3c7;
+  --badge-dt-text: #92400e;
+  --badge-hr-bg: #fee2e2;
+  --badge-hr-text: #991b1b;
+
+  --status-confirmed: #1f9d55;
+  --status-confirmed-border: #15733d;
+  --status-confirmed-soft: #eefbf3;
+  --status-confirmed-text: #15733d;
+
+  --status-proposed: #cbd5e1;
+  --status-proposed-soft: #f1f5f9;
+  --status-proposed-text: #475569;
+  --status-proposed-border: #94a3b8;
+
+  --status-discarded: #d9383a;
+  --status-discarded-soft: #fef2f2;
+  --status-discarded-text: #a52224;
+
+  --status-superseded: #64748b;
+  --status-superseded-soft: #f8fafc;
+  --status-superseded-text: #64748b;
+
+  --notice-bg: #fff8ea;
   --notice-border: #f0e2bf;
-  --notice-icon: #c4a15a;
-  --notice-text: #9a7b32;
-  /* Inline warning text (files that do not load, settings errors, stale exports). */
-  --warning-text: #8a5a12;
-  /* Error messages in a box: failed saves and discarded items. */
-  --alert-error: var(--color-red-50);
-  --alert-error-border: var(--color-red-200);
-  --alert-error-text: var(--color-red-800);
-  /* «Evitar» patterns and negative points (the positive one is --success). */
-  --negative: var(--color-rose-800);
-  /* One-pixel outline that lifts the active tab off its background. */
+  --notice-text: #8a5a12;
+  --diff-add-bg: #eefbf3;
+  --diff-add-text: #15733d;
+  --diff-del-bg: #fef2f2;
+  --diff-del-text: #a52224;
+
+  /* Folio character geometry & palette (exact approved reference values) */
+  --folio-size: 44px;
+  --folio-face: #3b485c;
+  --folio-border: #253041;
+  --folio-eye: #f4f7fb;
+  --folio-shadow: rgba(24, 32, 44, 0.18);
+
+  --folio-found: #ea7a1f;
+  --folio-found-soft: color-mix(in srgb, var(--folio-found) 24%, transparent);
+  --folio-found-ring: color-mix(in srgb, var(--folio-found) 16%, transparent);
+  --folio-found-bg: color-mix(in srgb, var(--folio-found) 8%, #ffffff);
+
+  --folio-ok: #1f9d55;
+  --folio-ok-border: #15733d;
+  --folio-ok-soft: color-mix(in srgb, var(--folio-ok) 14%, transparent);
+  --folio-ok-bg: color-mix(in srgb, var(--folio-ok) 8%, #ffffff);
+
+  --folio-fail: #d9383a;
+  --folio-fail-border: #a52224;
+  --folio-fail-soft: color-mix(in srgb, var(--folio-fail) 14%, transparent);
+  --folio-fail-bg: color-mix(in srgb, var(--folio-fail) 7%, #ffffff);
+
+  /* shadcn/ui mapping */
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--text);
+  --primary-foreground: var(--surface);
+  --secondary: var(--surface-muted);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface-muted);
+  --muted-foreground: var(--text-secondary);
+  --accent: var(--surface-muted);
+  --accent-foreground: var(--text);
+  --destructive: var(--status-discarded);
+  --input: var(--border);
+  --ring: var(--ui-accent);
+  --sidebar: var(--bg);
+  --warning: var(--folio-found);
+  --selection: var(--text);
+  --selection-label: var(--text);
+
+  --status-error: var(--status-discarded);
+  --status-error-soft: var(--status-discarded-soft);
+  --status-error-text: var(--status-discarded-text);
+  --success: var(--folio-ok);
+  --source-focus: var(--folio-found-bg);
+  --source-focus-border: var(--folio-found);
+  --diff-add: var(--diff-add-bg);
+  --diff-add-border: var(--status-confirmed-border);
+  --diff-del: var(--diff-del-bg);
+  --diff-del-border: var(--status-discarded);
+
+  --notice: var(--notice-bg);
+  --notice-icon: var(--notice-text);
+  --warning-text: var(--notice-text);
+  --alert-error: var(--status-discarded-soft);
+  --alert-error-border: var(--status-discarded);
+  --alert-error-text: var(--status-discarded-text);
+  --negative: var(--status-discarded-text);
   --hairline: rgb(0 0 0 / 0.04);
 
   /*
@@ -111,16 +179,32 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-ui-accent: var(--ui-accent);
+  --color-ui-accent-soft: var(--ui-accent-soft);
+  --color-ui-accent-ring: var(--ui-accent-ring);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-text-muted: var(--text-muted);
+  --color-text-hover: var(--text-hover);
   --color-folio-face: var(--folio-face);
   --color-folio-eye: var(--folio-eye);
   --color-folio-border: var(--folio-border);
   --color-folio-found: var(--folio-found);
   --color-folio-ok: var(--folio-ok);
+  --color-folio-fail: var(--folio-fail);
+  --color-badge-br: var(--badge-br-bg);
+  --color-badge-br-text: var(--badge-br-text);
+  --color-badge-ar: var(--badge-ar-bg);
+  --color-badge-ar-text: var(--badge-ar-text);
+  --color-badge-dt: var(--badge-dt-bg);
+  --color-badge-dt-text: var(--badge-dt-text);
+  --color-badge-hr: var(--badge-hr-bg);
+  --color-badge-hr-text: var(--badge-hr-text);
   --color-source-focus: var(--source-focus);
   --color-source-focus-border: var(--source-focus-border);
   --color-diff-add: var(--diff-add);
@@ -142,6 +226,7 @@
   --color-status-confirmed: var(--status-confirmed);
   --color-status-confirmed-soft: var(--status-confirmed-soft);
   --color-status-confirmed-text: var(--status-confirmed-text);
+  --color-status-confirmed-border: var(--status-confirmed-border);
   --color-status-proposed: var(--status-proposed);
   --color-status-proposed-soft: var(--status-proposed-soft);
   --color-status-proposed-text: var(--status-proposed-text);
@@ -149,7 +234,23 @@
   --color-status-error: var(--status-error);
   --color-status-error-soft: var(--status-error-soft);
   --color-status-error-text: var(--status-error-text);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --color-status-superseded: var(--status-superseded);
+  --color-status-superseded-soft: var(--status-superseded-soft);
+  --color-status-superseded-text: var(--status-superseded-text);
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-kpi: 32px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-sm: 0 1px 2px rgba(24, 32, 44, 0.05);
+  --shadow-md: 0 8px 24px rgba(24, 32, 44, 0.08);
 
   /* Motion: one curve and three speeds for the whole app. */
   --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
@@ -233,7 +334,20 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Temporary Folio home: invisible, out of flow, no reserved gap. */
+.folio-home-anchor {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  width: var(--folio-size);
+  height: var(--folio-size);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .decision-flow.react-flow,
@@ -322,6 +436,6 @@ body {
     display: block;
     margin-top: 0.25rem;
     font-size: 11px;
-    color: var(--color-gray-400);
+    color: var(--text-muted);
   }
 }

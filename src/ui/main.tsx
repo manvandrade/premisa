@@ -4,6 +4,7 @@ import { App } from './App'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { captureSessionToken } from '@/lib/api'
 import './styles.css'
+import './styles/folio.css'
 
 captureSessionToken()
 

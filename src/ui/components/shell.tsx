@@ -5,7 +5,6 @@ import { Kbd } from '@/components/ui/kbd'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccountMenu } from '@/components/account-menu'
-import { FolioHomeButton } from '@/components/folio-avatar'
 import type { FolioFinding } from '@/lib/types'
 import { Sidebar, type ProjectSnapshot, type ScreenName, type TypeProgress } from '@/components/sidebar'
 import { useUi } from '@/lib/language'
@@ -24,7 +23,6 @@ export function Shell({
   onQuery,
   onNavigate,
   onOpenType,
-  findings,
   onFolio,
   children,
 }: {
@@ -99,7 +97,7 @@ export function Shell({
         </SheetContent>
       </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-white px-4 py-3 md:px-6">
+        <header className="relative sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3 md:px-6">
           <Button variant="ghost" size="icon" className="-ml-1.5 lg:hidden" aria-label={t('nav.open')} aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
             <Menu className="size-5" />
           </Button>
@@ -126,15 +124,17 @@ export function Shell({
               <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 border border-border bg-gray-50 pointer-fine:sm:inline-flex">⌘K</Kbd>
             </div>
           </div>
-          {onFolio ? <FolioHomeButton findings={findings} onClick={onFolio} /> : null}
-          <AccountMenu
-            reviewer={reviewer}
-            loaded={snapshot !== null}
-            onNavigate={onNavigate}
-            onSearch={() => searchRef.current?.focus()}
-          />
+          <div className={onFolio ? 'mr-[calc(var(--folio-size)+var(--space-2))]' : undefined}>
+            <AccountMenu
+              reviewer={reviewer}
+              loaded={snapshot !== null}
+              onNavigate={onNavigate}
+              onSearch={() => searchRef.current?.focus()}
+            />
+          </div>
+          {onFolio ? <div className="folio-home-anchor" data-folio-anchor="home" aria-hidden="true" /> : null}
         </header>
-        <main className="min-w-0 flex-1 bg-gray-50 px-4 py-5 md:px-6">{children}</main>
+        <main className="min-w-0 flex-1 bg-background px-4 py-5 md:px-6">{children}</main>
       </div>
     </div>
   )
